@@ -35,6 +35,19 @@ describe('components/ui CSS', () => {
   });
 });
 
+describe('Pagination page buttons', () => {
+  it('shrinks to 34px only on a fine pointer above 768px, so touch keeps 44px', () => {
+    const css = read('Pagination.css');
+    const outside = css.replace(/@media[^{]*\{(?:[^{}]*\{[^}]*\})*\s*\}/g, '');
+    expect(outside).not.toMatch(/min-(width|height):\s*34px/);
+    expect(css).toMatch(/@media \(pointer: fine\) and \(min-width: 769px\)\s*\{\s*\.ui-pagination-pages \.ui-button\s*\{[^}]*min-height: 34px/);
+    const button = read('Button.css');
+    const touch = button.match(/@media \(pointer: coarse\), \(max-width: 768px\)\s*\{[\s\S]*?\}\s*\}/)?.[0] ?? '';
+    expect(touch).toContain('.ui-button--sm');
+    expect(touch).toContain('min-height: var(--pks-size-touch-target)');
+  });
+});
+
 describe('Chip remove target (A11)', () => {
   it('gives chip remove a 24px minimum box', () => {
     const css = read('Chip.css');

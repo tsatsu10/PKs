@@ -37,10 +37,7 @@
 .ui-toast--success .ui-toast-icon { color: var(--pks-status-success); }
 .ui-toast--info .ui-toast-icon { color: var(--pks-accent-ai-text); }
 
-.ui-toast--error {
-  border-color: var(--pks-status-danger);
-  color: var(--pks-text-primary);
-}
+.ui-toast--error { border-color: var(--pks-status-danger); }
 .ui-toast--error .ui-toast-icon { color: var(--pks-status-danger); }
 
 .ui-toast-message {
