@@ -135,6 +135,23 @@ describe('stylesheet hygiene', () => {
   });
 });
 
+describe('layout, elevation and motion tokens', () => {
+  const derived = readFileSync(join(SRC, 'styles', 'derived.css'), 'utf8');
+  const LAYOUT = ['sidebar', 'topbar', 'content-max', 'gutter', 'measure', 'object-panel', 'settings-nav', 'mobile-gutter', 'mobile-text-gutter'];
+  it.each(LAYOUT)('layout token %s defined', (name) => {
+    expect(derived).toMatch(new RegExp(`--pks-layout-${name}:\\s*\\d+px`));
+  });
+  it('reduced motion zeroes pks motion', () => {
+    const block = derived.match(/@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?\})\s*\}/)?.[1] ?? '';
+    expect(block).toMatch(/--pks-motion-fast:\s*0ms/);
+    expect(block).toMatch(/--pks-motion-sheet:\s*0ms/);
+  });
+  it('scrim per theme', () => {
+    expect(derived).toMatch(/\[data-theme="dark"\][^{]*\{[^}]*--pks-scrim:/);
+    expect(derived).toMatch(/\[data-theme="light"\][^{]*\{[^}]*--pks-scrim:/);
+  });
+});
+
 describe('mobile shell', () => {
   it('enables safe-area insets via viewport-fit=cover', () => {
     const html = readFileSync(join(SRC, '..', 'index.html'), 'utf8');
