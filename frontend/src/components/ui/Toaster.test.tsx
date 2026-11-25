@@ -89,14 +89,51 @@ describe('Toaster', () => {
     expect(screen.queryByText("Couldn't save")).not.toBeInTheDocument();
   });
 
-  it('still times out success and info toasts after 4 seconds', () => {
+  it('still times out success and info toasts after 6 seconds', () => {
     vi.useFakeTimers();
     mount();
     act(() => { api.addToast('info', 'Copied'); });
-    act(() => { vi.advanceTimersByTime(3999); });
+    act(() => { vi.advanceTimersByTime(5999); });
     expect(screen.getByText('Copied')).toBeInTheDocument();
     act(() => { vi.advanceTimersByTime(1); });
     expect(screen.queryByText('Copied')).not.toBeInTheDocument();
+  });
+
+  it('keeps a success toast for 6 seconds', () => {
+    vi.useFakeTimers();
+    mount();
+    act(() => { api.addToast('success', 'Saved'); });
+    act(() => { vi.advanceTimersByTime(5999); });
+    expect(screen.getByText('Saved')).toBeInTheDocument();
+    act(() => { vi.advanceTimersByTime(2); });
+    expect(screen.queryByText('Saved')).not.toBeInTheDocument();
+  });
+
+  it('pauses a default toast on hover and gives it a full lifetime after', () => {
+    vi.useFakeTimers();
+    mount();
+    act(() => { api.addToast('success', 'Saved'); });
+    const toast = screen.getByText('Saved').closest('.ui-toast')!;
+    fireEvent.mouseEnter(toast);
+    act(() => { vi.advanceTimersByTime(10_000); });
+    expect(screen.getByText('Saved')).toBeInTheDocument();
+    fireEvent.mouseLeave(toast);
+    act(() => { vi.advanceTimersByTime(6001); });
+    expect(screen.queryByText('Saved')).not.toBeInTheDocument();
+  });
+
+  it('renders two actions as two buttons, and still takes the single action', () => {
+    mount();
+    const open = vi.fn();
+    const undo = vi.fn();
+    act(() => {
+      api.addToast('success', 'Link added', { actions: [{ label: 'Open', onClick: open }, { label: 'Undo', onClick: undo }] });
+    });
+    expect(screen.getByRole('button', { name: 'Open' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(undo).toHaveBeenCalledTimes(1);
+    expect(open).not.toHaveBeenCalled();
+    expect(screen.queryByText('Link added')).not.toBeInTheDocument();
   });
 
   it('mounts empty live regions', () => {
@@ -184,8 +221,8 @@ describe('Toaster', () => {
     act(() => { second = api.addToast('success', 'Saved'); });
     expect(second).toBe(first);
     expect(screen.getAllByText('Saved')).toHaveLength(1);
-    // The timer restarted: 3 s later it is still showing.
-    act(() => { vi.advanceTimersByTime(3000); });
+    // The timer restarted: 5 s later it is still showing.
+    act(() => { vi.advanceTimersByTime(5000); });
     expect(screen.getByText('Saved')).toBeInTheDocument();
     act(() => { vi.advanceTimersByTime(1000); });
     expect(screen.queryByText('Saved')).not.toBeInTheDocument();
@@ -205,7 +242,7 @@ describe('Toaster duplicates', () => {
     act(() => { vi.advanceTimersByTime(60_000); });
     expect(screen.getByText('Saved')).toBeInTheDocument();
     fireEvent.mouseLeave(toast);
-    act(() => { vi.advanceTimersByTime(3999); });
+    act(() => { vi.advanceTimersByTime(5999); });
     expect(screen.getByText('Saved')).toBeInTheDocument();
     act(() => { vi.advanceTimersByTime(1); });
     expect(screen.queryByText('Saved')).not.toBeInTheDocument();

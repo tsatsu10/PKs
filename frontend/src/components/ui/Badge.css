@@ -2,11 +2,11 @@
   display: inline-flex;
   align-items: center;
   gap: var(--pks-space-2);
-  padding: var(--pks-space-1) var(--pks-space-3);
-  border-radius: var(--pks-radius-full);
-  font-size: var(--pks-text-size-sm);
-  font-weight: var(--pks-text-weight-medium);
-  line-height: 1.4;
+  padding: var(--pks-space-2) 10px;
+  border-radius: 11px;
+  font-size: var(--pks-text-size-xs);
+  font-weight: var(--pks-text-weight-bold);
+  line-height: 1.2;
   white-space: nowrap;
 }
 
@@ -33,4 +33,9 @@
 .ui-badge--ai {
   background: var(--pks-accent-ai-surface);
   color: var(--pks-accent-ai-text);
+}
+
+.ui-badge--soon {
+  background: var(--pks-accent-selected-surface);
+  color: var(--pks-accent-link);
 }

@@ -1,4 +1,5 @@
 import { useId, useRef, type ReactNode } from 'react';
+import { CircleHelp, Trash2, type LucideIcon } from 'lucide-react';
 import Button from './Button';
 import Dialog from './Dialog';
 
@@ -9,13 +10,15 @@ export interface ConfirmDialogProps {
   confirmLabel: string;
   cancelLabel?: string;
   danger?: boolean;
+  /** Shown in the leading circle. Defaults to a trash can when `danger`, else a question mark. */
+  icon?: LucideIcon;
   /** While the confirmed action runs: Confirm ignores clicks (it stays focusable, so focus isn't lost). */
   busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
-/** A small Dialog asking one question. Cancel gets focus first, and every dismissal cancels. */
+/** A 480 px Dialog asking one question. Cancel gets focus first, and every dismissal cancels. */
 export default function ConfirmDialog({
   open,
   title,
@@ -23,18 +26,22 @@ export default function ConfirmDialog({
   confirmLabel,
   cancelLabel = 'Cancel',
   danger = false,
+  icon,
   busy = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
   const messageId = useId();
+  const Icon = icon ?? (danger ? Trash2 : CircleHelp);
   return (
     <Dialog
       open={open}
       onClose={onCancel}
       title={title}
       size="sm"
+      icon={<Icon size={18} />}
+      className={danger ? 'ui-dialog--danger' : undefined}
       describedBy={messageId}
       initialFocusRef={cancelRef}
       footer={

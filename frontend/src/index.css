@@ -178,7 +178,7 @@ iframe {
   margin: 0;
   padding: 0;
   color: var(--pks-text-muted);
-  font-size: var(--pks-text-size-sm);
+  font-size: var(--pks-text-size-body);
   list-style: none;
 }
 
@@ -196,7 +196,8 @@ iframe {
 .breadcrumbs-current {
   max-width: min(200px, 50vw);
   overflow: hidden;
-  color: var(--pks-text-secondary);
+  color: var(--pks-text-primary);
+  font-weight: var(--pks-text-weight-bold);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

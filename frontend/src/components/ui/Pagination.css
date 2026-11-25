@@ -15,6 +15,13 @@
   list-style: none;
 }
 
+.ui-pagination-pages .ui-button {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  font-weight: var(--pks-text-weight-bold);
+}
+
 .ui-pagination-gap {
   padding: 0 var(--pks-space-2);
   color: var(--pks-text-muted);

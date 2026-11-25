@@ -9,14 +9,17 @@
 }
 
 .ui-empty-icon {
+  padding: 14px;
+  border-radius: var(--pks-radius-full);
+  background: var(--pks-surface-raised);
   color: var(--pks-text-muted);
 }
 
 .ui-empty-title {
   margin: 0;
   color: var(--pks-text-primary);
-  font-size: var(--pks-text-size-body-lg);
-  font-weight: var(--pks-text-weight-semibold);
+  font-size: var(--pks-text-size-input);
+  font-weight: var(--pks-text-weight-bold);
 }
 
 .ui-empty-description {

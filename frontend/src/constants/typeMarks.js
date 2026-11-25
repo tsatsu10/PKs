@@ -48,6 +48,12 @@ export const TYPE_MARK_ABBREV = {
   howto: 'HT',
 };
 
+/** Display-only marks for Today and Snippets. Not object types. `calendar` renders the CalendarDays icon. */
+export const DISPLAY_MARKS = {
+  daily: { hue: 48, glyph: 'calendar', label: 'Daily note' },
+  snippet: { hue: 240, glyph: '</>', label: 'Snippet' },
+};
+
 export function getTypeMarkHue(type) {
   return TYPE_MARK_HUES[type] ?? 215;
 }

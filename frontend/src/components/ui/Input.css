@@ -3,15 +3,21 @@
 .ui-select {
   box-sizing: border-box;
   width: 100%;
-  min-height: var(--pks-size-control-height);
-  padding: var(--pks-space-3) var(--pks-space-4);
+  min-height: var(--pks-size-touch-target);
+  padding: var(--pks-space-4) 14px;
   border: 1px solid var(--pks-border-subtle);
   border-radius: var(--pks-radius-md);
   background: var(--pks-surface-input);
   color: var(--pks-text-primary);
   font-family: inherit;
+  font-size: var(--pks-text-size-body-lg);
+  transition: border-color var(--pks-motion-fast) ease;
+}
+
+.ui-input--lg {
+  min-height: var(--pks-space-10);
+  border-radius: var(--pks-radius-lg);
   font-size: var(--pks-text-size-input);
-  transition: border-color 0.15s ease;
 }
 
 .ui-input::placeholder {
@@ -26,7 +32,7 @@
 .ui-input:focus-visible,
 .ui-select:focus-visible {
   outline: 2px solid var(--pks-focus-ring);
-  outline-offset: 1px;
+  outline-offset: -1px;
 }
 
 .ui-input[aria-invalid="true"],
@@ -43,18 +49,24 @@
 @media (pointer: coarse) {
   .ui-input,
   .ui-select {
-    min-height: var(--pks-size-control-height-touch);
+    font-size: var(--pks-text-size-input);
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ui-input,
-  .ui-select { transition: none; }
 }
 
 .ui-textarea {
   display: block;
-  min-height: calc(var(--pks-size-control-height) * 2);
+  min-height: 100px;
+  border-radius: var(--pks-radius-lg);
   line-height: 1.5;
   resize: vertical;
+}
+
+.ui-textarea-count {
+  margin: var(--pks-space-2) 0 0;
+  color: var(--pks-text-muted);
+  font-size: var(--pks-text-size-meta);
+}
+
+.ui-textarea-count--over {
+  color: var(--pks-status-danger);
 }

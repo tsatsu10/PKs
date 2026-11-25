@@ -32,6 +32,20 @@ describe('Button while loading', () => {
   });
 });
 
+describe('Button shortcut', () => {
+  it('shows the shortcut inside the label', () => {
+    render(<Button shortcut={['E']}>Archive</Button>);
+    const btn = screen.getByRole('button');
+    expect(btn).toHaveAccessibleName('Archive E');
+    expect(btn.querySelector('kbd')).toHaveTextContent('E');
+  });
+
+  it('has a large size', () => {
+    render(<Button size="lg" variant="primary">Sign in</Button>);
+    expect(screen.getByRole('button', { name: 'Sign in' })).toHaveClass('ui-button--lg', 'ui-button--primary');
+  });
+});
+
 describe('ButtonLink', () => {
   it('is a link that looks like a button', () => {
     render(<MemoryRouter><ButtonLink to="/objects/new" variant="primary" size="sm">New object</ButtonLink></MemoryRouter>);

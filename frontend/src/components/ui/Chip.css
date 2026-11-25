@@ -2,8 +2,12 @@
   display: inline-flex;
   align-items: center;
   max-width: 100%;
-  border-radius: var(--pks-radius-full);
+  min-height: 27px;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: 14px;
   font-size: var(--pks-text-size-sm);
+  font-weight: var(--pks-text-weight-semibold);
   line-height: 1.4;
 }
 
@@ -12,21 +16,35 @@
   color: var(--pks-text-secondary);
 }
 
-.ui-chip--accent {
+.ui-chip--accent,
+.ui-chip--selected {
   background: var(--pks-accent-selected-surface);
   color: var(--pks-accent-link);
 }
 
+.ui-chip--selected { border-color: currentColor; }
+.ui-chip--outline { border-color: var(--pks-border-subtle); color: var(--pks-text-secondary); }
+
+.ui-chip--ai {
+  border: 1px dashed;
+  background: var(--pks-accent-ai-surface);
+  color: var(--pks-accent-ai-text);
+}
+
 .ui-chip-label {
   overflow: hidden;
-  padding: var(--pks-space-1) var(--pks-space-3);
+  padding: 0 11px;
+  border: 0;
+  background: none;
   color: inherit;
+  font: inherit;
   text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 a.ui-chip-label:hover { text-decoration: underline; }
+.ui-chip-button { align-self: stretch; }
 
 .ui-chip-remove {
   display: inline-flex;
@@ -46,15 +64,14 @@ a.ui-chip-label:hover { text-decoration: underline; }
 
 .ui-chip-remove:hover { color: var(--pks-status-danger); }
 
-.ui-chip-remove:focus-visible,
-a.ui-chip-label:focus-visible {
-  outline: 2px solid var(--pks-focus-ring);
-  outline-offset: 1px;
-}
-
 @media (pointer: coarse) {
   .ui-chip-remove {
     min-width: var(--pks-size-touch-target);
     min-height: var(--pks-size-touch-target);
+  }
+
+  .ui-chip-button {
+    min-height: var(--pks-size-touch-target);
+    margin-block: -9px;
   }
 }

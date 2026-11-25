@@ -15,7 +15,10 @@ export interface DialogProps {
   /** Id of an element in the body that describes the dialog, when `description` is not used. */
   describedBy?: string;
   variant?: 'center' | 'drawer';
-  size?: 'sm' | 'md' | 'lg';
+  /** Widths: sm 480, md 560, capture 600, palette 640, wide 760, lg 940. */
+  size?: 'sm' | 'md' | 'lg' | 'capture' | 'palette' | 'wide';
+  /** Leading 36 px icon circle beside the title (ConfirmDialog). */
+  icon?: ReactNode;
   initialFocusRef?: RefObject<HTMLElement | null>;
   footer?: ReactNode;
   className?: string;
@@ -34,6 +37,7 @@ export default function Dialog({
   describedBy,
   variant = 'center',
   size = 'md',
+  icon,
   initialFocusRef,
   footer,
   className,
@@ -86,6 +90,7 @@ export default function Dialog({
           className={panelClass}
         >
           <div className="ui-dialog-header">
+            {icon && <span className="ui-dialog-icon" aria-hidden="true">{icon}</span>}
             <div className="ui-dialog-heading">
               <h2 id={titleId} className="ui-dialog-title">{title}</h2>
               {description && <p id={descriptionId} className="ui-dialog-description">{description}</p>}
