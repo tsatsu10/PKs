@@ -34,7 +34,6 @@ jobs:
     # *something* for the local stack to boot, even though these services stay disabled/unused
     # in CI (auth.sms.twilio, auth.external.apple, studio's optional AI key, experimental S3 storage).
     env:
-      A11Y_STRICT: '1'
       OPENAI_API_KEY: ci-placeholder
       SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN: ci-placeholder
       SUPABASE_AUTH_EXTERNAL_APPLE_SECRET: ci-placeholder
@@ -82,6 +81,7 @@ jobs:
     # Pinned: Playwright 1.56 ships no Chromium for ubuntu-latest (26.04). Bump both together.
     runs-on: ubuntu-24.04
     env:
+      A11Y_STRICT: '1'
       OPENAI_API_KEY: ci-placeholder
       SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN: ci-placeholder
       SUPABASE_AUTH_EXTERNAL_APPLE_SECRET: ci-placeholder
