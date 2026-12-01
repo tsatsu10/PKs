@@ -1,4 +1,4 @@
-import { SHORTCUT_GROUPS } from '../../lib/keyboardMap';
+import { getAllShortcutRows, SHORTCUT_GROUP_LABELS } from '../../lib/keyboardMap';
 import Dialog from '../../components/ui/Dialog';
 import Kbd from '../../components/ui/Kbd';
 import './ShortcutsModal.css';
@@ -10,6 +10,8 @@ export interface ShortcutsModalProps {
 
 /** The keyboard shortcuts reference (board 39): a 940 px dialog in three columns. Opened with `?`. */
 export default function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
+  const rows = getAllShortcutRows();
+  const groups = Object.entries(SHORTCUT_GROUP_LABELS).map(([id, label]) => ({ id, label, rows: rows.filter((r) => r.group === id) }));
   return (
     <Dialog
       open={open}
@@ -19,7 +21,7 @@ export default function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
       size="lg"
     >
       <div className="app-shortcuts">
-        {SHORTCUT_GROUPS.map((group) => (
+        {groups.map((group) => (
           <section key={group.id} aria-labelledby={`app-shortcuts-${group.id}`}>
             <h3 id={`app-shortcuts-${group.id}`} className="app-shortcuts-heading">{group.label}</h3>
             <ul className="app-shortcuts-list">

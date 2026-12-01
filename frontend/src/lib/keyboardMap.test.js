@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ariaKeyshortcuts, modKey } from './keyboardMap';
+import { ariaKeyshortcuts, getAllShortcutRows, modKey, SHORTCUT_GROUP_LABELS } from './keyboardMap';
 
 describe('ariaKeyshortcuts', () => {
   it('maps Kbd key names to aria-keyshortcuts', () => {
@@ -8,5 +8,18 @@ describe('ariaKeyshortcuts', () => {
     expect(ariaKeyshortcuts(['alt', '1'])).toBe('Alt+1');
     expect(ariaKeyshortcuts(['mod', 'shift', 'q'])).toBe(`${mod}+Shift+Q`);
     expect(ariaKeyshortcuts(['/'])).toBe('/');
+  });
+});
+
+describe('getAllShortcutRows', () => {
+  it('puts every row in one of the three columns, with chords of key names', () => {
+    const rows = getAllShortcutRows();
+    expect(Object.values(SHORTCUT_GROUP_LABELS)).toEqual(['Anywhere', 'In an object', 'Lists']);
+    for (const r of rows) {
+      expect(Object.keys(SHORTCUT_GROUP_LABELS)).toContain(r.group);
+      expect(r.keys.length).toBeGreaterThan(0);
+    }
+    expect(rows.find((r) => r.description === 'Quick capture')).toMatchObject({ group: 'anywhere', keys: [['mod', 'shift', 'Q']] });
+    expect(new Set(rows.map((r) => r.description)).size).toBe(rows.length);
   });
 });

@@ -37,3 +37,9 @@
 .app-capture-hint {
   color: var(--pks-text-muted);
 }
+
+.app-capture-retry {
+  display: flex;
+  justify-content: center;
+  gap: var(--pks-space-3);
+}

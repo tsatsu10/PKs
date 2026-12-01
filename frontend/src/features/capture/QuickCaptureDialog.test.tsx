@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import type { ReactNode } from 'react';
 import { screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { renderWithClient } from '../../test/queryTestUtils';
@@ -16,11 +17,15 @@ vi.mock('../../lib/supabase', async () => {
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1', email: 'me@example.com' }, logout: () => {} }) }));
 vi.mock('../../context/ThemeContext', () => ({ useTheme: () => ({ theme: 'dark', resolvedTheme: 'dark', setTheme: () => {} }) }));
 vi.mock('../shell/NotificationCenter', () => ({ default: () => <button type="button">Notifications</button> }));
+// `boom.on`: the editor throws while rendering (a broken form inside the dialog).
+const boom = vi.hoisted(() => ({ on: false }));
 vi.mock('../../components/BlockNoteEditor', () => ({
-  default: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
-    <textarea aria-label="Content" value={value} onChange={(e) => onChange(e.target.value)} />
-  ),
+  default: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => {
+    if (boom.on) throw new Error('editor failed');
+    return <textarea aria-label="Content" value={value} onChange={(e) => onChange(e.target.value)} />;
+  },
 }));
+vi.mock('../../lib/reportError', () => ({ reportError: vi.fn() }));
 const side = vi.hoisted(() => ({
   createObject: vi.fn(),
   logAudit: vi.fn(),
@@ -52,6 +57,7 @@ beforeEach(() => {
   stubMatchMedia(() => false);
   Element.prototype.scrollIntoView = () => {};
   sessionStorage.clear();
+  boom.on = false;
   Object.values(side).forEach((f) => f.mockReset());
   side.createObject.mockImplementation(({ onCreated }: { onCreated: (id: string) => void }) => {
     onCreated('obj-1');
@@ -64,10 +70,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const mount = (path = '/settings') => renderWithClient(
+const mount = (path = '/settings', page: ReactNode = <><p>Page</p><input aria-label="Filter" /></>) => renderWithClient(
   <ToastProvider>
     <MemoryRouter initialEntries={[path]}>
-      <AppLayout><p>Page</p><input aria-label="Filter" /></AppLayout>
+      <AppLayout>{page}</AppLayout>
       <Where />
     </MemoryRouter>
   </ToastProvider>,
@@ -188,5 +194,42 @@ describe('QuickCaptureDialog', () => {
     expect(within(dialog()).getByRole('heading', { name: 'Quick capture' })).toBeInTheDocument();
     expect(within(dialog()).queryByText('Esc')).toBeNull();
     await titleField();
+  });
+
+  it('a form that fails to render shows an in-dialog error with Retry and Close; the shell stays', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    boom.on = true;
+    mount();
+    openWithShortcut();
+    expect(await within(dialog()).findByText("Couldn't load quick capture")).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent('/settings');
+    boom.on = false;
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Retry' }));
+    expect(await titleField()).toBeInTheDocument();
+  });
+
+  it('Close in the error state closes the dialog', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    boom.on = true;
+    mount();
+    openWithShortcut();
+    fireEvent.click(await within(dialog()).findByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'Quick capture' })).toBeNull();
+  });
+
+  it('on /quick, Ctrl+Shift+Q and Capture focus the page form’s Title instead of opening a dialog', async () => {
+    // Imported here: a top-level import would load the form module before the first test.
+    const { default: QuickCapture } = await import('../../pages/QuickCapture');
+    mount('/quick', <QuickCapture />);
+    const title = await screen.findByRole('textbox', { name: 'Title' });
+    title.blur();
+    openWithShortcut();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(title);
+    title.blur();
+    fireEvent.click(captureButton());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(title);
   });
 });
