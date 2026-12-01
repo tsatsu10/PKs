@@ -24,7 +24,11 @@ type AxeSummary = {
   serious: number;
   critical: number;
   ids: string[];
+  /** Serious and critical rules only, with the first few node targets of each. */
+  failing: Array<{ id: string; impact: string; targets: string[] }>;
 };
+
+const TARGETS_PER_RULE = 3;
 
 /**
  * `overlay`, if given, is opened over the loaded route (its `open` resolves once it is shown); the
@@ -54,6 +58,13 @@ async function runAxe(
     serious: violations.filter((v) => v.impact === 'serious').length,
     critical: violations.filter((v) => v.impact === 'critical').length,
     ids: [...new Set(violations.map((v) => v.id))],
+    failing: violations
+      .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+      .map((v) => ({
+        id: v.id,
+        impact: v.impact ?? '',
+        targets: v.nodes.slice(0, TARGETS_PER_RULE).map((n) => n.target.join(' ')),
+      })),
   };
   results.push(summary);
   console.log(
@@ -62,11 +73,18 @@ async function runAxe(
   );
 }
 
+/** Fails once, listing every failing pass (route, theme, rules and their first targets). */
 function expectStrict(results: AxeSummary[]) {
   if (!STRICT) return;
-  for (const r of results) {
-    expect(r.serious + r.critical, `${r.route} (${r.theme}): ${r.ids.join(', ')}`).toBe(0);
-  }
+  const failed = results.filter((r) => r.serious + r.critical > 0);
+  const report = failed
+    .map((r) =>
+      [`${r.route} (${r.theme}): ${r.serious} serious, ${r.critical} critical`]
+        .concat(r.failing.map((f) => `  ${f.id} [${f.impact}]: ${f.targets.join(' | ')}`))
+        .join('\n'),
+    )
+    .join('\n');
+  expect(failed.length, `axe serious/critical violations in ${failed.length} pass(es):\n${report}`).toBe(0);
 }
 
 test('authenticated routes, both themes', async ({ page }) => {
