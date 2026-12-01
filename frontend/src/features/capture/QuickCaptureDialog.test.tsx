@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { ReactNode } from 'react';
-import { screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
+import { screen, fireEvent, waitFor, cleanup, within, act } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
+import { getDraft, DRAFT_KEYS, DRAFT_OWNER_KEY } from '../../lib/draftStorage';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { renderWithClient } from '../../test/queryTestUtils';
 import { stubMatchMedia } from '../../test/matchMedia';
@@ -65,6 +67,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  onlineManager.setOnline(true);
   cleanup();
   root.remove();
   vi.restoreAllMocks();
@@ -156,6 +159,71 @@ describe('QuickCaptureDialog', () => {
     expect(await titleField()).toHaveValue('');
     expect(screen.getByRole('textbox', { name: 'Content' })).toHaveValue('');
     expect(screen.getByText('Captured')).toBeInTheDocument();
+  });
+
+  it('a create that fails after the dialog closed shows an error toast whose Open goes to the object (Retry lives there)', async () => {
+    let fail!: (id: string, err: unknown) => void;
+    side.createObject.mockImplementation(({ onFailed }: { onFailed: (id: string, err: unknown) => void }) => {
+      fail = onFailed;
+      return 'obj-1';
+    });
+    mount();
+    openWithShortcut();
+    fireEvent.change(await titleField(), { target: { value: 'Thought' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Content' }), { target: { value: 'details' } });
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Quick capture' })).toBeNull());
+    act(() => fail('obj-1', { message: 'down' }));
+    expect(await screen.findByText('Couldn’t create “Thought”')).toBeInTheDocument();
+    const opens = screen.getAllByRole('button', { name: 'Open' });
+    fireEvent.click(opens[opens.length - 1]);
+    expect(screen.getByTestId('where')).toHaveTextContent('/objects/obj-1');
+  });
+
+  it('offline, Save keeps the dialog open with an inline error and the draft, and creates nothing', async () => {
+    sessionStorage.setItem(DRAFT_OWNER_KEY, 'u1');
+    mount();
+    openWithShortcut();
+    fireEvent.change(await titleField(), { target: { value: 'Thought' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Content' }), { target: { value: 'details' } });
+    act(() => onlineManager.setOnline(false));
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog()).findByRole('alert')).toHaveTextContent('You’re offline');
+    expect(side.createObject).not.toHaveBeenCalled();
+    expect(dialog()).toBeInTheDocument();
+    expect(getDraft(DRAFT_KEYS.quick)).toEqual({ title: 'Thought', content: 'details' });
+  });
+
+  it('with "Capture another", the first capture landing late does not wipe the second one’s draft', async () => {
+    sessionStorage.setItem(DRAFT_OWNER_KEY, 'u1');
+    const created: Array<(id: string) => void> = [];
+    side.createObject.mockImplementation(({ onCreated }: { onCreated: (id: string) => void }) => {
+      created.push(onCreated);
+      return 'obj-1';
+    });
+    mount();
+    openWithShortcut();
+    fireEvent.change(await titleField(), { target: { value: 'First' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Content' }), { target: { value: 'one' } });
+    fireEvent.click(within(dialog()).getByRole('switch', { name: 'Capture another' }));
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(side.createObject).toHaveBeenCalledTimes(1));
+    fireEvent.change(await titleField(), { target: { value: 'Second' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Content' }), { target: { value: 'two' } });
+    await waitFor(() => expect(getDraft(DRAFT_KEYS.quick)).toEqual({ title: 'Second', content: 'two' }));
+    act(() => created[0]('obj-1'));
+    expect(getDraft(DRAFT_KEYS.quick)).toEqual({ title: 'Second', content: 'two' });
+  });
+
+  it('a capture that lands clears the draft it saved', async () => {
+    sessionStorage.setItem(DRAFT_OWNER_KEY, 'u1');
+    mount();
+    openWithShortcut();
+    fireEvent.change(await titleField(), { target: { value: 'Thought' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Content' }), { target: { value: 'details' } });
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(side.createObject).toHaveBeenCalledTimes(1));
+    expect(getDraft(DRAFT_KEYS.quick)).toBeNull();
   });
 
   it('Escape closes it and refocuses the Capture button', async () => {

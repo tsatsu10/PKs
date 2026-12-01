@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { getErrorMessage } from '../../lib/errors';
 import { logAudit } from '../../lib/audit';
@@ -74,18 +74,36 @@ export default function QuickCaptureForm({ variant, onDone }: QuickCaptureFormPr
       setError('Title and content are required.');
       return;
     }
+    // Write the draft now (not after the debounce), so the create's cleanup can tell whether
+    // the stored draft is still this capture or a newer one ("Capture another").
+    if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
+    const saved = { title, content };
+    setDraft(DRAFT_KEYS.quick, saved);
+    // The dialog closes or resets on save, so a create that can't reach the server would be
+    // lost from view: offline, keep the dialog open instead (offline creation is Phase 6).
+    if (variant === 'dialog' && !onlineManager.isOnline()) {
+      setError('You’re offline. Your capture is kept here; save it once you’re back online.');
+      return;
+    }
     setSaving(true);
     try {
       const objectId = createObject({
         userId: user.id,
         row: { type: 'note', title: t, content: c, summary: null, source: null },
         onCreated: (createdId: string) => {
-          // The draft goes only once the row exists: a failed create must not lose what was typed.
-          clearDraft(DRAFT_KEYS.quick);
+          // The draft goes only once the row exists (a failed create must not lose what was
+          // typed), and only if it is still this capture's draft, not the next one's.
+          const stored = getDraft(DRAFT_KEYS.quick);
+          if (!stored || (stored.title === saved.title && stored.content === saved.content)) clearDraft(DRAFT_KEYS.quick);
           logAudit(user.id, AUDIT_ACTIONS.OBJECT_CREATE, AUDIT_ENTITY_TYPES.KNOWLEDGE_OBJECT, createdId, { title: t, type: 'note' });
           deliverWebhookEvent('object.created', { objectId: createdId, title: t, type: 'note' });
           createNotification(user.id, 'object_created', 'Quick capture', t.slice(0, 80), { type: 'knowledge_object', id: createdId });
         },
+        // The dialog has already closed or reset: say so, and open the object, where Retry lives.
+        // (The page variant navigates to the object, which shows the failure itself.)
+        onFailed: variant === 'dialog'
+          ? (failedId: string) => addToast('error', `Couldn’t create “${t}”`, { action: { label: 'Open', onClick: () => navigate(`/objects/${failedId}`) } })
+          : undefined,
       }, queryClient);
       const path = `/objects/${objectId}`;
       if (variant === 'page') {

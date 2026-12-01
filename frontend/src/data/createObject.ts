@@ -19,6 +19,8 @@ export type NewObject = {
   tags?: Named[];
   /** Runs once, after the row and its domains/tags exist (audit, webhook, notification). */
   onCreated?: (id: string) => void;
+  /** Runs once, when the first attempt fails (a caller that has moved on can point to the object's Retry). */
+  onFailed?: (id: string, error: unknown) => void;
 };
 
 export type CreateState = { status: 'none' | 'pending' | 'failed'; error: unknown; retry: () => void };
@@ -62,6 +64,7 @@ export function createObject(input: NewObject, client: QueryClient = defaultClie
   let resolve!: () => void;
   const done = new Promise<void>((r) => { resolve = r; });
   let objectInserted = false;
+  let reportedFailure = false;
 
   async function run() {
     if (!objectInserted) {
@@ -98,6 +101,10 @@ export function createObject(input: NewObject, client: QueryClient = defaultClie
         entry.status = 'failed';
         entry.error = err;
         emit();
+        if (!reportedFailure) {
+          reportedFailure = true;
+          input.onFailed?.(id, err);
+        }
       });
     },
   };
