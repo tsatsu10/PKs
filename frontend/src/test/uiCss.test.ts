@@ -59,3 +59,11 @@ describe('Chip remove target (A11)', () => {
     expect(coarse).toContain('var(--pks-size-touch-target)');
   });
 });
+
+describe('Sheet stacking', () => {
+  it('positions the sheet so it paints and hit-tests above its absolutely positioned scrim', () => {
+    const rule = read('Sheet.css').match(/\.ui-sheet\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toMatch(/position:\s*relative/);
+    expect(read('Dialog.css')).toMatch(/\.ui-dialog-backdrop\s*\{[^}]*position:\s*absolute/);
+  });
+});
