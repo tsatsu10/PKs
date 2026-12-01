@@ -3,6 +3,7 @@ import TypeMark from '../../../../components/TypeMark';
 import { formatObjectTypeLabel } from '../../../../constants';
 import { formatRelativeTime } from '../../lib/relativeTime';
 import Kbd from '../../../../components/ui/Kbd';
+import { ariaKeyshortcuts } from '../../../../lib/keyboardMap';
 import './Trailhead.css';
 
 const KIND_LABEL = {
@@ -30,7 +31,9 @@ export default function Trailhead({ kind, object, shortcutDigit, to }) {
     <Link
       to={to}
       className={`trailhead trailhead--${kind}`}
-      aria-label={`${KIND_LABEL[kind]}: ${object.title}`}
+      // Named from its content: an aria-label must contain all the visible text (axe
+      // label-content-name-mismatch), so the shortcut hint moves to aria-keyshortcuts.
+      aria-keyshortcuts={shortcutDigit ? ariaKeyshortcuts(['alt', shortcutDigit]) : undefined}
     >
       <span className="trailhead-accent" aria-hidden="true" />
       <span className="trailhead-eyebrow">{KIND_LABEL[kind]}</span>
@@ -44,7 +47,7 @@ export default function Trailhead({ kind, object, shortcutDigit, to }) {
       </span>
       <span className="trailhead-cta">
         Open
-        {shortcutDigit && <Kbd keys={['alt', shortcutDigit]} />}
+        {shortcutDigit && <span aria-hidden="true"><Kbd keys={['alt', shortcutDigit]} /></span>}
       </span>
     </Link>
   );

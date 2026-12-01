@@ -8,6 +8,7 @@ import { useTheme } from '../../context/ThemeContext';
 import '../../components/BlockNoteEditor.css';
 import { toContentFields, type ContentFields } from './content';
 import { sanitizeBlocks } from '../../lib/safeBlocks';
+import { CONTENT_NAME } from '../../components/blockNoteName';
 
 type Props = {
   /** BlockNote blocks (content_json). Preferred when present. */
@@ -34,6 +35,8 @@ const Editor = forwardRef<EditorHandle, Props>(function Editor({ initialJson, in
   const [options] = useState(() => ({
     pasteHandler: createPasteHandler(),
     initialContent: hasJson ? (sanitizeBlocks(initialJson) as never) : undefined,
+    // TipTap gives the contenteditable role="textbox"; it needs its own name (axe aria-input-field-name).
+    domAttributes: CONTENT_NAME,
   }));
   const editor = useCreateBlockNote(options);
   const markdownRef = useRef(initialMarkdown);
@@ -93,7 +96,6 @@ const Editor = forwardRef<EditorHandle, Props>(function Editor({ initialJson, in
         data-mantine-color-scheme={resolvedTheme}
         data-color-scheme={resolvedTheme}
         style={{ minHeight: `${MIN_HEIGHT}px` }}
-        aria-label="Content"
       >
         {ready ? (
           <BlockNoteView editor={editor} onChange={handleChange} theme={resolvedTheme} formattingToolbar slashMenu />

@@ -1,7 +1,6 @@
 import { memo } from 'react';
 import { Link } from 'react-router-dom';
 import TypeMark from '../../../../components/TypeMark';
-import { formatObjectTypeLabel } from '../../../../constants';
 import TitleCluster from '../../primitives/TitleCluster';
 import MetaCluster from '../../primitives/MetaCluster';
 import LinkedBar from './LinkedBar';
@@ -45,11 +44,13 @@ function TimelineRow({
         />
       </label>
       <div className="timeline-row-stack">
-        <Link to={to} className="timeline-row" aria-label={`${obj.title}, ${formatObjectTypeLabel(obj.type)}`} {...prefetch(obj.id)}>
+        {/* Named from its content (type, title, meta): an aria-label must contain all the visible
+            text (axe label-content-name-mismatch). The snippet stays out of the name, as before. */}
+        <Link to={to} className="timeline-row" {...prefetch(obj.id)}>
           <TypeMark type={obj.type} size="sm" className="timeline-row-mark" />
           <span className="timeline-row-main">
             <TitleCluster object={obj} className="timeline-row-title" />
-            {summary && <span className="timeline-row-snippet">{summary}</span>}
+            {summary && <span className="timeline-row-snippet" aria-hidden="true">{summary}</span>}
           </span>
           <MetaCluster object={obj} compact />
         </Link>

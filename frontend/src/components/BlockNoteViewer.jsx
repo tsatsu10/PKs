@@ -6,13 +6,14 @@ import BlockNoteMantineProvider from './BlockNoteMantineProvider';
 import { useTheme } from '../context/ThemeContext';
 import './BlockNoteEditor.css';
 import { sanitizeBlocks } from '../lib/safeBlocks';
+import { CONTENT_NAME } from './blockNoteName';
 
 /**
  * Read-only BlockNote view for rendering markdown as blocks.
  * Matches the editor's block rendering (todos, callouts, etc.).
  */
 export default function BlockNoteViewer({ content, className = '' }) {
-  const editor = useCreateBlockNote();
+  const editor = useCreateBlockNote({ domAttributes: CONTENT_NAME });
   const { resolvedTheme } = useTheme();
 
   useEffect(() => {
@@ -44,7 +45,6 @@ export default function BlockNoteViewer({ content, className = '' }) {
       className={`blocknote-viewer-wrapper ${className}`.trim()}
       data-mantine-color-scheme={resolvedTheme}
       data-color-scheme={resolvedTheme}
-      aria-label="Content"
     >
       <BlockNoteView
         editor={editor}
