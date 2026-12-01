@@ -66,6 +66,20 @@ describe('Search (Penpot board 12)', () => {
     expect(screen.queryByText('Type: Note')).toBeNull();
   });
 
+  it('takes chips and the count from applied filters only', () => {
+    search.rows = [{ id: 'a', title: 'Notes', type: 'note', snippet: null, summary: 'S', updated_at: new Date().toISOString() }];
+    mount('/search?q=a');
+    expect(screen.getByText('1 result')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'note' } });
+    expect(screen.queryByText('Type: Note')).toBeNull();
+    expect(search.seen.at(-1).type_filter).toBeNull();
+    expect(screen.getByText('1 result')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(screen.getByText('Type: Note')).toBeInTheDocument();
+    expect(search.seen.at(-1).type_filter).toBe('note');
+  });
+
   it('asks for a query when there is none', () => {
     mount('/search');
     expect(screen.getByText('Search your objects')).toBeInTheDocument();

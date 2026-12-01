@@ -40,7 +40,7 @@ const NO_FILTERS = { typeFilter: '', statusFilter: '', domainFilter: '', tagFilt
 
 const TIPS = [
   'Every word you type has to match.',
-  'Titles, summaries, content, tags and file text are searched.',
+  'Titles, summaries, content, tags and text inside attached files are searched.',
   'Use Filters to narrow by type, status, domain, tag, updated or due date.',
   'Press Ctrl K anywhere to jump to an object or run a command.',
 ];
@@ -70,6 +70,8 @@ export default function Search() {
 
   // Filters of the search that actually ran; identical payloads share one cache entry (B11).
   const [applied, setApplied] = useState(null);
+  // The filters behind `applied`: the chips, the count and the empty states follow these, not the panel's unapplied edits.
+  const [appliedFilters, setAppliedFilters] = useState(NO_FILTERS);
   const results = useSearchResults(user?.id ? applied : null);
   const objects = useMemo(() => results.data?.pages.flat() ?? [], [results.data]);
   const loading = results.isPending && applied !== null;
@@ -90,7 +92,12 @@ export default function Search() {
 
   function runSearch(queryOverride = null, filtersOverride = null) {
     const state = { searchQuery: query, typeFilter, statusFilter, domainFilter, tagFilter, dateFrom, dateTo, dueFrom, dueTo };
-    setApplied(buildRpcPayload(resolveSearchRpcFilters(filtersOverride, state, queryOverride)));
+    const f = resolveSearchRpcFilters(filtersOverride, state, queryOverride);
+    setApplied(buildRpcPayload(f));
+    setAppliedFilters({
+      typeFilter: f.typeF ?? '', statusFilter: f.statusF ?? '', domainFilter: f.domF ?? '', tagFilter: f.tagF ?? '',
+      dateFrom: f.dateFromF ?? '', dateTo: f.dateToF ?? '', dueFrom: f.dueFromF ?? '', dueTo: f.dueToF ?? '',
+    });
   }
 
   useEffect(() => {
@@ -111,15 +118,15 @@ export default function Search() {
     typeFilter: setTypeFilter, statusFilter: setStatusFilter, domainFilter: setDomainFilter, tagFilter: setTagFilter,
     dateFrom: setDateFrom, dateTo: setDateTo, dueFrom: setDueFrom, dueTo: setDueTo,
   };
-  const hasFilters = Object.values(filterState).some(Boolean);
+  const hasFilters = Object.values(appliedFilters).some(Boolean);
 
   /** Changes some filters and searches again at once (a chip's remove button, Clear all). */
   function applyFilters(patch) {
-    Object.entries(patch).forEach(([k, v]) => setters[k](v));
-    runSearch(null, { ...createEmptyFiltersOverride(), ...filterState, ...patch, searchQuery: qFromUrl });
+    Object.entries({ ...appliedFilters, ...patch }).forEach(([k, v]) => setters[k](v));
+    runSearch(null, { ...createEmptyFiltersOverride(), ...appliedFilters, ...patch, searchQuery: qFromUrl });
   }
   const clearFilters = () => applyFilters(NO_FILTERS);
-  const filterChips = buildFilterChips({ ...filterState, domains, tags, applyFilters });
+  const filterChips = buildFilterChips({ ...appliedFilters, domains, tags, applyFilters });
 
   function loadMore() {
     results.fetchNextPage();
@@ -141,7 +148,7 @@ export default function Search() {
               enterKeyHint="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search titles, summaries, content and tags"
+              placeholder="Search titles, content, tags and files"
               className="search-input"
               aria-label="Search"
               autoComplete="off"
@@ -253,7 +260,7 @@ export default function Search() {
             <EmptyState
               icon={SearchIcon}
               title="Search your objects"
-              description="Type a word to search titles, summaries, content and tags."
+              description="Type a word to search titles, summaries, content, tags and files."
             />
           )}
           {searchable && !loading && hasMore && (
