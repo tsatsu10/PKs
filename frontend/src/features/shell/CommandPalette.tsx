@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type
 import { useNavigate } from 'react-router-dom';
 import { useDebouncedValue } from '@mantine/hooks';
 import { onlineManager } from '@tanstack/react-query';
-import { CalendarClock, Plus, Search, SearchX, type LucideIcon } from 'lucide-react';
+import { CalendarClock, ListFilter, Plus, Search, SearchX, type LucideIcon } from 'lucide-react';
 import { useIsMobile } from '../../breakpoints';
 import Banner from '../../components/ui/Banner';
 import Button from '../../components/ui/Button';
@@ -119,6 +119,7 @@ export default function CommandPalette({ initialQuery = '', onClose }: CommandPa
     const actions: Item[] = [
       { id: 'create', label: `Create “${raw}”`, to: `/objects/new?title=${encodeURIComponent(raw)}`, icon: Plus },
       ...(online ? [{ id: 'search-everything', label: `Search everything for “${raw}”`, to: `/search?q=${encodeURIComponent(raw)}`, icon: Search }] : []),
+      { id: 'filter-objects', label: `Filter All objects by “${raw}”`, to: `/objects?q=${encodeURIComponent(raw)}`, icon: ListFilter },
     ];
     return [
       ...(objects.length ? [{ id: 'objects', label: 'Objects', items: objects }] : []),

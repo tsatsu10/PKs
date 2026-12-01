@@ -157,9 +157,19 @@ describe('CommandPalette', () => {
     const options = screen.getAllByRole('option');
     expect(options[0]).toHaveTextContent('Create “zzz”');
     expect(options[1]).toHaveTextContent('Search everything for “zzz”');
+    expect(options[2]).toHaveTextContent('Filter All objects by “zzz”');
     expect(input).toHaveAttribute('aria-activedescendant', options[0].id);
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(screen.getByTestId('where')).toHaveTextContent('/objects/new?title=zzz');
+  });
+
+  it.each([true, false])('"Filter All objects by" goes to /objects?q= (online: %s)', async (online) => {
+    onlineManager.setOnline(online);
+    mount('/settings');
+    const input = openPalette();
+    type(input, 'a&b');
+    fireEvent.click(await screen.findByRole('option', { name: /Filter All objects by “a&b”/ }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/objects?q=a%26b');
   });
 
   it('"Search everything" goes to the Search page with the query', async () => {

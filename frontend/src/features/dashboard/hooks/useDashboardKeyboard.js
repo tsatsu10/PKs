@@ -51,6 +51,8 @@ export function useDashboardKeyboard({
       if (!listEl || !objects.length) return;
       if (!listEl.contains(document.activeElement)) return;
       if (isTypingTarget(document.activeElement) || isModalOpen()) return;
+      // Ctrl/⌘+K is the palette, not "up": a modified key is never a list move.
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       const key = e.key;
       const isDown = key === 'j' || key === 'J' || key === 'ArrowDown';
       const isUp = key === 'k' || key === 'K' || key === 'ArrowUp';
