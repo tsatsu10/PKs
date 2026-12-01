@@ -15,7 +15,7 @@ export function ariaKeyshortcuts(keys) {
 
 /** Dashboard + global shortcuts for ShortcutsModal (single source of truth). */
 export const DASHBOARD_SHORTCUTS = [
-  { keys: `${modKey}+K`, description: 'Command palette / focus search' },
+  { keys: `${modKey}+K`, description: 'Command palette (also while typing)' },
   { keys: `${modKey}+[`, description: 'Previous page (dashboard list)' },
   { keys: `${modKey}+]`, description: 'Next page (dashboard list)' },
   { keys: '/', description: 'Quick add on dashboard, or focus search elsewhere' },

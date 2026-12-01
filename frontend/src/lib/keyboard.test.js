@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isTypingTarget } from './keyboard';
+import { isPaletteShortcut, isTypingTarget } from './keyboard';
 
 describe('isTypingTarget', () => {
   it('is true for text fields', () => {
@@ -30,5 +30,16 @@ describe('isTypingTarget', () => {
     const el = document.createElement('div');
     el.setAttribute('contenteditable', 'false');
     expect(isTypingTarget(el)).toBe(false);
+  });
+});
+
+describe('isPaletteShortcut', () => {
+  const k = (o) => ({ metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, key: 'k', ...o });
+  it('is Ctrl+K or ⌘K, either case, without Shift or Alt', () => {
+    expect(isPaletteShortcut(k({ ctrlKey: true }))).toBe(true);
+    expect(isPaletteShortcut(k({ metaKey: true, key: 'K' }))).toBe(true);
+    expect(isPaletteShortcut(k({}))).toBe(false);
+    expect(isPaletteShortcut(k({ ctrlKey: true, shiftKey: true }))).toBe(false);
+    expect(isPaletteShortcut(k({ ctrlKey: true, key: 'j' }))).toBe(false);
   });
 });

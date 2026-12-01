@@ -15,17 +15,17 @@ import ActivityDrawer from './ActivityDrawer';
 import { DashboardEmptyFirstRun, DashboardEmptyNoResults } from './Empty/DashboardEmptyStates';
 import DashboardObjectList from './DashboardObjectList';
 import DashboardPagination from '../../../components/DashboardPagination';
-import DashboardCommandPalette from './DashboardCommandPalette';
 import DashboardModals from './DashboardModals';
 import Page from '../../../components/ui/Page';
 import Button from '../../../components/ui/Button';
 import Kbd from '../../../components/ui/Kbd';
 import { Plus, X } from 'lucide-react';
 import Input from '../../../components/ui/Input';
+import { usePalette } from '../../shell/PaletteContext';
 
 export default function DashboardView(props) {
   const {
-    user, navigate, loading, error, objects, searchQuery, setSearchQuery,
+    user, loading, error, objects, searchQuery, setSearchQuery,
     typeFilter, setTypeFilter, statusFilter, setStatusFilter, domainFilter, setDomainFilter,
     tagFilter, setTagFilter, dateFrom, setDateFrom, dateTo, setDateTo, dueFrom, setDueFrom,
     dueTo, setDueTo, runSearch, clearFilters, domains, tags, createDomainInline, createTagInline,
@@ -33,12 +33,10 @@ export default function DashboardView(props) {
     viewMode, setViewMode, listDensity, setListDensity, selectedIds, showExportModal,
     setShowExportModal, exportScope, setExportScope, exportFormat, setExportFormat,
     exportTemplate, setExportTemplate, exporting, showQuickAdd, setShowQuickAdd,
-    showCommandPalette, setShowCommandPalette, commandPaletteQuery, setCommandPaletteQuery,
-    commandPaletteSelected, setCommandPaletteSelected, commandPaletteInputRef,
-    commandPaletteFilteredLengthRef, commandPaletteActionsRef, scrollProgress, savedFilters,
+    scrollProgress, savedFilters,
     showSaveFilterModal, setShowSaveFilterModal, saveFilterName, setSaveFilterName,
     showSavedFiltersDropdown, setShowSavedFiltersDropdown, savedFiltersDropdownRef,
-    previousFocusRef, quickAddTitle, setQuickAddTitle, quickAddContent, setQuickAddContent,
+    quickAddTitle, setQuickAddTitle, quickAddContent, setQuickAddContent,
     quickAddSaving, bulkModal, setBulkModal, bulkDomainId, setBulkDomainId, bulkTagId,
     setBulkTagId, bulkType, setBulkType, bulkStatus, setBulkStatus, bulkActionLoading,
     searchInputRef, quickAddInputRef, listScrollRef, cardColumns, runPromptTemplate,
@@ -51,6 +49,7 @@ export default function DashboardView(props) {
     bulkSetStatus, dismissOnboarding, saveCurrentFilters, applySavedFilter, deleteSavedFilter,
     showBanner, bannerKind, retryList, listError
   } = props;
+  const palette = usePalette();
   const activityInline = useMediaQuery(ACTIVITY_INLINE_QUERY, false, { getInitialValueInEffect: false });
 
   return (
@@ -163,12 +162,7 @@ export default function DashboardView(props) {
           viewMode={viewMode}
           onViewModeChange={setViewMode}
           onOpenFilters={() => setShowFilters((s) => !s)}
-          onOpenCommandPalette={() => {
-            previousFocusRef.current = document.activeElement;
-            setShowCommandPalette(true);
-            setCommandPaletteQuery('');
-            setTimeout(() => commandPaletteInputRef.current?.focus(), 0);
-          }}
+          onOpenCommandPalette={() => palette.open()}
           onToggleQuickAdd={() => setShowQuickAdd((v) => !v)}
           showFilters={showFilters}
         />
@@ -445,20 +439,6 @@ export default function DashboardView(props) {
           </ActivityDrawer>
         </div>
         </LinkedObjectsProvider>
-
-<DashboardCommandPalette
-          open={showCommandPalette}
-          onClose={() => setShowCommandPalette(false)}
-          query={commandPaletteQuery}
-          onQueryChange={setCommandPaletteQuery}
-          selectedIndex={commandPaletteSelected}
-          onSelectedIndexChange={setCommandPaletteSelected}
-          inputRef={commandPaletteInputRef}
-          filteredLengthRef={commandPaletteFilteredLengthRef}
-          actionsRef={commandPaletteActionsRef}
-          objects={objects}
-          navigate={navigate}
-        />
 
         <DashboardModals
           showExportModal={showExportModal}

@@ -3,16 +3,15 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, Home, Menu, Plus, Search, Settings, X } from 'lucide-react';
 import { useIsMobile } from '../../breakpoints';
 import { isTypingTarget } from '../../lib/keyboard';
-import CommandPalette from '../../components/CommandPalette';
 import ShortcutsModal from '../../components/ShortcutsModal';
 import IconButton from '../../components/ui/IconButton';
 import { CrumbProvider } from './CrumbContext';
+import { PaletteProvider, usePalette } from './PaletteContext';
 import Sidebar from './Sidebar';
 import TopBar from './TopBar';
 import './AppLayout.css';
 
 const SIDEBAR_COLLAPSED_KEY = 'pks-sidebar-collapsed';
-const DASHBOARD_PATHS = ['/', '/objects'];
 
 const BOTTOM_TABS = [
   { to: '/', label: 'Home', icon: Home },
@@ -21,12 +20,22 @@ const BOTTOM_TABS = [
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
-/** The app frame: sidebar, top bar (desktop), mobile header + drawer + bottom nav, and the global shortcuts. */
+/** The app frame: sidebar, top bar (desktop), mobile header + drawer + bottom nav, the palette and the global shortcuts. */
 export default function AppLayout({ children }) {
+  return (
+    <CrumbProvider>
+      <PaletteProvider>
+        <AppFrame>{children}</AppFrame>
+      </PaletteProvider>
+    </CrumbProvider>
+  );
+}
+
+function AppFrame({ children }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { pathname } = location;
-  const [commandOpen, setCommandOpen] = useState(false);
+  const palette = usePalette();
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   const isMobile = useIsMobile(768);
@@ -55,13 +64,6 @@ export default function AppLayout({ children }) {
 
   useEffect(() => {
     function onKeyDown(e) {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-        // The dashboard (on / and /objects until Tasks 7 and 9) has its own palette; don't open both.
-        if (DASHBOARD_PATHS.includes(pathname)) return;
-        e.preventDefault();
-        setCommandOpen((v) => !v);
-        return;
-      }
       if ((e.metaKey || e.ctrlKey) && e.key === 'n') {
         e.preventDefault();
         navigate('/objects/new');
@@ -83,13 +85,13 @@ export default function AppLayout({ children }) {
       }
       if (e.key === 'Escape' && mobileMenuOpen) {
         // The palette or shortcuts modal sits on top of the drawer: Escape is theirs.
-        if (commandOpen || shortcutsOpen) return;
+        if (palette.isOpen || shortcutsOpen) return;
         closeMobileMenu();
       }
     }
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [navigate, pathname, mobileMenuOpen, commandOpen, shortcutsOpen]);
+  }, [navigate, mobileMenuOpen, palette.isOpen, shortcutsOpen]);
 
   const [collapsed, setCollapsed] = useState(() => {
     try {
@@ -137,53 +139,50 @@ export default function AppLayout({ children }) {
   const openShortcuts = () => setShortcutsOpen(true);
 
   return (
-    <CrumbProvider>
-      <div className={`app-layout${iconOnly ? ' app-layout-sidebar-collapsed' : ''}${mobileMenuOpen ? ' app-layout-sidebar-open' : ''}`}>
-        {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- delegated: closes the drawer after a link or Capture inside it is used */}
-        <aside ref={sidebarRef} className="app-layout-sidebar" inert={isMobile && !mobileMenuOpen} onClick={onDrawerClick}>
-          <span className="app-layout-sidebar-close">
-            <IconButton label="Close menu" icon={X} onClick={closeMobileMenu} />
-          </span>
-          <Sidebar collapsed={iconOnly} onToggleCollapsed={() => setCollapsed((c) => !c)} onOpenShortcuts={openShortcuts} />
-        </aside>
-        <div
-          className={`app-layout-backdrop ${mobileMenuOpen ? 'app-layout-backdrop-visible' : ''}`}
-          aria-hidden="true"
-          onClick={closeMobileMenu}
-        />
-        <div className="app-layout-column">
-          <TopBar onOpenPalette={() => setCommandOpen(true)} onOpenShortcuts={openShortcuts} />
-          <main ref={mainRef} className="app-layout-main" id="main-content" tabIndex={-1}>
-            <div className="app-layout-mobile-header">
-              <button
-                ref={menuBtnRef}
-                type="button"
-                className="app-layout-mobile-menu-btn"
-                aria-label="Open menu"
-                aria-expanded={mobileMenuOpen}
-                onClick={() => setMobileMenuOpen(true)}
-              >
-                <Menu size={24} aria-hidden="true" />
-              </button>
-              <IconButton label="Search or run a command" icon={Search} onClick={() => setCommandOpen(true)} />
-            </div>
-            {children}
-          </main>
-        </div>
-        <nav className="app-layout-bottom-nav" aria-label="Mobile navigation">
-          {BOTTOM_TABS.map(({ to, label, icon: Icon }) => {
-            const active = pathname === to;
-            return (
-              <Link key={to} to={to} className={`app-layout-bottom-link${active ? ' active' : ''}`} aria-current={active ? 'page' : undefined}>
-                <Icon size={20} aria-hidden="true" />
-                <span className="app-layout-bottom-label">{label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-        <CommandPalette open={commandOpen} onClose={() => setCommandOpen(false)} />
-        <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+    <div className={`app-layout${iconOnly ? ' app-layout-sidebar-collapsed' : ''}${mobileMenuOpen ? ' app-layout-sidebar-open' : ''}`}>
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- delegated: closes the drawer after a link or Capture inside it is used */}
+      <aside ref={sidebarRef} className="app-layout-sidebar" inert={isMobile && !mobileMenuOpen} onClick={onDrawerClick}>
+        <span className="app-layout-sidebar-close">
+          <IconButton label="Close menu" icon={X} onClick={closeMobileMenu} />
+        </span>
+        <Sidebar collapsed={iconOnly} onToggleCollapsed={() => setCollapsed((c) => !c)} onOpenShortcuts={openShortcuts} />
+      </aside>
+      <div
+        className={`app-layout-backdrop ${mobileMenuOpen ? 'app-layout-backdrop-visible' : ''}`}
+        aria-hidden="true"
+        onClick={closeMobileMenu}
+      />
+      <div className="app-layout-column">
+        <TopBar onOpenPalette={() => palette.open()} onOpenShortcuts={openShortcuts} />
+        <main ref={mainRef} className="app-layout-main" id="main-content" tabIndex={-1}>
+          <div className="app-layout-mobile-header">
+            <button
+              ref={menuBtnRef}
+              type="button"
+              className="app-layout-mobile-menu-btn"
+              aria-label="Open menu"
+              aria-expanded={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen(true)}
+            >
+              <Menu size={24} aria-hidden="true" />
+            </button>
+            <IconButton label="Search or run a command" icon={Search} onClick={() => palette.open()} />
+          </div>
+          {children}
+        </main>
       </div>
-    </CrumbProvider>
+      <nav className="app-layout-bottom-nav" aria-label="Mobile navigation">
+        {BOTTOM_TABS.map(({ to, label, icon: Icon }) => {
+          const active = pathname === to;
+          return (
+            <Link key={to} to={to} className={`app-layout-bottom-link${active ? ' active' : ''}`} aria-current={active ? 'page' : undefined}>
+              <Icon size={20} aria-hidden="true" />
+              <span className="app-layout-bottom-label">{label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+      <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+    </div>
   );
 }

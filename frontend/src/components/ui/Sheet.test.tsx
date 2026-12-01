@@ -40,6 +40,20 @@ describe('Sheet', () => {
     expect(dialog).toHaveClass('ui-sheet');
   });
 
+  it('grabber={false} and titleHidden: no grabber or header, the title still names it', () => {
+    render(
+      <Sheet open onClose={() => {}} title="Command palette" titleHidden grabber={false} detent="large">
+        <input aria-label="Query" />
+      </Sheet>,
+      { container: root },
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Command palette' });
+    expect(dialog).toHaveAttribute('data-detent', 'large');
+    expect(screen.queryByRole('button', { name: 'Resize sheet' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Command palette' })).toHaveClass('ui-visually-hidden');
+  });
+
   it('reports escape, scrim and close button', () => {
     const onClose = vi.fn();
     setup(onClose);

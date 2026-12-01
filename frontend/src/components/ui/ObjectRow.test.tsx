@@ -25,4 +25,11 @@ describe('ObjectRow', () => {
     expect(container.querySelector('.ui-object-row')).toHaveClass('ui-object-row--sm');
     expect(screen.getByRole('link')).toHaveAttribute('aria-current', 'true');
   });
+
+  it('without href is plain content, and titleContent replaces the title text', () => {
+    wrap(<ObjectRow object={base} size="sm" titleContent={<mark>Hel</mark>} />);
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText('Hel').tagName).toBe('MARK');
+    expect(screen.getByTitle('Hello')).toContainElement(screen.getByText('Hel'));
+  });
 });

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import IconButton from './IconButton';
 import { ModalDepthContext, useModalBehavior } from './useModalBehavior';
+import './Spinner.css'; // .ui-visually-hidden
 import './Dialog.css';
 
 export type DialogCloseReason = 'escape' | 'backdrop' | 'close-button';
@@ -11,6 +12,8 @@ export interface DialogProps {
   open: boolean;
   onClose: (reason: DialogCloseReason) => void;
   title: string;
+  /** The title is for assistive tech only: no visible header or Close button. The body must offer a way to close (Escape always works). */
+  titleHidden?: boolean;
   description?: string;
   /** Id of an element in the body that describes the dialog, when `description` is not used. */
   describedBy?: string;
@@ -33,6 +36,7 @@ export default function Dialog({
   open,
   onClose,
   title,
+  titleHidden = false,
   description,
   describedBy,
   variant = 'center',
@@ -89,14 +93,21 @@ export default function Dialog({
           tabIndex={-1}
           className={panelClass}
         >
-          <div className="ui-dialog-header">
-            {icon && <span className="ui-dialog-icon" aria-hidden="true">{icon}</span>}
-            <div className="ui-dialog-heading">
-              <h2 id={titleId} className="ui-dialog-title">{title}</h2>
-              {description && <p id={descriptionId} className="ui-dialog-description">{description}</p>}
+          {titleHidden ? (
+            <>
+              <h2 id={titleId} className="ui-visually-hidden">{title}</h2>
+              {description && <p id={descriptionId} className="ui-visually-hidden">{description}</p>}
+            </>
+          ) : (
+            <div className="ui-dialog-header">
+              {icon && <span className="ui-dialog-icon" aria-hidden="true">{icon}</span>}
+              <div className="ui-dialog-heading">
+                <h2 id={titleId} className="ui-dialog-title">{title}</h2>
+                {description && <p id={descriptionId} className="ui-dialog-description">{description}</p>}
+              </div>
+              <IconButton label="Close" icon={X} onClick={() => onClose('close-button')} />
             </div>
-            <IconButton label="Close" icon={X} onClick={() => onClose('close-button')} />
-          </div>
+          )}
           <div ref={bodyRef} className="ui-dialog-body">{children}</div>
           {footer && <div className="ui-dialog-footer">{footer}</div>}
         </div>

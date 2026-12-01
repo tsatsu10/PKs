@@ -13,3 +13,12 @@ export function isTypingTarget(el) {
   const editable = el.closest?.('[contenteditable]');
   return editable != null && editable.getAttribute('contenteditable') !== 'false';
 }
+
+/**
+ * Ctrl+K (⌘K on a Mac): the command palette, on every route and also while typing.
+ * @param {{ metaKey: boolean, ctrlKey: boolean, shiftKey: boolean, altKey: boolean, key: string }} e
+ * @returns {boolean}
+ */
+export function isPaletteShortcut(e) {
+  return (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k';
+}

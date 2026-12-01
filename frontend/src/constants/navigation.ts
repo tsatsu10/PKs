@@ -24,7 +24,7 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { id: 'home', to: '/', label: 'Home', icon: 'home', group: 'primary', mobileTab: 1, keywords: ['home', 'dashboard', 'start'] },
-  { id: 'search', to: '/search', label: 'Search', icon: 'search', group: 'primary', shortcut: ['mod', 'K'], keywords: ['search', 'find', 'query'] },
+  { id: 'search', to: '/search', label: 'Search', icon: 'search', group: 'primary', shortcut: ['mod', 'shift', 'S'], keywords: ['search', 'find', 'query'] },
   { id: 'objects', to: '/objects', label: 'All objects', icon: 'objects', group: 'primary', mobileTab: 2, tabLabel: 'Objects', keywords: ['objects', 'all', 'list', 'notes', 'filter'] },
   { id: 'today', to: '/today', label: 'Today', icon: 'today', group: 'primary', mobileTab: 3, keywords: ['today', 'journal', 'calendar', 'diary', 'entry', 'daily'] },
 

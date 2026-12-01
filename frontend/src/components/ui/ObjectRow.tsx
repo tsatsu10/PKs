@@ -20,7 +20,10 @@ export interface ObjectRowProps {
   /** Replaces the default "<Type> · <updated>" line. */
   meta?: string;
   selected?: boolean;
-  href: string;
+  /** Without it the row is plain content, for use inside another control (e.g. a listbox option). */
+  href?: string;
+  /** Replaces the plain title text, e.g. with <Highlight>. */
+  titleContent?: ReactNode;
   trailing?: ReactNode;
   size?: 'md' | 'sm';
 }
@@ -38,24 +41,31 @@ function relative(iso: string): string {
 }
 
 /** One object in a list: type mark, ellipsized title, meta line and an optional trailing slot. */
-export default function ObjectRow({ object, meta, selected = false, href, trailing, size = 'md' }: ObjectRowProps) {
+export default function ObjectRow({ object, meta, selected = false, href, titleContent, trailing, size = 'md' }: ObjectRowProps) {
   const text = meta ?? [formatObjectTypeLabel(object.type), relative(object.updated_at)].filter(Boolean).join(' · ');
+  const body = (
+    <>
+      <TypeMark type={object.type} size={size === 'md' ? 36 : 24} />
+      <span className="ui-object-row-text">
+        <span className="ui-object-row-title" title={object.title}>{titleContent ?? object.title}</span>
+        <span className="ui-object-row-meta">{text}</span>
+      </span>
+      {object.is_pinned && <Pin size={14} aria-label="Pinned" className="ui-object-row-icon" />}
+      {!!object.link_count && (
+        <span className="ui-object-row-links">
+          <Link2 size={14} aria-hidden="true" />
+          <span aria-label={`${object.link_count} links`}>{object.link_count}</span>
+        </span>
+      )}
+    </>
+  );
   return (
     <div className={`ui-object-row ui-object-row--${size}${selected ? ' ui-object-row--selected' : ''}`}>
-      <Link to={href} className="ui-object-row-link" aria-current={selected ? 'true' : undefined}>
-        <TypeMark type={object.type} size={size === 'md' ? 36 : 24} />
-        <span className="ui-object-row-text">
-          <span className="ui-object-row-title" title={object.title}>{object.title}</span>
-          <span className="ui-object-row-meta">{text}</span>
-        </span>
-        {object.is_pinned && <Pin size={14} aria-label="Pinned" className="ui-object-row-icon" />}
-        {!!object.link_count && (
-          <span className="ui-object-row-links">
-            <Link2 size={14} aria-hidden="true" />
-            <span aria-label={`${object.link_count} links`}>{object.link_count}</span>
-          </span>
-        )}
-      </Link>
+      {href ? (
+        <Link to={href} className="ui-object-row-link" aria-current={selected ? 'true' : undefined}>{body}</Link>
+      ) : (
+        <span className="ui-object-row-link">{body}</span>
+      )}
       {trailing && <div className="ui-object-row-trailing">{trailing}</div>}
     </div>
   );

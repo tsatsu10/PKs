@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import IconButton from './IconButton';
 import { ModalDepthContext, useModalBehavior } from './useModalBehavior';
+import './Spinner.css'; // .ui-visually-hidden
 import './Dialog.css';
 import './Sheet.css';
 
@@ -12,6 +13,8 @@ export interface SheetProps {
   open: boolean;
   onClose: (reason: SheetCloseReason) => void;
   title: string;
+  /** The title is for assistive tech only: no visible header or Close button, as in Dialog. */
+  titleHidden?: boolean;
   description?: string;
   /** Id of an element in the body that describes the sheet, when `description` is not used. */
   describedBy?: string;
@@ -22,6 +25,8 @@ export interface SheetProps {
   detent?: 'medium' | 'large';
   leading?: ReactNode;
   trailing?: ReactNode;
+  /** false: no grabber, so the sheet keeps its detent and closes only by Escape, the scrim or the body's own control. */
+  grabber?: boolean;
   children?: ReactNode;
 }
 
@@ -34,6 +39,7 @@ export default function Sheet({
   open,
   onClose,
   title,
+  titleHidden = false,
   description,
   describedBy,
   icon,
@@ -42,6 +48,7 @@ export default function Sheet({
   detent: initialDetent = 'medium',
   leading,
   trailing,
+  grabber = true,
   children,
 }: SheetProps) {
   const titleId = useId();
@@ -104,31 +111,40 @@ export default function Sheet({
           className={className ? `ui-sheet ${className}` : 'ui-sheet'}
           data-detent={detent}
         >
-          <button
-            type="button"
-            className="ui-sheet-grabber"
-            aria-label="Resize sheet"
-            onPointerDown={onPointerDown}
-            onPointerUp={onPointerUp}
-            onPointerCancel={() => { drag.current = null; }}
-            onClick={() => {
-              if (dragged.current) {
-                dragged.current = false;
-                return;
-              }
-              setToggled((t) => !t);
-            }}
-          />
-          <div className="ui-dialog-header">
-            {leading}
-            {icon && <span className="ui-dialog-icon" aria-hidden="true">{icon}</span>}
-            <div className="ui-dialog-heading">
-              <h2 id={titleId} className="ui-dialog-title">{title}</h2>
-              {description && <p id={descriptionId} className="ui-dialog-description">{description}</p>}
+          {grabber && (
+            <button
+              type="button"
+              className="ui-sheet-grabber"
+              aria-label="Resize sheet"
+              onPointerDown={onPointerDown}
+              onPointerUp={onPointerUp}
+              onPointerCancel={() => { drag.current = null; }}
+              onClick={() => {
+                if (dragged.current) {
+                  dragged.current = false;
+                  return;
+                }
+                setToggled((t) => !t);
+              }}
+            />
+          )}
+          {titleHidden ? (
+            <>
+              <h2 id={titleId} className="ui-visually-hidden">{title}</h2>
+              {description && <p id={descriptionId} className="ui-visually-hidden">{description}</p>}
+            </>
+          ) : (
+            <div className="ui-dialog-header">
+              {leading}
+              {icon && <span className="ui-dialog-icon" aria-hidden="true">{icon}</span>}
+              <div className="ui-dialog-heading">
+                <h2 id={titleId} className="ui-dialog-title">{title}</h2>
+                {description && <p id={descriptionId} className="ui-dialog-description">{description}</p>}
+              </div>
+              {trailing}
+              <IconButton label="Close" icon={X} onClick={() => onClose('close-button')} />
             </div>
-            {trailing}
-            <IconButton label="Close" icon={X} onClick={() => onClose('close-button')} />
-          </div>
+          )}
           <div ref={bodyRef} className="ui-dialog-body">{children}</div>
         </div>
       </div>

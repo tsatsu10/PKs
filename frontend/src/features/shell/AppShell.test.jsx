@@ -128,13 +128,6 @@ describe('AppLayout', () => {
     await screen.findByRole('button', { name: /^Notifications/ });
   });
 
-  it.each(['/', '/objects'])('leaves Ctrl+K to the dashboard palette on %s', async (path) => {
-    mountShell(path);
-    fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
-    expect(screen.queryByRole('dialog', { name: 'Command palette' })).toBeNull();
-    await screen.findByRole('button', { name: /^Notifications/ });
-  });
-
   it.each([
     [{ key: 'n', ctrlKey: true }, '/objects/new'],
     [{ key: 'Q', ctrlKey: true, shiftKey: true }, '/quick'],
