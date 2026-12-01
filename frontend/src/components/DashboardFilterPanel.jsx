@@ -4,6 +4,7 @@ import Button from './ui/Button';
 import Field from './ui/Field';
 import Input from './ui/Input';
 import Select from './ui/Select';
+import './DashboardFilterPanel.css';
 
 /**
  * Filter panel for dashboard search: type, status, domain, tag, date range.

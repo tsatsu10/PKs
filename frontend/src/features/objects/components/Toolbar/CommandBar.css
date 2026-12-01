@@ -1,0 +1,25 @@
+.command-bar {
+  position: relative;
+  display: flex;
+  flex: 0 1 280px;
+  align-items: center;
+  min-width: 0;
+}
+
+.command-bar-icon {
+  position: absolute;
+  left: var(--pks-space-4);
+  color: var(--pks-text-muted);
+  pointer-events: none;
+}
+
+.command-bar .command-bar-input {
+  min-height: 36px;
+  padding: 0 var(--pks-space-4) 0 36px;
+  font-size: var(--pks-text-size-body);
+}
+
+@media (max-width: 768px) {
+  .command-bar { flex: 1 1 100%; }
+  .command-bar .command-bar-input { min-height: var(--pks-size-touch-target); }
+}

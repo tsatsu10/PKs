@@ -11,8 +11,7 @@ import {
   DRAFT_OWNER_KEY,
   DATA_OWNER_KEY,
 } from './userStorage';
-import { SAVED_FILTERS_KEY } from '../features/dashboard/lib/dashboardUtils';
-import { RUN_PROMPT_STORAGE_KEY } from '../constants';
+import { ONBOARDING_PROMPT_KEY, SAVED_FILTERS_KEY } from '../constants';
 import { setDraft, getDraft, DRAFT_KEYS } from './draftStorage';
 
 const DEVICE_KEYS = ['pks-theme', 'pks-sidebar-collapsed', 'pks-dashboard-density', 'pks-dashboard-view', 'pks-onboarding-dismissed'];
@@ -35,13 +34,22 @@ describe('clearUserLocalData', () => {
     DEVICE_KEYS.forEach((k) => expect(localStorage.getItem(k)).toBe('keep'));
   });
 
-  it('lists saved filters as per-user and never a device preference', () => {
+  it('lists saved filters and onboarding progress as per-user and never a device preference', () => {
     expect(USER_LOCAL_STORAGE_KEYS).toContain(SAVED_FILTERS_KEY);
+    expect(USER_LOCAL_STORAGE_KEYS).toContain(ONBOARDING_PROMPT_KEY);
     DEVICE_KEYS.forEach((k) => expect(USER_LOCAL_STORAGE_KEYS).not.toContain(k));
   });
 });
 
 describe('clearOrphanedLocalData', () => {
+  it('removes the old run-prompt hand-off from sessionStorage (the mode was removed in the Home redesign)', () => {
+    sessionStorage.setItem('pks_run_prompt_template', '{"id":"p1","name":"Summary"}');
+    sessionStorage.setItem('other-app-key', 'keep');
+    clearOrphanedLocalData();
+    expect(sessionStorage.getItem('pks_run_prompt_template')).toBeNull();
+    expect(sessionStorage.getItem('other-app-key')).toBe('keep');
+  });
+
   it('removes only the keys left behind by deleted features', () => {
     expect(ORPHANED_LOCAL_STORAGE_KEYS).toEqual(['pks-pulse-targets', 'pks-main-menu-deck']);
     localStorage.setItem('pks-pulse-targets', '{}');
@@ -55,16 +63,14 @@ describe('clearOrphanedLocalData', () => {
 });
 
 describe('clearUserData', () => {
-  it('clears drafts, the pending run prompt and per-user localStorage in one call', () => {
+  it('clears drafts and per-user localStorage in one call', () => {
     sessionStorage.setItem(DRAFT_OWNER_KEY, 'u1');
     setDraft(DRAFT_KEYS.new, { form: { title: 'secret' } });
-    sessionStorage.setItem(RUN_PROMPT_STORAGE_KEY, '{"id":"p1"}');
     sessionStorage.setItem('other-app-key', 'keep');
     localStorage.setItem(SAVED_FILTERS_KEY, '[{"id":"saved-1"}]');
     localStorage.setItem('pks-theme', 'dark');
     clearUserData();
     expect(getDraft(DRAFT_KEYS.new)).toBeNull();
-    expect(sessionStorage.getItem(RUN_PROMPT_STORAGE_KEY)).toBeNull();
     expect(sessionStorage.getItem('other-app-key')).toBe('keep');
     expect(localStorage.getItem(SAVED_FILTERS_KEY)).toBeNull();
     expect(localStorage.getItem('pks-theme')).toBe('dark');
@@ -93,18 +99,16 @@ describe('claimUserData (a user becomes signed in)', () => {
     // Written directly: setDraft refuses to write while the tab has no owner,
     // and the "unowned data" case needs a draft left by an older build.
     sessionStorage.setItem(DRAFT_KEYS.new, JSON.stringify({ form: { title: 'unsaved' } }));
-    sessionStorage.setItem(RUN_PROMPT_STORAGE_KEY, '{"id":"p1"}');
     localStorage.setItem(SAVED_FILTERS_KEY, '[{"id":"saved-1"}]');
     localStorage.setItem('pks-theme', 'dark');
   }
 
-  it('same user signs back in after an expiry: drafts, run prompt and saved filters are kept', () => {
+  it('same user signs back in after an expiry: drafts and saved filters are kept', () => {
     claimUserData('u1');
     seed();
     // session expires: nothing is cleared, the owner markers stay
     claimUserData('u1');
     expect(getDraft(DRAFT_KEYS.new)).toEqual({ form: { title: 'unsaved' } });
-    expect(sessionStorage.getItem(RUN_PROMPT_STORAGE_KEY)).toBe('{"id":"p1"}');
     expect(localStorage.getItem(SAVED_FILTERS_KEY)).toBe('[{"id":"saved-1"}]');
     expect(sessionStorage.getItem(DRAFT_OWNER_KEY)).toBe('u1');
     expect(localStorage.getItem(DATA_OWNER_KEY)).toBe('u1');
@@ -115,7 +119,6 @@ describe('claimUserData (a user becomes signed in)', () => {
     seed();
     claimUserData('u2');
     expect(getDraft(DRAFT_KEYS.new)).toBeNull();
-    expect(sessionStorage.getItem(RUN_PROMPT_STORAGE_KEY)).toBeNull();
     expect(localStorage.getItem(SAVED_FILTERS_KEY)).toBeNull();
     expect(localStorage.getItem('pks-theme')).toBe('dark');
     expect(sessionStorage.getItem(DRAFT_OWNER_KEY)).toBe('u2');
@@ -128,7 +131,6 @@ describe('claimUserData (a user becomes signed in)', () => {
     localStorage.setItem(DATA_OWNER_KEY, 'u2'); // another tab signed u2 in first
     claimUserData('u2');
     expect(getDraft(DRAFT_KEYS.new)).toBeNull();
-    expect(sessionStorage.getItem(RUN_PROMPT_STORAGE_KEY)).toBeNull();
   });
 
   it('adopts unowned data (written before owners were recorded) instead of discarding it', () => {

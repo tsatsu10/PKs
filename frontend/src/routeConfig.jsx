@@ -20,7 +20,8 @@ function RouteErrorBoundary({ children }) {
 
 const withErrorBoundary = (children) => <RouteErrorBoundary>{children}</RouteErrorBoundary>;
 
-const Dashboard = lazy(() => import('./pages/Dashboard'));
+const HomePage = lazy(() => import('./features/home/HomePage'));
+const AllObjectsPage = lazy(() => import('./features/objects/AllObjectsPage'));
 const ObjectNew = lazy(() => import('./pages/ObjectNew'));
 const QuickCapture = lazy(() => import('./pages/QuickCapture'));
 const ObjectPage = lazy(() => import('./features/object/ObjectPage'));
@@ -69,14 +70,14 @@ function LegacyRedirect({ to }) {
   return <Navigate replace to={{ pathname: to, search, hash }} />;
 }
 
-/** The dashboard's filter links (`/?due=soon`, `/?q=…`) belong to All objects now. */
-const OBJECT_LIST_PARAMS = ['q', 'due', 'type', 'status', 'updated'];
+/** The old dashboard's filter links (`/?due=soon`, `/?q=…`) and saved views belong to All objects. */
+const OBJECT_LIST_PARAMS = ['q', 'due', 'type', 'status', 'updated', 'domain', 'tag', 'view', 'layout'];
 
 function HomeRoute() {
   const { search, hash } = useLocation();
   const params = new URLSearchParams(search);
   if (OBJECT_LIST_PARAMS.some((k) => params.has(k))) return <Navigate replace to={{ pathname: '/objects', search, hash }} />;
-  return <Dashboard />;
+  return <HomePage />;
 }
 
 /**
@@ -86,7 +87,7 @@ function HomeRoute() {
 /* eslint-disable-next-line react-refresh/only-export-components */
 export const protectedChildRoutes = [
   { path: '/', element: withErrorBoundary(<HomeRoute />) },
-  { path: '/objects', element: withErrorBoundary(<Dashboard />) },
+  { path: '/objects', element: withErrorBoundary(<AllObjectsPage />) },
   { path: '/objects/new', element: withErrorBoundary(<ObjectNew />) },
   { path: '/quick', element: withErrorBoundary(<QuickCapture />) },
   { path: '/objects/:id', element: withErrorBoundary(<ObjectDetailRoute />) },

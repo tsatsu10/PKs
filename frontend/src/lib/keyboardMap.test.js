@@ -22,4 +22,11 @@ describe('getAllShortcutRows', () => {
     expect(rows.find((r) => r.description === 'Quick capture')).toMatchObject({ group: 'anywhere', keys: [['mod', 'shift', 'Q']] });
     expect(new Set(rows.map((r) => r.description)).size).toBe(rows.length);
   });
+
+  it('lists the All objects keys: 1/2/3 layouts, x selects; no quick-add or trailhead keys', () => {
+    const lists = getAllShortcutRows().filter((r) => r.group === 'lists');
+    expect(lists.find((r) => r.keys.length === 3 && r.keys[0][0] === '1')?.description).toBe('Layout: List / Gallery / Table');
+    expect(lists.some((r) => r.keys.some((k) => k[0] === 'X'))).toBe(true);
+    expect(lists.some((r) => r.keys.some((k) => k[0] === '/' || k[0] === 'alt'))).toBe(false);
+  });
 });

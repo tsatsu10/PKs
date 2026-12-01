@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import IconButton from './IconButton';
 import { ModalDepthContext, useModalBehavior } from './useModalBehavior';
-import './Spinner.css'; // .ui-visually-hidden
 import './Dialog.css';
 import './Sheet.css';
 

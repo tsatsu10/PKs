@@ -1,4 +1,5 @@
 import Button from './ui/Button';
+import './LoadMore.css';
 type Props = { query: { hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: () => unknown } };
 
 export default function LoadMore({ query }: Props) {

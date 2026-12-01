@@ -1,4 +1,5 @@
 import Pagination from './ui/Pagination';
+import './DashboardPagination.css';
 
 /**
  * Dashboard list pagination: the "Showing…" summary plus the shared page controls.

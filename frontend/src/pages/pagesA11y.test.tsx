@@ -24,7 +24,7 @@ vi.mock('../lib/reportError', () => ({ reportError: vi.fn() }));
 vi.stubGlobal('IntersectionObserver', class { observe() {} unobserve() {} disconnect() {} });
 
 import AppLayout from '../features/shell/AppLayout';
-import Dashboard from './Dashboard';
+import AllObjectsPage from '../features/objects/AllObjectsPage';
 import Notifications from './Notifications';
 import Journal from './Journal';
 
@@ -65,11 +65,11 @@ const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 10
 
 describe('routes pass the e2e axe rules in jsdom', () => {
   it('/objects', async () => {
-    mount('/objects', <Dashboard />);
+    mount('/objects', <AllObjectsPage />);
     await settle();
     expect(await screen.findAllByText('Axe smoke target')).not.toHaveLength(0);
     expect(await axeWcagViolations(document.body)).toEqual([]);
-  });
+  }, 15_000); // axe over the whole list page, filter row and shell: ~3 s alone, more under full-suite load
 
   it('/today', async () => {
     mount('/today', <Journal />);

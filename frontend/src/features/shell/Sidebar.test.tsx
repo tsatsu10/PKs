@@ -77,6 +77,21 @@ describe('Sidebar', () => {
     expect(screen.getByRole('link', { name: 'All objects' })).toHaveAttribute('aria-current', 'page');
   });
 
+  it('renders the pinned-views slot between the primary items and Library', () => {
+    renderAt('/', { pinnedViews: <div data-testid="pinned">Pinned</div> });
+    const nav = screen.getByRole('navigation', { name: 'Main navigation' });
+    const slot = within(nav).getByTestId('pinned');
+    const today = within(nav).getByRole('link', { name: 'Today' });
+    const library = within(nav).getByRole('heading', { name: 'Library' });
+    expect(today.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(slot.compareDocumentPosition(library) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('All objects is not current on a pinned view', () => {
+    renderAt('/objects?view=v1');
+    expect(screen.getByRole('link', { name: 'All objects' })).not.toHaveAttribute('aria-current');
+  });
+
   it('a 60-character display name shows initials and keeps the full name in title', () => {
     const name = 'Anastasia Konadu Kwarteng-Mensah Abena Serwaa Boateng Owusus';
     expect(name).toHaveLength(60);

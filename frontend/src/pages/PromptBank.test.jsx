@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { createTestQueryClient } from '../test/queryTestUtils';
 import { ToastProvider } from '../components/ui/Toaster';
 
@@ -16,7 +16,28 @@ vi.mock('../data/prompts', () => ({
   invalidatePrompts: () => {},
 }));
 
+const search = vi.hoisted(() => ({ payloads: [] }));
+vi.mock('../data/objects', () => ({
+  useSearchResults: (payload) => {
+    search.payloads.push(payload);
+    return {
+      data: { pages: [[
+        { id: 'o1', title: 'Alpha note', type: 'note' },
+        { id: 'o2', title: 'Beta decision', type: 'decision' },
+        { id: 'o3', title: 'Gamma note', type: 'note' },
+      ]] },
+      isPending: false,
+      error: null,
+    };
+  },
+}));
+
 import PromptBank from './PromptBank';
+
+function Where() {
+  const { pathname, search: qs } = useLocation();
+  return <output data-testid="where">{`${pathname}${qs}`}</output>;
+}
 
 const PROMPTS = [
   { id: 'p1', name: 'Executive summary', description: 'For leadership', applies_to_types: [], tags: ['writing'], prompt_text: 'Summarise this.' },
@@ -26,7 +47,7 @@ const PROMPTS = [
 function renderPage() {
   return render(
     <QueryClientProvider client={createTestQueryClient()}>
-      <ToastProvider><MemoryRouter><PromptBank /></MemoryRouter></ToastProvider>
+      <ToastProvider><MemoryRouter initialEntries={['/prompts']}><PromptBank /><Where /></MemoryRouter></ToastProvider>
     </QueryClientProvider>,
   );
 }
@@ -36,6 +57,7 @@ beforeEach(() => {
   Object.assign(navigator, { clipboard: { writeText: vi.fn(async () => {}) } });
 });
 
+const optionTitle = (o) => o.querySelector('.ui-combobox-option-label').textContent;
 const openFirst = () => fireEvent.click(screen.getByRole('button', { name: /^Executive summary/ }));
 
 describe('PromptBank', () => {
@@ -114,5 +136,29 @@ describe('PromptBank', () => {
     expect(screen.getByText('No prompts yet')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save your first prompt' }));
     expect(screen.getByRole('heading', { name: 'Save new prompt' })).toBeInTheDocument();
+  });
+
+  it('"Use on…" picks an object and opens it with the prompt ready to run', () => {
+    renderPage();
+    const row = screen.getByRole('button', { name: /^Executive summary/ }).closest('li');
+    fireEvent.click(within(row).getByRole('button', { name: 'Use on…' }));
+    const picker = screen.getByRole('dialog', { name: 'Use “Executive summary” on…' });
+    const input = within(picker).getByRole('combobox', { name: 'Object' });
+    fireEvent.click(input);
+    expect(within(picker).getAllByRole('option').map(optionTitle)).toEqual(['Alpha note', 'Beta decision', 'Gamma note']);
+    fireEvent.mouseDown(within(picker).getByRole('option', { name: /Alpha note/ }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/objects/o1?runPrompt=p1');
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it('"Use on…" offers only the types a prompt applies to', () => {
+    renderPage();
+    const row = screen.getByRole('button', { name: /^Action items/ }).closest('li');
+    fireEvent.click(within(row).getByRole('button', { name: 'Use on…' }));
+    const picker = screen.getByRole('dialog', { name: 'Use “Action items” on…' });
+    fireEvent.click(within(picker).getByRole('combobox', { name: 'Object' }));
+    const options = within(picker).getAllByRole('option').map(optionTitle);
+    expect(options).toEqual(['Alpha note', 'Gamma note']);
+    expect(search.payloads.at(-1)).toMatchObject({ type_filter: 'note' });
   });
 });

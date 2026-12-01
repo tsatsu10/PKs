@@ -30,11 +30,11 @@ const SHORTCUT_ROWS = [
   { group: 'anywhere', keys: [['?']], description: 'Shortcuts (not while typing)' },
   { group: 'object', keys: [['mod', 'shift', 'R']], description: 'Run prompt' },
   { group: 'lists', keys: [['J'], ['K'], ['↓'], ['↑']], description: 'Move down / up' },
+  { group: 'lists', keys: [['Enter']], description: 'Open the focused object' },
+  { group: 'lists', keys: [['X']], description: 'Select the focused object' },
   { group: 'lists', keys: [['mod', '['], ['mod', ']']], description: 'Previous / next page' },
-  { group: 'lists', keys: [['/']], description: 'Quick add on Home, or focus search' },
-  { group: 'lists', keys: [['1'], ['2'], ['3']], description: 'View: Stream / Cards / Table' },
-  { group: 'lists', keys: [['alt', '1'], ['alt', '2'], ['alt', '3']], description: 'Open Resume / Pending / Spark' },
-  { group: 'lists', keys: [['Esc']], description: 'Clear selection or close panel' },
+  { group: 'lists', keys: [['1'], ['2'], ['3']], description: 'Layout: List / Gallery / Table' },
+  { group: 'lists', keys: [['Esc']], description: 'Clear selection' },
 ];
 
 /** Every shortcut row, for the shortcuts dialog (single source of truth). */

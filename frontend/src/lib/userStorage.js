@@ -14,14 +14,19 @@
  * pks-dashboard-density, pks-dashboard-view, pks-onboarding-dismissed.
  */
 import { clearAllDrafts, DRAFT_OWNER_KEY } from './draftStorage';
-import { RUN_PROMPT_STORAGE_KEY } from '../constants';
-import { SAVED_FILTERS_KEY } from '../features/dashboard/lib/dashboardUtils';
+import { ONBOARDING_PROMPT_KEY, SAVED_FILTERS_KEY } from '../constants';
 
 /** Keys left in localStorage by deleted features (Pulse targets, main-menu deck). */
 export const ORPHANED_LOCAL_STORAGE_KEYS = ['pks-pulse-targets', 'pks-main-menu-deck'];
 
+/**
+ * Keys left in sessionStorage by deleted features: the Prompt bank's old "run prompt" hand-off,
+ * which made All objects append ?runPrompt= to every object link. "Use on…" replaced it.
+ */
+export const ORPHANED_SESSION_STORAGE_KEYS = ['pks_run_prompt_template'];
+
 /** Every per-user localStorage key: the single list to extend when a feature stores user data. */
-export const USER_LOCAL_STORAGE_KEYS = [SAVED_FILTERS_KEY, ...ORPHANED_LOCAL_STORAGE_KEYS];
+export const USER_LOCAL_STORAGE_KEYS = [SAVED_FILTERS_KEY, ONBOARDING_PROMPT_KEY, ...ORPHANED_LOCAL_STORAGE_KEYS];
 
 // Defined in draftStorage (setDraft checks it); re-exported so callers keep one import site.
 export { DRAFT_OWNER_KEY };
@@ -58,7 +63,6 @@ function writeItem(storage, key, value) {
 
 function clearTabUserData() {
   clearAllDrafts();
-  try { sessionStorage.removeItem(RUN_PROMPT_STORAGE_KEY); } catch (_e) { void _e; }
 }
 
 /** Remove every per-user localStorage key, keeping device preferences. */
@@ -66,14 +70,17 @@ export function clearUserLocalData() {
   removeLocal(USER_LOCAL_STORAGE_KEYS);
 }
 
-/** Remove the keys orphaned by deleted features (safe to run on every app start). */
+/** Remove the keys orphaned by deleted features, in both storages (safe to run on every app start). */
 export function clearOrphanedLocalData() {
   removeLocal(ORPHANED_LOCAL_STORAGE_KEYS);
+  ORPHANED_SESSION_STORAGE_KEYS.forEach((key) => {
+    try { sessionStorage.removeItem(key); } catch (_e) { void _e; }
+  });
 }
 
 /**
  * Deliberate sign-out: remove everything this tab holds for the user (drafts,
- * the pending "run prompt" hand-off, per-user localStorage) and the owner markers.
+ * per-user localStorage) and the owner markers.
  */
 export function clearUserData() {
   const owner = readItem(localStorage, DATA_OWNER_KEY);

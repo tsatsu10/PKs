@@ -18,6 +18,9 @@ const seededObjectId = () => JSON.parse(fs.readFileSync(path.join(AUTH_DIR, 'scr
 
 export const SCREENS: Screen[] = [
   { name: 'home', path: '/', user: 'seeded' },
+  { name: 'home-first-run', path: '/', user: 'fresh' },
+  { name: 'objects', path: '/objects', user: 'seeded' },
+  { name: 'objects-table', path: '/objects?layout=table', user: 'seeded' },
   { name: 'object', path: () => `/objects/${seededObjectId()}`, user: 'seeded' },
   { name: 'search', path: '/search?q=ranking', user: 'seeded' },
   { name: 'settings', path: '/settings', user: 'seeded' },

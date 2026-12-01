@@ -1,4 +1,5 @@
 .ui-table { width: 100%; border-collapse: collapse; font-size: var(--pks-text-size-body); }
 .ui-table th, .ui-table td { height: 44px; padding: 0 16px; border-bottom: 1px solid var(--pks-border-divider); }
 .ui-table th { color: var(--pks-text-muted); font: 700 var(--pks-text-size-sm) var(--pks-font-sans); text-align: left; white-space: nowrap; }
-.ui-table tr[aria-selected="true"] { background: var(--pks-accent-selected-surface); }
+.ui-table tbody tr:hover { background: var(--pks-surface-raised); }
+.ui-table tr[data-selected="true"] { background: var(--pks-accent-selected-surface); }
