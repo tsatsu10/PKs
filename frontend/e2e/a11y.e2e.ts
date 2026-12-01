@@ -1,5 +1,5 @@
 /* global process */
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { createObject, settleAnimations } from './support';
 
@@ -8,11 +8,14 @@ import { createObject, settleAnimations } from './support';
  *
  * One pass per route and theme. Unset A11Y_STRICT logs an [axe] line per pass and always
  * passes (the 0b-1 baseline). A11Y_STRICT=1 (set in CI from part 4 on) fails the test on
- * any serious or critical violation.
+ * any serious or critical violation. M2 adds passes with each shell overlay open (palette,
+ * capture, notifications, shortcuts; the drawer on mobile).
  */
 
 const THEMES = ['dark', 'light'] as const;
-const AUTH_ROUTES = ['/', '/search', '/settings', '/trash', '/prompts'] as const;
+const AUTH_ROUTES = ['/', '/objects', '/today', '/notifications', '/search', '/settings', '/trash', '/prompts'] as const;
+/** The page each overlay pass opens its overlay over. */
+const OVERLAY_ROUTE = '/trash';
 const STRICT = process.env.A11Y_STRICT === '1';
 
 type AxeSummary = {
@@ -23,16 +26,30 @@ type AxeSummary = {
   ids: string[];
 };
 
-async function runAxe(page: Page, route: string, theme: string, results: AxeSummary[]) {
+/**
+ * `overlay`, if given, is opened over the loaded route (its `open` resolves once it is shown); the
+ * pass is then reported as `route + label`.
+ */
+async function runAxe(
+  page: Page,
+  route: string,
+  theme: string,
+  results: AxeSummary[],
+  overlay?: { label: string; open: (page: Page) => Promise<void> },
+) {
   await page.addInitScript((t) => localStorage.setItem('pks-theme', t), theme);
   await page.goto(route);
   await page.locator('main').first().waitFor({ state: 'visible', timeout: 15_000 });
   await settleAnimations(page);
+  if (overlay) {
+    await overlay.open(page);
+    await settleAnimations(page);
+  }
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
   const summary: AxeSummary = {
-    route,
+    route: overlay ? `${route} + ${overlay.label}` : route,
     theme,
     serious: violations.filter((v) => v.impact === 'serious').length,
     critical: violations.filter((v) => v.impact === 'critical').length,
@@ -40,7 +57,7 @@ async function runAxe(page: Page, route: string, theme: string, results: AxeSumm
   };
   results.push(summary);
   console.log(
-    `[axe] ${route} (${theme}): ${summary.serious} serious, ${summary.critical} critical` +
+    `[axe] ${summary.route} (${theme}): ${summary.serious} serious, ${summary.critical} critical` +
       (summary.ids.length ? ` — ${summary.ids.join(', ')}` : ''),
   );
 }
@@ -53,11 +70,86 @@ function expectStrict(results: AxeSummary[]) {
 }
 
 test('authenticated routes, both themes', async ({ page }) => {
+  test.setTimeout(120_000);
   const { id } = await createObject('Axe smoke target');
   const results: AxeSummary[] = [];
   for (const theme of THEMES) {
     for (const route of ['/', `/objects/${id}`, ...AUTH_ROUTES]) {
       await runAxe(page, route, theme, results);
+    }
+  }
+  await test.info().attach('axe-report', {
+    body: JSON.stringify(results, null, 2),
+    contentType: 'application/json',
+  });
+  expectStrict(results);
+});
+
+const shown = async (overlay: Locator) => {
+  await overlay.waitFor({ state: 'visible', timeout: 15_000 });
+};
+
+/** Overlays opened from the keyboard (they work in both projects) or, desktop only, the top bar. */
+const OVERLAYS: Array<{ label: string; mobile: boolean; desktop: boolean; open: (page: Page) => Promise<void> }> = [
+  {
+    label: 'command palette',
+    mobile: true,
+    desktop: true,
+    open: async (page) => {
+      await page.keyboard.press('ControlOrMeta+K');
+      await shown(page.getByRole('dialog', { name: 'Command palette' }));
+    },
+  },
+  {
+    label: 'quick capture',
+    mobile: true,
+    desktop: true,
+    open: async (page) => {
+      await page.keyboard.press('ControlOrMeta+Shift+Q');
+      await shown(page.getByRole('dialog', { name: 'Quick capture' }));
+      // The form is lazy: wait for it, not the loading state.
+      await shown(page.getByRole('textbox', { name: 'Title' }));
+    },
+  },
+  {
+    label: 'notifications',
+    mobile: false, // the bell is in the top bar, which is desktop only
+    desktop: true,
+    open: async (page) => {
+      await page.getByRole('button', { name: /^Notifications/ }).click();
+      await shown(page.getByRole('dialog', { name: 'Notifications' }));
+    },
+  },
+  {
+    label: 'keyboard shortcuts',
+    mobile: true,
+    desktop: true,
+    open: async (page) => {
+      // `?` is ignored while typing: make sure no field has focus.
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await page.keyboard.press('?');
+      await shown(page.getByRole('dialog', { name: 'Keyboard shortcuts' }));
+    },
+  },
+  {
+    label: 'navigation drawer',
+    mobile: true,
+    desktop: false, // the menu button is the mobile header's
+    open: async (page) => {
+      const menu = page.getByRole('button', { name: 'Open menu' });
+      await menu.click();
+      await expect(menu).toHaveAttribute('aria-expanded', 'true');
+      await shown(page.getByRole('navigation', { name: 'Main navigation' }));
+    },
+  },
+];
+
+test('overlays open, both themes', async ({ page, isMobile }) => {
+  test.setTimeout(120_000);
+  const results: AxeSummary[] = [];
+  for (const theme of THEMES) {
+    for (const overlay of OVERLAYS.filter((o) => (isMobile ? o.mobile : o.desktop))) {
+      await runAxe(page, OVERLAY_ROUTE, theme, results, overlay);
     }
   }
   await test.info().attach('axe-report', {
