@@ -1,0 +1,7 @@
+.ui-filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ui-filter-clear { min-height: 27px; padding: 0 8px; border: 0; background: none; color: var(--pks-accent-link); font: 700 var(--pks-text-size-sm) var(--pks-font-sans); }
+@media (max-width: 768px) {
+  .ui-filter-bar { flex-wrap: nowrap; overflow-x: auto; }
+  .ui-filter-bar > * { flex-shrink: 0; }
+  .ui-filter-clear { min-height: 44px; }
+}

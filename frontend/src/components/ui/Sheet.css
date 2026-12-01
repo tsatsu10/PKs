@@ -1,0 +1,8 @@
+.ui-sheet-layer { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: flex-end; }
+.ui-sheet { display: flex; flex-direction: column; width: 100%; height: 60dvh; box-sizing: border-box; padding-bottom: env(safe-area-inset-bottom); border-radius: var(--pks-radius-sheet) var(--pks-radius-sheet) 0 0; background: var(--pks-surface-sheet); color: var(--pks-text-primary); box-shadow: var(--pks-shadow-float); animation: ui-sheet-in var(--pks-motion-sheet) var(--pks-motion-ease); }
+.ui-sheet[data-detent="large"] { height: calc(100% - 84px); }
+.ui-sheet:focus { outline: none; }
+.ui-sheet .ui-dialog-header { align-items: center; padding: 8px 12px 8px 20px; }
+.ui-sheet .ui-dialog-title { flex: 1; min-width: 0; }
+.ui-sheet-grabber { align-self: center; flex-shrink: 0; width: 37px; height: 5px; margin-top: 8px; padding: 0; border: 0; border-radius: 3px; background: var(--pks-text-muted); box-shadow: 0 0 0 19px transparent; touch-action: none; }
+@keyframes ui-sheet-in { from { transform: translateY(100%); } }
