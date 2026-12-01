@@ -1,9 +1,10 @@
 {
-  "maxBytes": 152731,
+  "maxBytes": 164937,
   "allow": [
     "bn-container",
     "bn-editor",
-    "bn-block-content"
+    "bn-block-content",
+    "ui-table"
   ],
-  "allowReason": "bn-*: BlockNote library classes, styled from BlockNoteEditor.css"
+  "allowReason": "bn-*: BlockNote library classes, styled from BlockNoteEditor.css; ui-table: applied by plain <table> markup in the M3+ pages that adopt it"
 }

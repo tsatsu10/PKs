@@ -1,7 +1,7 @@
 .ui-card {
-  padding: var(--pks-space-5);
+  padding: 18px var(--pks-space-6);
   border: 1px solid var(--pks-border-divider);
-  border-radius: var(--pks-radius-lg);
+  border-radius: var(--pks-radius-xl);
   background: var(--pks-surface-card);
   color: var(--pks-text-primary);
 }
@@ -16,8 +16,8 @@
 
 .ui-card-title {
   margin: 0;
-  font-size: var(--pks-text-size-body-lg);
-  font-weight: var(--pks-text-weight-semibold);
+  font-size: var(--pks-text-size-input);
+  font-weight: var(--pks-text-weight-bold);
 }
 
 .ui-card-actions {

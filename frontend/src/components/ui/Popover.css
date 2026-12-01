@@ -9,12 +9,12 @@
   z-index: 100;
   min-width: 12rem;
   max-width: min(22rem, 92vw);
-  padding: var(--pks-space-3);
+  padding: var(--pks-space-5);
   border: 1px solid var(--pks-border-subtle);
   border-radius: var(--pks-radius-lg);
   background: var(--pks-surface-sheet);
   color: var(--pks-text-primary);
-  box-shadow: 0 var(--pks-space-3) var(--pks-space-7) var(--pks-scrim);
+  box-shadow: var(--pks-shadow-popover);
 }
 
 .ui-popover-panel--start { inset-inline-start: 0; }

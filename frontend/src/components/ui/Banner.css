@@ -1,0 +1,5 @@
+.ui-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--pks-space-4); padding: var(--pks-space-3) var(--pks-space-5); background: var(--pks-surface-raised) }
+.ui-banner--online { background: var(--pks-status-success-surface) }
+.ui-banner--warning { background: var(--pks-status-warning-surface) }
+.ui-banner--update { background: var(--pks-accent-selected-surface) }
+.ui-banner--offline, .ui-banner--online { position: sticky; top: 0; z-index: 50 }

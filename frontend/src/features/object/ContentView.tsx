@@ -7,6 +7,7 @@ import BlockNoteViewer from '../../components/BlockNoteViewer';
 import { useTheme } from '../../context/ThemeContext';
 import '../../components/BlockNoteEditor.css';
 import { sanitizeBlocks } from '../../lib/safeBlocks';
+import { CONTENT_NAME } from '../../components/blockNoteName';
 
 type Props = { json: unknown[] | null; markdown: string | null };
 
@@ -19,7 +20,7 @@ export default function ContentView({ json, markdown }: Props) {
 
 function JsonView({ json }: { json: unknown[] }) {
   // Seeded once per mount; the parent keys this view on the object.
-  const [options] = useState(() => ({ initialContent: sanitizeBlocks(json) as never }));
+  const [options] = useState(() => ({ initialContent: sanitizeBlocks(json) as never, domAttributes: CONTENT_NAME }));
   const editor = useCreateBlockNote(options);
   const { resolvedTheme } = useTheme() as { resolvedTheme: 'light' | 'dark' };
   return (
@@ -28,7 +29,6 @@ function JsonView({ json }: { json: unknown[] }) {
         className="blocknote-viewer-wrapper detail-content"
         data-mantine-color-scheme={resolvedTheme}
         data-color-scheme={resolvedTheme}
-        aria-label="Content"
       >
         <BlockNoteView editor={editor} editable={false} theme={resolvedTheme} formattingToolbar={false} slashMenu={false} />
       </div>

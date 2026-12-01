@@ -1,5 +1,6 @@
 import { forwardRef, type ButtonHTMLAttributes } from 'react';
 import type { LucideIcon } from 'lucide-react';
+import Tooltip from './Tooltip';
 import './IconButton.css';
 
 export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
@@ -15,9 +16,11 @@ const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconB
 ) {
   const classes = ['ui-icon-button', `ui-icon-button--${variant}`, className].filter(Boolean).join(' ');
   return (
-    <button ref={ref} type={type} className={classes} aria-label={label} title={label} {...rest}>
-      <Icon size={iconSize} aria-hidden="true" />
-    </button>
+    <Tooltip label={label}>
+      <button ref={ref} type={type} className={classes} aria-label={label} {...rest}>
+        <Icon size={iconSize} aria-hidden="true" />
+      </button>
+    </Tooltip>
   );
 });
 

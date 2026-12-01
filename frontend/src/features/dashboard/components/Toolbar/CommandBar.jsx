@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { Command, LayoutGrid, List, Plus, Rows3, Search } from 'lucide-react';
 import Button from '../../../../components/ui/Button';
 import Kbd from '../../../../components/ui/Kbd';
-import { modKey } from '../../../../lib/keyboardMap';
+import { ariaKeyshortcuts, modKey } from '../../../../lib/keyboardMap';
 import './CommandBar.css';
 
 const VIEW_OPTIONS = [
@@ -46,15 +46,18 @@ export default function CommandBar({
         />
         <Button type="submit" variant="primary" size="sm">Search</Button>
         <Button size="sm" onClick={onOpenFilters} aria-expanded={showFilters}>Filters</Button>
+        {/* Named from content, not aria-label: an aria-label would have to contain the visible
+            "Ctrl K" (axe label-content-name-mismatch). The hint is in aria-keyshortcuts instead. */}
         <Button
           variant="ghost"
           size="sm"
           onClick={onOpenCommandPalette}
-          aria-label="Command palette"
+          aria-keyshortcuts={ariaKeyshortcuts(['mod', 'K'])}
           title={`Command palette (${modKey}+K)`}
         >
           <Command size={16} aria-hidden="true" />
-          <Kbd keys={['mod', 'K']} />
+          <span className="sr-only">Command palette</span>
+          <span aria-hidden="true"><Kbd keys={['mod', 'K']} /></span>
         </Button>
       </form>
 

@@ -11,7 +11,7 @@
   background: transparent;
   color: var(--pks-text-secondary);
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color var(--pks-motion-fast) ease, color var(--pks-motion-fast) ease;
 }
 
 .ui-icon-button:hover:not(:disabled) {
@@ -24,23 +24,15 @@
   border-color: var(--pks-border-subtle);
 }
 
-.ui-icon-button:focus-visible {
-  outline: 2px solid var(--pks-focus-ring);
-  outline-offset: 2px;
-}
-
 .ui-icon-button:disabled {
   opacity: var(--pks-opacity-disabled);
   cursor: not-allowed;
 }
 
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 768px) {
   .ui-icon-button {
     width: var(--pks-size-touch-target);
     height: var(--pks-size-touch-target);
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ui-icon-button { transition: none; }
-}

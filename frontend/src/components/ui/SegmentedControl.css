@@ -1,0 +1,8 @@
+.ui-segmented { display: inline-flex; padding: 2px; border: 1px solid var(--pks-border-subtle); border-radius: var(--pks-radius-md); background: var(--pks-surface-input) }
+.ui-segmented-option { display: inline-flex; align-items: center; gap: var(--pks-space-2); min-height: 32px; padding: 0 var(--pks-space-5); border: 0; border-radius: var(--pks-radius-sm); background: transparent; color: var(--pks-text-secondary); font: inherit; cursor: pointer }
+.ui-segmented--sm .ui-segmented-option { min-height: 24px }
+.ui-segmented-option[aria-checked="true"] { background: var(--pks-accent-selected-surface); color: var(--pks-text-primary) }
+
+@media (max-width: 768px) {
+  .ui-segmented .ui-segmented-option { min-height: var(--pks-size-touch-target) }
+}

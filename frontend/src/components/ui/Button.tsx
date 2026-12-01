@@ -1,10 +1,11 @@
 import { forwardRef, type ButtonHTMLAttributes } from 'react';
 import { Link, type LinkProps } from 'react-router-dom';
+import Kbd from './Kbd';
 import Spinner from './Spinner';
 import './Button.css';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
-type Size = 'sm' | 'md';
+type Size = 'sm' | 'md' | 'lg';
 
 const classes = (variant: Variant, size: Size, className?: string) =>
   ['ui-button', `ui-button--${variant}`, `ui-button--${size}`, className].filter(Boolean).join(' ');
@@ -13,10 +14,16 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
   size?: Size;
   loading?: boolean;
+  /**
+   * Keys shown after the label as Kbd, e.g. ['E'] for "Archive E", and part of the name. Kbd
+   * itself renders nothing on a coarse pointer (`(pointer: coarse)`), so touch screens don't
+   * show it; there is no CSS hiding it.
+   */
+  shortcut?: string[];
 }
 
 const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'secondary', size = 'md', loading = false, type = 'button', disabled, className, children, ...rest },
+  { variant = 'secondary', size = 'md', loading = false, shortcut, type = 'button', disabled, className, children, ...rest },
   ref,
 ) {
   return (
@@ -30,6 +37,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
     >
       {loading && <Spinner size="sm" decorative />}
       {children}
+      {shortcut?.length ? <> <Kbd keys={shortcut} /></> : null}
     </button>
   );
 });

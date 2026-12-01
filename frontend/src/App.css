@@ -118,15 +118,9 @@ body {
   bottom: calc(1rem + var(--mobile-nav-offset, 0px));
   transform: translateX(-50%);
   z-index: 1000;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--pks-space-4);
   width: max-content;
   max-width: calc(100vw - 32px);
-  padding: var(--pks-space-4) var(--pks-space-5);
-  background: var(--pks-surface-raised);
-  color: var(--pks-text-primary);
+  overflow: hidden;
   border: 1px solid var(--pks-border-divider);
   border-radius: var(--pks-radius-lg);
 }

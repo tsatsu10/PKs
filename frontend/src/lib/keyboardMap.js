@@ -2,6 +2,17 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(na
 export const modKey = isMac ? '⌘' : 'Ctrl';
 export const altKey = isMac ? '⌥' : 'Alt';
 
+const ARIA_KEYS = { mod: isMac ? 'Meta' : 'Control', alt: 'Alt', shift: 'Shift' };
+
+/**
+ * `aria-keyshortcuts` for Kbd-style key names, e.g. ['mod', 'K'] -> "Control+K" (Meta on a Mac).
+ * Lets a visible shortcut hint be aria-hidden without the shortcut being lost.
+ * @param {string[]} keys
+ */
+export function ariaKeyshortcuts(keys) {
+  return keys.map((k) => ARIA_KEYS[k.toLowerCase()] ?? (k.length === 1 ? k.toUpperCase() : k)).join('+');
+}
+
 /** Dashboard + global shortcuts for ShortcutsModal (single source of truth). */
 export const DASHBOARD_SHORTCUTS = [
   { keys: `${modKey}+K`, description: 'Command palette / focus search' },

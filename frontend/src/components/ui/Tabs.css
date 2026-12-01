@@ -6,10 +6,10 @@
 }
 
 .ui-tab {
-  min-height: var(--pks-size-control-height);
+  min-height: var(--pks-size-touch-target);
   padding: var(--pks-space-3) var(--pks-space-4);
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-bottom: 3px solid transparent;
   background: transparent;
   color: var(--pks-text-muted);
   font-family: inherit;
@@ -26,6 +26,7 @@
 .ui-tab[aria-selected="true"] {
   border-bottom-color: var(--pks-accent-primary);
   color: var(--pks-text-primary);
+  font-weight: var(--pks-text-weight-bold);
 }
 
 .ui-tab:focus-visible,
@@ -36,8 +37,4 @@
 
 .ui-tab-panel {
   padding-top: var(--pks-space-4);
-}
-
-@media (pointer: coarse) {
-  .ui-tab { min-height: var(--pks-size-touch-target); }
 }

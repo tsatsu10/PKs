@@ -81,6 +81,7 @@ jobs:
     # Pinned: Playwright 1.56 ships no Chromium for ubuntu-latest (26.04). Bump both together.
     runs-on: ubuntu-24.04
     env:
+      A11Y_STRICT: '1'
       OPENAI_API_KEY: ci-placeholder
       SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN: ci-placeholder
       SUPABASE_AUTH_EXTERNAL_APPLE_SECRET: ci-placeholder
@@ -128,9 +129,19 @@ jobs:
         working-directory: frontend
       - run: npm run test:e2e
         working-directory: frontend
+      # Screenshots for the redesign. Before the stress step: Playwright clears test-results on each run.
+      - name: Capture the screen screenshots
+        run: npm run screens
+        working-directory: frontend
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: frontend/test-results/screens
+          retention-days: 7
       # Closing a tab races the browser tearing the page down; one pass can get lucky.
       - name: Stress the close-the-tab tests
-        run: npx playwright test autosave-close --repeat-each=5
+        run: npx playwright test autosave-close --project=chromium --repeat-each=5
         working-directory: frontend
       - uses: actions/upload-artifact@v4
         if: failure()

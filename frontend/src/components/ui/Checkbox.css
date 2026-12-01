@@ -1,0 +1,12 @@
+.ui-check, .ui-radio { display: flex; align-items: center; gap: var(--pks-space-4); color: var(--pks-text-primary); cursor: pointer }
+.ui-check { display: inline-flex }
+.ui-check-box, .ui-radio-input { appearance: none; position: relative; flex-shrink: 0; width: 18px; height: 18px; margin: 0; border: 1.5px solid var(--pks-border-default); border-radius: var(--pks-radius-sm); background: var(--pks-surface-input) }
+.ui-check-box:checked, .ui-check-box:indeterminate { border-color: var(--pks-accent-primary); background: var(--pks-accent-primary) }
+.ui-check-box:checked::after, .ui-check-box:indeterminate::after { content: "✓"; position: absolute; inset: 0; display: grid; place-items: center; color: var(--pks-text-on-accent); font-size: 12px }
+.ui-check-box:indeterminate::after { content: "−" }
+.ui-check-box:focus-visible, .ui-radio-input:focus-visible { outline: 2px solid var(--pks-focus-ring); outline-offset: 2px }
+.ui-check-box:disabled, .ui-radio-input:disabled { opacity: var(--pks-opacity-disabled); cursor: not-allowed }
+
+@media (max-width: 768px) {
+  .ui-check, .ui-radio { min-height: var(--pks-size-touch-target) }
+}

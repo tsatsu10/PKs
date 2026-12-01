@@ -52,17 +52,38 @@ export async function e2eUserId(): Promise<string> {
   return cachedUserId;
 }
 
-/** A fresh object owned by the e2e user, with Markdown content (the editor parses it). */
-export async function createObject(title: string, content = 'First line.'): Promise<{ id: string }> {
-  const userId = await e2eUserId();
+export type ObjectOptions = { type?: string; is_pinned?: boolean; due_at?: string; userId?: string };
+
+/** A fresh object (the e2e user's unless `opts.userId` says otherwise), with Markdown content (the editor parses it). */
+export async function createObject(title: string, content = 'First line.', opts: ObjectOptions = {}): Promise<{ id: string }> {
+  const userId = opts.userId ?? await e2eUserId();
   const slug = `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(36)}`;
   const { data, error } = await adminClient()
     .from('knowledge_objects')
-    .insert({ user_id: userId, type: 'note', title, content, slug })
+    .insert({
+      user_id: userId,
+      type: opts.type ?? 'note',
+      title,
+      content,
+      slug,
+      ...(opts.is_pinned !== undefined && { is_pinned: opts.is_pinned }),
+      ...(opts.due_at !== undefined && { due_at: opts.due_at }),
+    })
     .select('id')
     .single();
   if (error) throw error;
   return { id: data.id as string };
+}
+
+/** A confirmed user (idempotent: an existing one is looked up); returns the user id. */
+export async function createUser(email: string, password: string): Promise<string> {
+  const admin = adminClient();
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (error && !/already|registered|exists/i.test(error.message)) throw error;
+  if (data?.user) return data.user.id;
+  const { data: row, error: lookupError } = await admin.from('users').select('id').eq('email', email).single();
+  if (lookupError) throw lookupError;
+  return row.id as string;
 }
 
 /** What the database holds now: the trigger-derived plain text of the object's content. */
@@ -110,6 +131,21 @@ export async function typeAtEnd(page: Page, text: string) {
   await surface.click();
   await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.type(text);
+}
+
+/**
+ * Wait for finite CSS animations and transitions (entry fades) to finish, so axe and
+ * screenshots see final colours, not a half-faded element. Endless ones (spinners) are skipped.
+ */
+export async function settleAnimations(page: Page) {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
 }
 
 /** A string that can only have come from this test run. */

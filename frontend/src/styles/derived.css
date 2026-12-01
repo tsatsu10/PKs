@@ -7,6 +7,42 @@
   --pks-border-divider: color-mix(in srgb, var(--pks-border-default) calc(var(--pks-opacity-divider) * 100%), transparent);
   /* Outlines of controls (inputs, secondary buttons). */
   --pks-border-subtle: color-mix(in srgb, var(--pks-border-default) calc(var(--pks-opacity-border-subtle) * 100%), transparent);
+
+  /* Layout metrics, the same in both themes. */
+  --pks-layout-sidebar: 248px;
+  --pks-layout-topbar: 64px;
+  --pks-layout-content-max: 1128px;
+  --pks-layout-gutter: 32px;
+  --pks-layout-measure: 680px;
+  --pks-layout-object-panel: 400px;
+  --pks-layout-settings-nav: 220px;
+  --pks-layout-mobile-gutter: 16px;
+  --pks-layout-mobile-text-gutter: 20px;
+
+  /* Motion. */
+  --pks-motion-fast: 90ms;
+  --pks-motion-sheet: 200ms;
+  --pks-motion-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Elevation and the modal backdrop differ per theme; selectors mirror tokens.css. */
+:root,
+[data-theme="dark"] {
+  --pks-shadow-float: 0 10px 28px color-mix(in srgb, var(--pks-color-black) 50%, transparent);
+  --pks-shadow-popover: 0 8px 24px color-mix(in srgb, var(--pks-color-black) 45%, transparent);
   /* Backdrop behind modal layers. */
-  --pks-scrim: color-mix(in srgb, var(--pks-color-black) calc(var(--pks-opacity-scrim) * 100%), transparent);
+  --pks-scrim: color-mix(in srgb, var(--pks-color-black) 50%, transparent);
+}
+
+[data-theme="light"] {
+  --pks-shadow-float: 0 10px 28px color-mix(in srgb, var(--pks-color-slate-900) 12%, transparent);
+  --pks-shadow-popover: 0 8px 24px color-mix(in srgb, var(--pks-color-slate-900) 12%, transparent);
+  --pks-scrim: color-mix(in srgb, var(--pks-color-slate-900) 35%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --pks-motion-fast: 0ms;
+    --pks-motion-sheet: 0ms;
+  }
 }

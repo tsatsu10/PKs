@@ -28,8 +28,29 @@ export default defineConfig({
     { name: 'setup', testMatch: /auth\.setup\.ts$/ },
     {
       name: 'chromium',
+      testIgnore: [/screens\.e2e\.ts/],
       use: { ...devices['Desktop Chrome'], storageState: 'e2e/.auth/user.json' },
       dependencies: ['setup'],
+    },
+    {
+      name: 'a11y-mobile',
+      testMatch: /a11y\.e2e\.ts/,
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 375, height: 812 },
+        isMobile: true,
+        hasTouch: true,
+        storageState: 'e2e/.auth/user.json',
+      },
+      dependencies: ['setup'],
+    },
+    // Screenshot harness (see screens.e2e.ts): two dedicated users, then every screen.
+    { name: 'screens-setup', testMatch: /screens\.setup\.ts$/ },
+    {
+      name: 'screens',
+      testMatch: /screens\.e2e\.ts$/,
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['screens-setup'],
     },
   ],
   webServer: {

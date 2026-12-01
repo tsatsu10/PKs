@@ -12,6 +12,7 @@ describe('OfflineBanner', () => {
     expect(screen.queryByRole('status')).toBeNull();
     act(() => onlineManager.setOnline(false));
     expect(screen.getByRole('status')).toHaveTextContent("You're offline. Showing saved data.");
+    expect(screen.getByRole('status')).toHaveClass('ui-banner');
     act(() => onlineManager.setOnline(true));
     expect(screen.getByRole('status')).toHaveTextContent('Back online.');
     act(() => vi.advanceTimersByTime(3001));
