@@ -54,6 +54,7 @@ export default function Sheet({ open, onClose, title, detent: initialDetent = 'm
 
   const onPointerDown = (e: PointerEvent<HTMLButtonElement>) => {
     drag.current = { y: e.clientY, t: e.timeStamp };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
     dragged.current = false;
   };
   const onPointerUp = (e: PointerEvent<HTMLButtonElement>) => {

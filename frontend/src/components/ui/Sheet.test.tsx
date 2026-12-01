@@ -61,6 +61,19 @@ describe('Sheet', () => {
     expect(onClose).toHaveBeenCalledWith('drag');
   });
 
+  it('captures the pointer on pointerdown and ignores pointercancel', () => {
+    const onClose = vi.fn();
+    setup(onClose);
+    const grabber = screen.getByRole('button', { name: 'Resize sheet' });
+    const capture = vi.fn();
+    grabber.setPointerCapture = capture;
+    fireEvent.pointerDown(grabber, { clientY: 100, pointerId: 7 });
+    expect(capture).toHaveBeenCalledWith(7);
+    fireEvent.pointerCancel(grabber, { clientY: 300, pointerId: 7 });
+    fireEvent.pointerUp(grabber, { clientY: 300, pointerId: 7 });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('does not close on a short drag', () => {
     const onClose = vi.fn();
     setup(onClose);

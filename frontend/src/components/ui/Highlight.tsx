@@ -1,7 +1,8 @@
 import { Fragment } from 'react';
+import './Highlight.css';
 
 /**
- * Renders a ts_headline snippet. Only literal `<b>…</b>` pairs become <mark>; every other character,
+ * Renders a ts_headline snippet. Only literal `<b>…</b>` pairs become <mark className="ui-highlight">; every other character,
  * including other tags and an unclosed `<b>`, is plain text. Never uses innerHTML.
  */
 export default function Highlight({ text }: { text: string }) {
@@ -21,7 +22,7 @@ export default function Highlight({ text }: { text: string }) {
   return (
     <>
       {parts.map((p, i) => (
-        <Fragment key={i}>{p.mark ? <mark>{p.text}</mark> : p.text}</Fragment>
+        <Fragment key={i}>{p.mark ? <mark className="ui-highlight">{p.text}</mark> : p.text}</Fragment>
       ))}
     </>
   );

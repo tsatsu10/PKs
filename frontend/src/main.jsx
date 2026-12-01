@@ -4,6 +4,7 @@ import '@fontsource-variable/plus-jakarta-sans'
 import './styles/tokens.css'
 import './styles/derived.css'
 import './index.css'
+import './components/ui/Table.css'
 import { missingSupabaseConfig } from './lib/config'
 import ConfigError from './components/ConfigError'
 

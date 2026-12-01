@@ -4,5 +4,6 @@
 .ui-sheet:focus { outline: none; }
 .ui-sheet .ui-dialog-header { align-items: center; padding: 8px 12px 8px 20px; }
 .ui-sheet .ui-dialog-title { flex: 1; min-width: 0; }
-.ui-sheet-grabber { align-self: center; flex-shrink: 0; width: 37px; height: 5px; margin-top: 8px; padding: 0; border: 0; border-radius: 3px; background: var(--pks-text-muted); box-shadow: 0 0 0 19px transparent; touch-action: none; }
+.ui-sheet-grabber { position: relative; align-self: center; flex-shrink: 0; width: 64px; height: 44px; margin-top: -8px; padding: 0; border: 0; background: none; touch-action: none; }
+.ui-sheet-grabber::before { content: ""; position: absolute; left: 13px; top: 16px; width: 37px; height: 5px; border-radius: 3px; background: var(--pks-text-muted); }
 @keyframes ui-sheet-in { from { transform: translateY(100%); } }
