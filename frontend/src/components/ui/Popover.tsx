@@ -12,6 +12,8 @@ export interface PopoverProps {
   trigger: (props: PopoverTriggerProps) => ReactNode;
   label: string;
   align?: 'start' | 'end';
+  /** Added to the panel, e.g. for a panel wider than the default. */
+  className?: string;
   children: ReactNode | ((close: () => void) => ReactNode);
 }
 
@@ -20,7 +22,7 @@ export interface PopoverProps {
  * trigger), on a pointerdown outside, and when focus leaves it. Escape is handled by a native
  * listener, and marked handled so an enclosing Dialog doesn't close too.
  */
-export default function Popover({ trigger, label, align = 'start', children }: PopoverProps) {
+export default function Popover({ trigger, label, align = 'start', className, children }: PopoverProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -65,7 +67,7 @@ export default function Popover({ trigger, label, align = 'start', children }: P
         onClick: () => setOpen((v) => !v),
       })}
       {open && (
-        <div ref={panelRef} id={panelId} role="dialog" aria-label={label} className={`ui-popover-panel ui-popover-panel--${align}`}>
+        <div ref={panelRef} id={panelId} role="dialog" aria-label={label} className={['ui-popover-panel', `ui-popover-panel--${align}`, className].filter(Boolean).join(' ')}>
           {typeof children === 'function' ? children(close) : children}
         </div>
       )}

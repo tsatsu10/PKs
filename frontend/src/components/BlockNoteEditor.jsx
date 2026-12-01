@@ -11,6 +11,7 @@ import { createPasteHandler } from './blockNotePaste';
  * Block-based editor (Notion-style) with slash commands.
  * Accepts value (markdown) for initial load and onChange(markdown) on content change.
  * Loads from value only on mount; does not overwrite while user types.
+ * @param {{ value?: string, initialValue?: string, onChange: (markdown: string) => void, minHeight?: number, id?: string, 'aria-label'?: string }} props
  */
 function BlockNoteEditor({
   value,

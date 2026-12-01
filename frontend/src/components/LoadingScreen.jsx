@@ -1,14 +1,13 @@
+import Skeleton from './Skeleton';
+
 /**
  * Full-screen loading state used by route lazy-load fallback and ProtectedRoute auth check.
- * Single source of truth for "app loading" UI.
+ * Single source of truth for "app loading" UI: skeleton text (board 38), not a spinner.
  */
 export default function LoadingScreen() {
   return (
     <div className="loading-screen" role="status" aria-live="polite" aria-label="Loading">
-      <div className="loading-screen-logo-wrap">
-        <img src="/pks-logo.svg" alt="" className="loading-screen-logo" width="64" height="64" />
-      </div>
-      <p className="loading-screen-text">Loading…</p>
+      <Skeleton kind="text" />
     </div>
   );
 }

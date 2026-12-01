@@ -7,7 +7,7 @@ import { stubMatchMedia } from '../../test/matchMedia';
 import { CrumbProvider, useSetCrumb } from './CrumbContext';
 
 // The bell has its own tests; here it only has to be there.
-vi.mock('../../components/NotificationCenter', () => ({ default: () => <button type="button">Notifications</button> }));
+vi.mock('./NotificationCenter', () => ({ default: () => <button type="button">Notifications</button> }));
 
 import TopBar from './TopBar';
 

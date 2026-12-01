@@ -11,7 +11,7 @@ describe('UpdatePrompt', () => {
     render(<UpdatePrompt />);
     expect(screen.queryByRole('status')).toBeNull();
     act(() => markUpdateAvailable(apply));
-    expect(screen.getByRole('status')).toHaveTextContent('A new version of PKS is available');
+    expect(screen.getByRole('status')).toHaveTextContent('A new version of PKS is ready.');
     fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
     expect(apply).toHaveBeenCalledTimes(1);
   });
@@ -19,7 +19,7 @@ describe('UpdatePrompt', () => {
   it('can be dismissed', () => {
     render(<UpdatePrompt />);
     act(() => markUpdateAvailable(vi.fn()));
-    fireEvent.click(screen.getByRole('button', { name: 'Later' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByRole('status')).toBeNull();
   });
 });

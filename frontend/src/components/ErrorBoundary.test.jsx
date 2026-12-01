@@ -32,21 +32,17 @@ describe('ErrorBoundary', () => {
     expect(screen.getByText('child ok')).toBeInTheDocument();
   });
 
-  it('reports a caught error once and says it was recorded when the report went out', () => {
+  it('shows the route error: the board 38 copy, Reload page and Go to Home', () => {
+    const reload = vi.fn();
     boom = new Error('kaput');
-    render(<ErrorBoundary><Child /></ErrorBoundary>);
+    render(<ErrorBoundary reload={reload}><Child /></ErrorBoundary>);
     expect(rep.reportError).toHaveBeenCalledWith(boom);
-    expect(screen.getByRole('alert')).toHaveTextContent('recorded');
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
-  });
-
-  it('does not claim the error was recorded when the report was skipped', () => {
-    rep.reportError.mockReturnValue(false);
-    boom = new Error('kaput');
-    render(<ErrorBoundary><Child /></ErrorBoundary>);
-    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong.');
-    expect(screen.getByRole('alert')).not.toHaveTextContent(/recorded/);
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    const alert = screen.getByRole('alert');
+    expect(screen.getByRole('heading', { name: 'Something went wrong' })).toBeInTheDocument();
+    expect(alert).toHaveTextContent('This page hit an error. Your work is saved.');
+    expect(screen.getByRole('link', { name: 'Go to Home' })).toHaveAttribute('href', '/');
+    fireEvent.click(screen.getByRole('button', { name: 'Reload page' }));
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it('a stale chunk with no recent reload reloads once and sets the flag', () => {

@@ -1,0 +1,192 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { renderWithClient } from '../../test/queryTestUtils';
+import { stubMatchMedia } from '../../test/matchMedia';
+import { ToastProvider } from '../../components/ui/Toaster';
+import type { mockSupabase } from '../../test/supabaseMock';
+import { axeViolations } from '../../test/axe';
+
+const sb = vi.hoisted(() => ({ current: null as null | ReturnType<typeof mockSupabase> }));
+vi.mock('../../lib/supabase', async () => {
+  const { mockSupabase } = await import('../../test/supabaseMock');
+  sb.current = mockSupabase();
+  return { supabase: sb.current.client };
+});
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1', email: 'me@example.com' }, logout: () => {} }) }));
+vi.mock('../../context/ThemeContext', () => ({ useTheme: () => ({ theme: 'dark', resolvedTheme: 'dark', setTheme: () => {} }) }));
+vi.mock('../shell/NotificationCenter', () => ({ default: () => <button type="button">Notifications</button> }));
+vi.mock('../../components/BlockNoteEditor', () => ({
+  default: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
+    <textarea aria-label="Content" value={value} onChange={(e) => onChange(e.target.value)} />
+  ),
+}));
+const side = vi.hoisted(() => ({
+  createObject: vi.fn(),
+  logAudit: vi.fn(),
+  deliverWebhookEvent: vi.fn(),
+  createNotification: vi.fn(),
+}));
+vi.mock('../../data/createObject', () => ({ createObject: side.createObject }));
+vi.mock('../../lib/audit', () => ({ logAudit: side.logAudit }));
+vi.mock('../../lib/webhooks', () => ({ deliverWebhookEvent: side.deliverWebhookEvent }));
+vi.mock('../../lib/notifications', () => ({ createNotification: side.createNotification }));
+// Counts imports of the lazy form module: the factory runs on the first import only.
+const loads = vi.hoisted(() => ({ n: 0 }));
+vi.mock('./QuickCaptureForm', async (importOriginal) => {
+  loads.n += 1;
+  return importOriginal();
+});
+
+import AppLayout from '../shell/AppLayout';
+
+function Where() {
+  return <output data-testid="where">{useLocation().pathname}</output>;
+}
+
+let root: HTMLDivElement;
+beforeEach(() => {
+  root = document.createElement('div');
+  root.id = 'root';
+  document.body.appendChild(root);
+  stubMatchMedia(() => false);
+  Element.prototype.scrollIntoView = () => {};
+  sessionStorage.clear();
+  Object.values(side).forEach((f) => f.mockReset());
+  side.createObject.mockImplementation(({ onCreated }: { onCreated: (id: string) => void }) => {
+    onCreated('obj-1');
+    return 'obj-1';
+  });
+});
+afterEach(() => {
+  cleanup();
+  root.remove();
+  vi.restoreAllMocks();
+});
+
+const mount = (path = '/settings') => renderWithClient(
+  <ToastProvider>
+    <MemoryRouter initialEntries={[path]}>
+      <AppLayout><p>Page</p><input aria-label="Filter" /></AppLayout>
+      <Where />
+    </MemoryRouter>
+  </ToastProvider>,
+);
+
+const captureButton = () => screen.getByRole('button', { name: 'Capture' });
+const openWithShortcut = (target: Element = document.body) => fireEvent.keyDown(target, { key: 'Q', ctrlKey: true, shiftKey: true });
+const dialog = () => screen.getByRole('dialog', { name: 'Quick capture' });
+const titleField = () => screen.findByRole('textbox', { name: 'Title' });
+
+describe('QuickCaptureDialog', () => {
+  // First on purpose: the module-load counter only counts the first import in this file.
+  it('does not import the form module until the dialog opens', async () => {
+    mount();
+    expect(loads.n).toBe(0);
+    fireEvent.click(captureButton());
+    await titleField();
+    expect(loads.n).toBe(1);
+  });
+
+  it('Ctrl+Shift+Q opens "Quick capture", also while typing in a text input, and stays on the page', async () => {
+    mount();
+    const filter = screen.getByRole('textbox', { name: 'Filter' });
+    filter.focus();
+    openWithShortcut(filter);
+    expect(dialog()).toBeInTheDocument();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getByTestId('where')).toHaveTextContent('/settings');
+    expect(within(dialog()).getByText('Esc')).toBeInTheDocument();
+    await titleField();
+  });
+
+  it('Save with no content shows the required-field error', async () => {
+    mount();
+    openWithShortcut();
+    fireEvent.change(await titleField(), { target: { value: 'Thought' } });
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog()).findByRole('alert')).toHaveTextContent('Title and content are required.');
+    expect(side.createObject).not.toHaveBeenCalled();
+  });
+
+  it('Save creates the object and its notification, toasts "Captured" with Open, and closes', async () => {
+    mount();
+    openWithShortcut();
+    fireEvent.change(await titleField(), { target: { value: 'Thought' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Content' }), { target: { value: 'details' } });
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Quick capture' })).toBeNull());
+    expect(side.createObject).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'u1', row: expect.objectContaining({ type: 'note', title: 'Thought', content: 'details' }) }),
+      expect.anything(),
+    );
+    expect(side.createNotification).toHaveBeenCalledWith('u1', 'object_created', 'Quick capture', 'Thought', { type: 'knowledge_object', id: 'obj-1' });
+    expect(screen.getByText('Captured')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/objects/obj-1');
+  });
+
+  it('Ctrl/⌘+Enter saves too', async () => {
+    mount();
+    openWithShortcut();
+    fireEvent.change(await titleField(), { target: { value: 'Thought' } });
+    const content = screen.getByRole('textbox', { name: 'Content' });
+    fireEvent.change(content, { target: { value: 'details' } });
+    fireEvent.keyDown(content, { key: 'Enter', ctrlKey: true });
+    await waitFor(() => expect(side.createObject).toHaveBeenCalledTimes(1));
+  });
+
+  it('with "Capture another" on, it stays open with an empty title after saving', async () => {
+    mount();
+    openWithShortcut();
+    fireEvent.change(await titleField(), { target: { value: 'First' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Content' }), { target: { value: 'one' } });
+    const another = within(dialog()).getByRole('switch', { name: 'Capture another' });
+    fireEvent.click(another);
+    expect(another).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(side.createObject).toHaveBeenCalledTimes(1));
+    expect(dialog()).toBeInTheDocument();
+    expect(await titleField()).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: 'Content' })).toHaveValue('');
+    expect(screen.getByText('Captured')).toBeInTheDocument();
+  });
+
+  it('Escape closes it and refocuses the Capture button', async () => {
+    mount();
+    const button = captureButton();
+    button.focus();
+    fireEvent.click(button);
+    const title = await titleField();
+    fireEvent.keyDown(title, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Quick capture' })).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(button));
+  });
+
+  it('the palette\'s "Quick capture" opens the dialog instead of navigating', async () => {
+    mount();
+    fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
+    fireEvent.click(screen.getByRole('option', { name: /Quick capture/ }));
+    await waitFor(() => expect(dialog()).toBeInTheDocument());
+    expect(screen.queryByRole('dialog', { name: 'Command palette' })).toBeNull();
+    expect(screen.getByTestId('where')).toHaveTextContent('/settings');
+    await titleField();
+  });
+
+  it('has no axe structure violations', async () => {
+    mount();
+    openWithShortcut();
+    await titleField();
+    expect(await axeViolations(dialog(), ['aria-required-children', 'aria-required-parent', 'nested-interactive', 'aria-valid-attr-value', 'aria-allowed-attr', 'aria-allowed-role', 'label', 'button-name', 'link-name', 'duplicate-id-aria'])).toEqual([]);
+  });
+
+  it('is a large sheet at ≤ 768 px, with the sheet’s own header', async () => {
+    stubMatchMedia((q) => q.includes('max-width: 768px'));
+    mount();
+    openWithShortcut();
+    expect(dialog()).toHaveClass('ui-sheet');
+    expect(within(dialog()).getByRole('heading', { name: 'Quick capture' })).toBeInTheDocument();
+    expect(within(dialog()).queryByText('Esc')).toBeNull();
+    await titleField();
+  });
+});

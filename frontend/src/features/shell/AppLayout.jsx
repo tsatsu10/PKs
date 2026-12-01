@@ -3,10 +3,11 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, Home, Menu, Plus, Search, Settings, X } from 'lucide-react';
 import { useIsMobile } from '../../breakpoints';
 import { isTypingTarget } from '../../lib/keyboard';
-import ShortcutsModal from '../../components/ShortcutsModal';
 import IconButton from '../../components/ui/IconButton';
+import { CaptureProvider } from '../capture/CaptureContext';
 import { CrumbProvider } from './CrumbContext';
 import { PaletteProvider, usePalette } from './PaletteContext';
+import ShortcutsModal from './ShortcutsModal';
 import Sidebar from './Sidebar';
 import TopBar from './TopBar';
 import './AppLayout.css';
@@ -20,13 +21,15 @@ const BOTTOM_TABS = [
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
-/** The app frame: sidebar, top bar (desktop), mobile header + drawer + bottom nav, the palette and the global shortcuts. */
+/** The app frame: sidebar, top bar (desktop), mobile header + drawer + bottom nav, the palette, quick capture and the global shortcuts. */
 export default function AppLayout({ children }) {
   return (
     <CrumbProvider>
-      <PaletteProvider>
-        <AppFrame>{children}</AppFrame>
-      </PaletteProvider>
+      <CaptureProvider>
+        <PaletteProvider>
+          <AppFrame>{children}</AppFrame>
+        </PaletteProvider>
+      </CaptureProvider>
     </CrumbProvider>
   );
 }
@@ -69,11 +72,6 @@ function AppFrame({ children }) {
         navigate('/objects/new');
         return;
       }
-      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key === 'Q') {
-        e.preventDefault();
-        navigate('/quick');
-        return;
-      }
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key === 'S') {
         e.preventDefault();
         navigate('/search');
@@ -84,8 +82,9 @@ function AppFrame({ children }) {
         setShortcutsOpen(true);
       }
       if (e.key === 'Escape' && mobileMenuOpen) {
-        // The palette or shortcuts modal sits on top of the drawer: Escape is theirs.
-        if (palette.isOpen || shortcutsOpen) return;
+        // The palette or shortcuts modal sits on top of the drawer: Escape is theirs. So is an
+        // Escape a layer inside the drawer (a menu, a popover) already handled.
+        if (palette.isOpen || shortcutsOpen || e.defaultPrevented) return;
         closeMobileMenu();
       }
     }

@@ -15,7 +15,7 @@ vi.mock('../../lib/supabase', async () => {
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1', email: 'me@example.com' }, logout: () => {} }) }));
 vi.mock('../../context/ThemeContext', () => ({ useTheme: () => ({ theme: 'dark', resolvedTheme: 'dark', setTheme: () => {} }) }));
 // The bell has its own tests; here it only has to be there.
-vi.mock('../../components/NotificationCenter', () => ({ default: () => <button type="button">Notifications</button> }));
+vi.mock('./NotificationCenter', () => ({ default: () => <button type="button">Notifications</button> }));
 
 import AppLayout from './AppLayout';
 import { qk } from '../../data/keys';

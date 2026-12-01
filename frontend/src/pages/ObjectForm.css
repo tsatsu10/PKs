@@ -223,16 +223,6 @@
   margin-bottom: var(--pks-space-7);
 }
 
-.quick-capture-desc {
-  font-size: 0.875rem;
-  color: var(--pks-text-muted);
-  margin: 0 0 1rem 0;
-}
-.object-form-quick .object-form-field { display: block; margin-bottom: 1rem; }
-.object-form-quick .object-form-label { display: block; margin-bottom: 0.25rem; font-size: 0.875rem; color: var(--pks-text-muted); }
-.object-form-quick .object-form-field .blocknote-editor-wrapper { margin-top: 0.25rem; min-height: 180px; }
-.object-form-quick .blocknote-editor-wrapper { margin-top: 0.25rem; min-height: 180px; }
-
 /* Mobile: template dropdown and actions full width, safe-area for sticky bar */
 @media (max-width: 768px) {
   .object-form-page {

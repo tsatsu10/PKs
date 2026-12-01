@@ -125,11 +125,11 @@ describe('styles that markup depends on', () => {
   })
 
   it('notification rows are laid out and unread ones are highlighted', () => {
-    const text = cssOf('components/NotificationCenter.css')
-    expect(text).toMatch(/\.notification-item\s*\{[^}]*display:\s*flex/)
-    expect(text).toMatch(/\.notification-item\.unread\s*\{[^}]*background/)
-    // The class sits on the <li> itself, so a descendant selector under li can never match.
-    expect(text).not.toMatch(/li\.unread\s+\.notification-item/)
+    const text = cssOf('features/shell/NotificationCenter.css')
+    expect(text).toMatch(/\.notification-row\s*\{[^}]*display:\s*flex/)
+    expect(text).toMatch(/\.notification-row--unread\s*\{[^}]*background/)
+    // The modifier sits on the row itself, so a descendant selector under it can never match.
+    expect(text).not.toMatch(/\.notification-row--unread\s+\.notification-row(?![\w-])/)
   })
 
   it('object-page action errors use the shared error style', () => {

@@ -1,6 +1,6 @@
 import { CircleHelp, Search } from 'lucide-react';
 import Breadcrumbs from '../../components/Breadcrumbs';
-import NotificationCenter from '../../components/NotificationCenter';
+import NotificationCenter from './NotificationCenter';
 import IconButton from '../../components/ui/IconButton';
 import Kbd from '../../components/ui/Kbd';
 import { ariaKeyshortcuts } from '../../lib/keyboardMap';

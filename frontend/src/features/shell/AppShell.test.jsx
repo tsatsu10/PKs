@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { screen, fireEvent, waitFor, cleanup, render, within } from '@testing-library/react';
+import { screen, fireEvent, cleanup, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { renderWithClient, wrapperFor, createTestQueryClient } from '../../test/queryTestUtils';
+import { renderWithClient } from '../../test/queryTestUtils';
 import { stubMatchMedia } from '../../test/matchMedia';
 import { modKey } from '../../lib/keyboardMap';
 
@@ -13,9 +13,8 @@ vi.mock('../../lib/supabase', async () => {
 });
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1', email: 'me@example.com' }, logout: () => {} }) }));
 vi.mock('../../context/ThemeContext', () => ({ useTheme: () => ({ theme: 'dark', resolvedTheme: 'dark', setTheme: () => {} }) }));
+vi.mock('../../components/BlockNoteEditor', () => ({ default: () => <textarea aria-label="Content" /> }));
 
-import ShortcutsModal from '../../components/ShortcutsModal';
-import NotificationCenter from '../../components/NotificationCenter';
 import AppLayout from './AppLayout';
 
 let root;
@@ -35,53 +34,6 @@ afterEach(() => {
   cleanup();
   root.remove();
   vi.restoreAllMocks();
-});
-
-describe('ShortcutsModal', () => {
-  it('opens shortcuts as a dialog and closes on Escape', () => {
-    const onClose = vi.fn();
-    render(<ShortcutsModal open onClose={onClose} />, { container: root });
-    const dialog = screen.getByRole('dialog', { name: 'Keyboard shortcuts' });
-    expect(dialog).toHaveAttribute('aria-modal', 'true');
-    expect(within(dialog).getByText('Keyboard shortcuts help')).toBeInTheDocument();
-    expect(dialog.querySelectorAll('kbd').length).toBeGreaterThan(5);
-    // A real modal: the page behind is inert and focus is inside the dialog.
-    expect(root.hasAttribute('inert')).toBe(true);
-    expect(dialog.contains(document.activeElement)).toBe(true);
-    expect(within(dialog).getByRole('button', { name: 'Close' }).querySelector('svg')).not.toBeNull();
-    fireEvent.keyDown(document.activeElement, { key: 'Escape' });
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it('renders nothing when closed', () => {
-    render(<ShortcutsModal open={false} onClose={() => {}} />, { container: root });
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-});
-
-describe('NotificationCenter', () => {
-  const mount = () => render(<MemoryRouter><NotificationCenter /></MemoryRouter>, { container: root, wrapper: wrapperFor(createTestQueryClient()) });
-
-  it('announces the unread count in the bell label', async () => {
-    mount();
-    expect(await screen.findByRole('button', { name: 'Notifications, 3 unread' })).toHaveAttribute('aria-haspopup', 'dialog');
-  });
-
-  it('opens as a dialog and closes on Escape with focus back on the bell', async () => {
-    mount();
-    const bell = await screen.findByRole('button', { name: 'Notifications, 3 unread' });
-    bell.focus();
-    fireEvent.click(bell);
-    const dialog = screen.getByRole('dialog', { name: 'Notifications' });
-    expect(await within(dialog).findByText('Reminder')).toBeInTheDocument();
-    expect(root.hasAttribute('inert')).toBe(true);
-    expect(dialog.contains(document.activeElement)).toBe(true);
-    expect(bell.querySelector('svg')).not.toBeNull();
-    expect(within(dialog).getByRole('button', { name: 'Mark all read' })).toBeInTheDocument();
-    fireEvent.keyDown(document.activeElement, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await waitFor(() => expect(document.activeElement).toBe(bell));
-  });
 });
 
 function Where() {
@@ -130,7 +82,6 @@ describe('AppLayout', () => {
 
   it.each([
     [{ key: 'n', ctrlKey: true }, '/objects/new'],
-    [{ key: 'Q', ctrlKey: true, shiftKey: true }, '/quick'],
     [{ key: 'S', ctrlKey: true, shiftKey: true }, '/search'],
   ])('%o goes to %s', async (keys, to) => {
     mountShell();
@@ -139,6 +90,43 @@ describe('AppLayout', () => {
     fireEvent.keyDown(notes, keys);
     expect(screen.getByTestId('where')).toHaveTextContent(to);
     await screen.findByRole('button', { name: /^Notifications/ });
+  });
+
+  it('Ctrl+Shift+Q opens the capture dialog once and stays on the page, also while typing', async () => {
+    mountShell();
+    const notes = screen.getByRole('textbox', { name: 'Notes' });
+    notes.focus();
+    fireEvent.keyDown(notes, { key: 'Q', ctrlKey: true, shiftKey: true });
+    expect(screen.getAllByRole('dialog', { name: 'Quick capture' })).toHaveLength(1);
+    expect(screen.getByTestId('where')).toHaveTextContent('/settings');
+    await screen.findByRole('button', { name: /^Notifications/ });
+  });
+
+  it('the account menu "Keyboard shortcuts" opens the shortcuts', async () => {
+    mountShell();
+    fireEvent.click(screen.getByRole('button', { name: /me@example.com/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Keyboard shortcuts' }));
+    expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeInTheDocument();
+    await screen.findByRole('button', { name: /^Notifications/ });
+  });
+
+  it('in the mobile drawer, Escape in the account menu closes only the menu', async () => {
+    stubMatchMedia((q) => q.includes('max-width: 768px'));
+    mountShell();
+    const menuButton = screen.getByRole('button', { name: 'Open menu' });
+    fireEvent.click(menuButton);
+    expect(menuButton).toHaveAttribute('aria-expanded', 'true');
+    const account = screen.getByRole('button', { name: /me@example.com/ });
+    fireEvent.click(account);
+    const item = screen.getByRole('menuitem', { name: 'Profile' });
+    item.focus();
+    fireEvent.keyDown(item, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(menuButton).toHaveAttribute('aria-expanded', 'true');
+    expect(document.activeElement).toBe(account);
+    // A second Escape, now on the drawer itself, closes it.
+    fireEvent.keyDown(account, { key: 'Escape' });
+    expect(menuButton).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('? opens the shortcuts, but not while typing', async () => {

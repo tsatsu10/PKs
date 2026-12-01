@@ -9,77 +9,42 @@ body {
 }
 
 .loading-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1.25rem;
+  padding: var(--pks-space-5);
   background: var(--pks-bg-app);
-  color: var(--pks-text-muted);
-  font-family: var(--pks-font-sans);
-}
-
-.loading-screen-logo-wrap {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  animation: loading-logo-pulse 2s ease-in-out infinite;
-}
-
-.loading-screen-logo {
-  display: block;
-  width: 64px;
-  height: 64px;
-}
-
-.loading-screen-text {
-  margin: 0;
-  font-size: 0.9375rem;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-}
-
-@keyframes loading-logo-pulse {
-  0%, 100% {
-    opacity: 0.85;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.08);
-  }
 }
 
 .error-boundary-fallback {
-  min-height: 100vh;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 2rem;
+  gap: var(--pks-space-4);
+  min-height: 100vh;
+  padding: var(--pks-space-8);
   background: var(--pks-bg-app);
   color: var(--pks-text-primary);
   text-align: center;
 }
 
-.error-boundary-fallback h2 {
-  margin: 0 0 0.5rem 0;
+.error-boundary-fallback h2,
+.error-boundary-fallback p {
+  margin: 0;
 }
 
 .error-boundary-fallback p {
-  color: var(--pks-text-muted);
-  margin: 0 0 1.5rem 0;
+  color: var(--pks-text-secondary);
 }
 
-.error-boundary-fallback button {
-  padding: 0.5rem 1rem;
-  background: linear-gradient(135deg, var(--pks-accent-gradient-start) 0%, var(--pks-accent-gradient-end) 100%);
-  color: var(--pks-text-on-accent);
-  border: none;
-  border-radius: 10px;
-  cursor: pointer;
-  font-weight: 500;
+.error-boundary-icon {
+  color: var(--pks-status-warning);
+}
+
+.error-boundary-fallback a {
+  color: var(--pks-accent-link);
 }
 
 /* Skeleton loaders */

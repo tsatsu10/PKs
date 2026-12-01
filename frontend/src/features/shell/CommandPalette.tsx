@@ -16,6 +16,7 @@ import { NAV_ITEMS } from '../../constants/navigation';
 import { useObjectsPage, useSearchResults } from '../../data/objects';
 import { emptyPayload } from '../../data/payloads';
 import { isPaletteShortcut } from '../../lib/keyboard';
+import { useCapture } from '../capture/CaptureContext';
 import './CommandPalette.css';
 
 interface Item {
@@ -36,6 +37,8 @@ interface Group {
 }
 
 const RESULTS = 5;
+/** The "Quick capture" command and suggestion: it opens the capture dialog. */
+const CAPTURE_ID = 'nav-capture';
 
 const navItem = (id: string, label?: string): Item => {
   const n = NAV_ITEMS.find((i) => i.id === id)!;
@@ -84,6 +87,7 @@ export interface CommandPaletteProps {
  */
 export default function CommandPalette({ initialQuery = '', onClose }: CommandPaletteProps) {
   const navigate = useNavigate();
+  const { openCapture } = useCapture();
   const mobile = useIsMobile();
   const online = useOnline();
   const baseId = useId();
@@ -146,6 +150,12 @@ export default function CommandPalette({ initialQuery = '', onClose }: CommandPa
   const run = (item: Item | undefined) => {
     if (!item) return;
     onClose();
+    if (item.id === CAPTURE_ID) {
+      // Quick capture is a dialog over this page (/quick stays as a route). Open it once the
+      // palette has closed and given focus back, so closing the capture returns focus there too.
+      setTimeout(openCapture, 0);
+      return;
+    }
     navigate(item.to);
   };
 

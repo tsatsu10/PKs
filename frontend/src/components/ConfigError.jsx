@@ -1,16 +1,27 @@
-/** Shown instead of the app when the build is missing its Supabase settings (R13). */
+/** Board 38's config error, shown instead of the app when the build lacks its Supabase settings (R13). */
 export default function ConfigError({ missing }) {
   return (
     <main
       role="alert"
-      style={{ maxWidth: '36rem', margin: '4rem auto', padding: '0 1rem', fontFamily: 'var(--pks-font-sans, system-ui, sans-serif)', color: 'var(--color-text, inherit)' }}
+      style={{
+        maxWidth: '41rem',
+        margin: '4rem auto',
+        padding: 'var(--pks-space-7)',
+        border: '1px solid var(--pks-status-danger)',
+        borderRadius: 'var(--pks-radius-xl)',
+        background: 'var(--pks-surface-card)',
+        color: 'var(--pks-text-primary)',
+        fontFamily: 'var(--pks-font-sans)',
+      }}
     >
-      <h1 style={{ fontSize: '1.5rem', marginBottom: '0.75rem' }}>PKS isn&apos;t configured</h1>
-      <p>These settings are empty in this build:</p>
-      <ul>
-        {missing.map((name) => <li key={name}><code>{name}</code></li>)}
-      </ul>
-      <p>Set them in <code>frontend/.env</code> or the hosting settings, then rebuild.</p>
+      <h1 style={{ margin: '0 0 var(--pks-space-4)', fontSize: 'var(--pks-text-size-heading)' }}>PKS couldn&apos;t start</h1>
+      <p style={{ margin: 0, color: 'var(--pks-text-secondary)' }}>
+        The app is missing its server settings. If you run PKS yourself, set{' '}
+        {missing.map((name, i) => (
+          <span key={name}>{i > 0 && ' and '}<code>{name}</code></span>
+        ))}
+        , then rebuild.
+      </p>
     </main>
   );
 }

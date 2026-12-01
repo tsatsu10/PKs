@@ -255,7 +255,6 @@
   white-space: nowrap;
 }
 
-.app-topbar .notification-bell,
 .app-topbar .ui-icon-button {
   display: flex;
   align-items: center;

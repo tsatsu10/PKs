@@ -1,5 +1,7 @@
 import { Component } from 'react';
+import { TriangleAlert } from 'lucide-react';
 import { reportError } from '../lib/reportError';
+import Button from './ui/Button';
 
 const CHUNK_FLAG = 'pks-chunk-reload';
 /** No automatic reload within 10 s of the last one. */
@@ -41,7 +43,7 @@ export function chunkReloadDecision(flag, now) {
   return ok ? { reload: true, next: { at: now, count: count + 1 } } : { reload: false, next: null };
 }
 
-const INITIAL = { hasError: false, error: null, recorded: false, chunk: null, chunkFlag: null };
+const INITIAL = { hasError: false, error: null, chunk: null, chunkFlag: null };
 
 /**
  * Catches React render errors in the tree and shows a fallback UI, so one broken page doesn't
@@ -65,12 +67,11 @@ export default class ErrorBoundary extends Component {
 
   componentDidCatch(error, errorInfo) {
     console.error('ErrorBoundary caught an error:', error, errorInfo);
-    const recorded = reportError(error);
+    reportError(error);
     if (this.state.chunk === 'reload') {
       writeFlag(this.state.chunkFlag);
       this.reload();
     }
-    this.setState({ recorded });
   }
 
   componentDidUpdate(prevProps) {
@@ -83,23 +84,26 @@ export default class ErrorBoundary extends Component {
 
   render() {
     if (!this.state.hasError) return this.props.children;
-    const { chunk, recorded, error } = this.state;
+    const { chunk, error } = this.state;
     if (chunk === 'reload') return null;
     if (chunk === 'stale') {
       return (
         <div className="error-boundary-fallback" role="alert">
           <p>A new version of PKS is available.</p>
-          <button type="button" onClick={() => { writeFlag(null); this.reload(); }}>Reload</button>
+          <Button variant="primary" onClick={() => { writeFlag(null); this.reload(); }}>Reload</Button>
         </div>
       );
     }
     const { fallback: Fallback } = this.props;
     if (Fallback) return <Fallback error={error} />;
+    // Board 38, route error. Plain links: the app-wide boundary sits outside the router.
     return (
       <div className="error-boundary-fallback" role="alert">
-        <h2>Something went wrong.</h2>
-        <p>{recorded ? 'We’ve recorded the error. Try refreshing the page.' : 'Try refreshing the page.'}</p>
-        <button type="button" onClick={() => this.setState(INITIAL)}>Try again</button>
+        <TriangleAlert size={24} aria-hidden="true" className="error-boundary-icon" />
+        <h2>Something went wrong</h2>
+        <p>This page hit an error. Your work is saved.</p>
+        <Button variant="primary" onClick={() => this.reload()}>Reload page</Button>
+        <a href="/">Go to Home</a>
       </div>
     );
   }

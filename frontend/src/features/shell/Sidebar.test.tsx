@@ -10,6 +10,8 @@ const auth = vi.hoisted(() => ({
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
 const theme = vi.hoisted(() => ({ theme: 'dark', resolvedTheme: 'dark', setTheme: vi.fn() }));
 vi.mock('../../context/ThemeContext', () => ({ useTheme: () => theme }));
+const capture = vi.hoisted(() => ({ openCapture: vi.fn() }));
+vi.mock('../capture/CaptureContext', () => ({ useCapture: () => capture }));
 
 import Sidebar from './Sidebar';
 
@@ -111,12 +113,14 @@ describe('Sidebar', () => {
     expect(onToggleCollapsed).toHaveBeenCalledTimes(1);
   });
 
-  it('Capture goes to /quick and advertises its shortcut', () => {
+  it('Capture opens the capture dialog in place and advertises its shortcut', () => {
+    capture.openCapture.mockClear();
     renderAt('/today');
-    const capture = screen.getByRole('button', { name: 'Capture' });
-    expect(capture).toHaveAttribute('aria-keyshortcuts', expect.stringMatching(/^(Control|Meta)\+Shift\+Q$/));
-    fireEvent.click(capture);
-    expect(screen.getByTestId('where')).toHaveTextContent('/quick');
+    const button = screen.getByRole('button', { name: 'Capture' });
+    expect(button).toHaveAttribute('aria-keyshortcuts', expect.stringMatching(/^(Control|Meta)\+Shift\+Q$/));
+    fireEvent.click(button);
+    expect(capture.openCapture).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('where')).toHaveTextContent('/today');
   });
 
   it('the user menu has Profile, the three themes, Keyboard shortcuts and Sign out', () => {

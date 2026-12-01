@@ -10,6 +10,7 @@ import NavItem from '../../components/ui/NavItem';
 import { NAV_GROUPS, type NavItem as NavConfigItem } from '../../constants/navigation';
 import { NAV_ICONS } from '../../constants/icons';
 import { ariaKeyshortcuts } from '../../lib/keyboardMap';
+import { useCapture } from '../capture/CaptureContext';
 import '../../components/ui/Spinner.css'; // .ui-visually-hidden
 
 export interface SidebarProps {
@@ -54,6 +55,7 @@ function SidebarLink({ item, collapsed }: { item: NavConfigItem; collapsed: bool
  */
 export default function Sidebar({ collapsed = false, onToggleCollapsed, onOpenShortcuts }: SidebarProps) {
   const navigate = useNavigate();
+  const { openCapture } = useCapture();
   const { user, logout } = useAuth() as { user: { email?: string; displayName?: string } | null; logout: () => void };
   const { theme, setTheme } = useTheme() as { theme: ThemeChoice; setTheme: (t: ThemeChoice) => void };
   const email = user?.email ?? '';
@@ -78,7 +80,7 @@ export default function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSh
         <img src="/pks-logo.svg" alt="" width="32" height="32" />
         {!collapsed && <span className="app-sidebar-brand-name" aria-hidden="true">PKS</span>}
       </Link>
-      <Button variant="primary" className="app-sidebar-capture" onClick={() => navigate('/quick')} aria-keyshortcuts={ariaKeyshortcuts(CAPTURE_KEYS)}>
+      <Button variant="primary" className="app-sidebar-capture" onClick={openCapture} aria-keyshortcuts={ariaKeyshortcuts(CAPTURE_KEYS)}>
         <Plus size={16} aria-hidden="true" />
         <span className={textClass('app-sidebar-capture-label')}>Capture</span>
         {/* The shortcut is in aria-keyshortcuts; read aloud, the glyphs would join the name. */}
