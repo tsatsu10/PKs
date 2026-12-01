@@ -199,8 +199,11 @@ export default function Search() {
               tags={tags}
               onApply={() => runSearch(null, { searchQuery: query, ...filterState })}
               onClear={() => {
+                // Clears the query as well, so the field, the URL, the results and the empty state agree.
                 setQuery('');
-                applyFilters(NO_FILTERS);
+                Object.entries(NO_FILTERS).forEach(([k, v]) => setters[k](v));
+                runSearch(null, createEmptyFiltersOverride());
+                if (qFromUrl) setSearchParams({});
               }}
             />
           )}
@@ -253,7 +256,7 @@ export default function Search() {
               icon={SearchX}
               title={q ? `No matches for “${q}”` : 'No matches'}
               description="Try different keywords, or remove a filter."
-              action={<Button onClick={clearFilters}>Clear filters</Button>}
+              action={hasFilters ? <Button onClick={clearFilters}>Clear filters</Button> : undefined}
             />
           )}
           {!searchable && (

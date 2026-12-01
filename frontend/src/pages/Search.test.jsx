@@ -86,11 +86,34 @@ describe('Search (Penpot board 12)', () => {
     expect(screen.queryByRole('list', { name: 'Search results' })).toBeNull();
   });
 
-  it('says nothing matched and offers Clear filters', () => {
+  it('says nothing matched, with no "Clear filters" when no filter is applied', () => {
     mount('/search?q=zzz');
     expect(screen.getByText('No matches for “zzz”')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+  });
+
+  it('offers "Clear filters" when an applied filter matches nothing, and it removes the filter', () => {
+    mount('/search?q=zzz');
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'note' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(search.seen.at(-1).type_filter).toBe('note');
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-    expect(search.seen.at(-1).type_filter).toBeNull();
+    expect(search.seen.at(-1)).toMatchObject({ type_filter: null, search_query: 'zzz' });
+    expect(screen.queryByText('Type: Note')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+  });
+
+  it("the panel's Clear clears the query too: field, results and empty state agree", () => {
+    mount('/search?q=zzz');
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'note' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Filters' })).getByRole('button', { name: 'Clear' }));
+    expect(screen.getByLabelText('Search', { exact: true })).toHaveValue('');
+    expect(screen.queryByText('No matches for “zzz”')).toBeNull();
+    expect(screen.getByText('Search your objects')).toBeInTheDocument();
+    expect(search.seen.at(-1)).toMatchObject({ type_filter: null, search_query: null });
   });
 
   it('keeps the "Search" field and clears it with the clear button', () => {
