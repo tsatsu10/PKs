@@ -4,6 +4,8 @@ import { Suspense } from 'react';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 
+// The real client throws at import without VITE_SUPABASE_* (CI has no .env); routing never calls it.
+vi.mock('../lib/supabase', () => ({ supabase: {} }));
 // Routing only: every page is a stub that names itself, and the auth gate lets everyone in.
 vi.mock('../components/ProtectedRoute', () => ({ default: ({ children }: { children: ReactNode }) => <>{children}</> }));
 vi.mock('../features/shell/AppShell', async () => {
