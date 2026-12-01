@@ -195,17 +195,21 @@ export default function Journal() {
         {loadingDates ? (
           <p className="journal-muted journal-loading">Loading…</p>
         ) : (
-          <div className="journal-calendar-grid" role="grid" aria-label={`Calendar for ${monthLabel}`}>
+          // A labelled group of day buttons, not an ARIA grid: a grid needs rows and arrow-key
+          // navigation. The weekday row is visual only; each day's name carries its weekday.
+          <div className="journal-calendar-grid" role="group" aria-label={`Calendar for ${monthLabel}`}>
             {WEEKDAYS.map((wd) => (
-              <div key={wd} className="journal-calendar-cell journal-calendar-head" role="columnheader">
+              <div key={wd} className="journal-calendar-cell journal-calendar-head" aria-hidden="true">
                 {wd}
               </div>
             ))}
             {blankStart.map((i) => (
-              <div key={`blank-${i}`} className="journal-calendar-cell journal-calendar-blank" />
+              <div key={`blank-${i}`} className="journal-calendar-cell journal-calendar-blank" aria-hidden="true" />
             ))}
             {days.map((d) => {
-              const dateStr = formatDateKey(new Date(year, month, d));
+              const date = new Date(year, month, d);
+              const dateStr = formatDateKey(date);
+              const weekday = date.toLocaleString('default', { weekday: 'long' });
               const hasEntry = entryDates.has(dateStr);
               const isToday = dateStr === todayStr;
               return (
@@ -214,8 +218,8 @@ export default function Journal() {
                   type="button"
                   className={`journal-calendar-cell journal-calendar-day ${hasEntry ? 'has-entry' : ''} ${isToday ? 'today' : ''}`}
                   onClick={() => handleDayClick(dateStr)}
-                  role="gridcell"
-                  aria-label={`${d} ${monthLabel}${hasEntry ? ', has entry' : ''}`}
+                  aria-label={`${weekday} ${d} ${monthLabel}${hasEntry ? ', has entry' : ''}`}
+                  aria-current={isToday ? 'date' : undefined}
                 >
                   <span className="journal-day-num">{d}</span>
                   {hasEntry && <span className="journal-day-dot" aria-hidden />}

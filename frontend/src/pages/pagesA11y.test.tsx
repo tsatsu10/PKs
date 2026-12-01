@@ -1,0 +1,86 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import type { ReactNode } from 'react';
+import { screen, cleanup, act } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { renderWithClient } from '../test/queryTestUtils';
+import { stubMatchMedia } from '../test/matchMedia';
+import { ToastProvider } from '../components/ui/Toaster';
+import type { mockSupabase } from '../test/supabaseMock';
+import { axeWcagViolations } from '../test/axe';
+
+// The e2e axe routes /objects, /today and /notifications, inside the real shell, in jsdom (serious and
+// critical only; contrast and layout stay with Playwright).
+const sb = vi.hoisted(() => ({ current: null as null | ReturnType<typeof mockSupabase> }));
+vi.mock('../lib/supabase', async () => {
+  const { mockSupabase } = await import('../test/supabaseMock');
+  sb.current = mockSupabase();
+  return { supabase: sb.current.client };
+});
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1', email: 'me@example.com' }, logout: () => {} }) }));
+vi.mock('../context/ThemeContext', () => ({ useTheme: () => ({ theme: 'dark', resolvedTheme: 'dark', setTheme: () => {} }) }));
+vi.mock('../lib/reportError', () => ({ reportError: vi.fn() }));
+
+// jsdom has no IntersectionObserver (the stream rows observe their visibility).
+vi.stubGlobal('IntersectionObserver', class { observe() {} unobserve() {} disconnect() {} });
+
+import AppLayout from '../features/shell/AppLayout';
+import Dashboard from './Dashboard';
+import Notifications from './Notifications';
+import Journal from './Journal';
+
+const now = new Date().toISOString();
+const OBJECTS = [
+  { id: 'o1', title: 'Axe smoke target', type: 'note', status: 'active', updated_at: now, created_at: now, current_version: 1, summary: 'A snippet', tags: [], domains: [] },
+];
+const NOTES = [
+  { id: 'n1', type: 'object_created', title: 'Quick capture', body: 'New thought', read_at: null, related_type: 'knowledge_object', related_id: 'o1', created_at: now },
+];
+
+let root: HTMLDivElement;
+beforeEach(() => {
+  root = document.createElement('div');
+  root.id = 'root';
+  document.body.appendChild(root);
+  Element.prototype.scrollIntoView = () => {};
+  stubMatchMedia(() => false);
+  sb.current!.respond = (call: { table: string }) =>
+    ({ data: call.table === 'notifications' ? NOTES : call.table === 'knowledge_objects' ? OBJECTS : [], error: null, count: 1 });
+  sb.current!.rpc.mockImplementation((name: string) =>
+    Promise.resolve({ data: name === 'count_knowledge_objects' ? 1 : OBJECTS, error: null }));
+});
+afterEach(() => {
+  cleanup();
+  root.remove();
+  vi.restoreAllMocks();
+});
+
+const mount = (path: string, page: ReactNode) => renderWithClient(
+  <ToastProvider>
+    <MemoryRouter initialEntries={[path]}>
+      <AppLayout>{page}</AppLayout>
+    </MemoryRouter>
+  </ToastProvider>,
+);
+const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+
+describe('routes pass the e2e axe rules in jsdom', () => {
+  it('/objects', async () => {
+    mount('/objects', <Dashboard />);
+    await settle();
+    expect(await screen.findAllByText('Axe smoke target')).not.toHaveLength(0);
+    expect(await axeWcagViolations(document.body)).toEqual([]);
+  });
+
+  it('/today', async () => {
+    mount('/today', <Journal />);
+    expect(await screen.findByLabelText(/^Calendar for /)).toBeInTheDocument();
+    expect(await axeWcagViolations(document.body)).toEqual([]);
+  });
+
+  it('/notifications', async () => {
+    mount('/notifications', <Notifications />);
+    await settle();
+    expect(await screen.findAllByText('New thought')).not.toHaveLength(0);
+    expect(await axeWcagViolations(document.body)).toEqual([]);
+  });
+});
