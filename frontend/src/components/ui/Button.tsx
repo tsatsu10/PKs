@@ -14,7 +14,11 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
   size?: Size;
   loading?: boolean;
-  /** Keys shown after the label as Kbd, e.g. ['E'] for "Archive E". Hidden on touch screens. */
+  /**
+   * Keys shown after the label as Kbd, e.g. ['E'] for "Archive E", and part of the name. Kbd
+   * itself renders nothing on a coarse pointer (`(pointer: coarse)`), so touch screens don't
+   * show it; there is no CSS hiding it.
+   */
   shortcut?: string[];
 }
 

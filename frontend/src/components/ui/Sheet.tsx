@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import IconButton from './IconButton';
@@ -12,6 +12,13 @@ export interface SheetProps {
   open: boolean;
   onClose: (reason: SheetCloseReason) => void;
   title: string;
+  description?: string;
+  /** Id of an element in the body that describes the sheet, when `description` is not used. */
+  describedBy?: string;
+  /** Leading 36 px icon circle beside the title, as in Dialog. */
+  icon?: ReactNode;
+  initialFocusRef?: RefObject<HTMLElement | null>;
+  className?: string;
   detent?: 'medium' | 'large';
   leading?: ReactNode;
   trailing?: ReactNode;
@@ -23,8 +30,22 @@ const CLOSE_SPEED = 0.5;
 const MIN_FLING = 24;
 
 /** Bottom sheet for mobile. Same modal behaviour as Dialog; the grabber resizes it or drags it shut. */
-export default function Sheet({ open, onClose, title, detent: initialDetent = 'medium', leading, trailing, children }: SheetProps) {
+export default function Sheet({
+  open,
+  onClose,
+  title,
+  description,
+  describedBy,
+  icon,
+  initialFocusRef,
+  className,
+  detent: initialDetent = 'medium',
+  leading,
+  trailing,
+  children,
+}: SheetProps) {
   const titleId = useId();
+  const ownDescriptionId = useId();
   const [container] = useState(() => document.createElement('div'));
   const [toggled, setToggled] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -43,6 +64,7 @@ export default function Sheet({ open, onClose, title, detent: initialDetent = 'm
   const depth = useModalBehavior(panelRef, {
     open,
     onEscape: () => onClose('escape'),
+    initialFocusRef,
     focusScopeRef: bodyRef,
   });
 
@@ -51,6 +73,7 @@ export default function Sheet({ open, onClose, title, detent: initialDetent = 'm
     return null;
   }
   const detent = toggled === (initialDetent === 'medium') ? 'large' : 'medium';
+  const descriptionId = description ? ownDescriptionId : describedBy;
 
   const onPointerDown = (e: PointerEvent<HTMLButtonElement>) => {
     drag.current = { y: e.clientY, t: e.timeStamp };
@@ -76,8 +99,9 @@ export default function Sheet({ open, onClose, title, detent: initialDetent = 'm
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
+          aria-describedby={descriptionId}
           tabIndex={-1}
-          className="ui-sheet"
+          className={className ? `ui-sheet ${className}` : 'ui-sheet'}
           data-detent={detent}
         >
           <button
@@ -97,7 +121,11 @@ export default function Sheet({ open, onClose, title, detent: initialDetent = 'm
           />
           <div className="ui-dialog-header">
             {leading}
-            <h2 id={titleId} className="ui-dialog-title">{title}</h2>
+            {icon && <span className="ui-dialog-icon" aria-hidden="true">{icon}</span>}
+            <div className="ui-dialog-heading">
+              <h2 id={titleId} className="ui-dialog-title">{title}</h2>
+              {description && <p id={descriptionId} className="ui-dialog-description">{description}</p>}
+            </div>
             {trailing}
             <IconButton label="Close" icon={X} onClick={() => onClose('close-button')} />
           </div>
