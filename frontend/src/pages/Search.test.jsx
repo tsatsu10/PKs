@@ -1,0 +1,94 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, within } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
+import { createTestQueryClient } from '../test/queryTestUtils';
+
+vi.mock('../lib/supabase', async () => {
+  const { mockSupabase } = await import('../test/supabaseMock');
+  return { supabase: mockSupabase().client };
+});
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'owner' } }) }));
+vi.mock('../data/usePrefetchObject', () => ({ usePrefetchObject: () => () => ({}) }));
+vi.mock('../data/taxonomy', () => ({ useTaxonomy: () => ({ domains: [], tags: [] }) }));
+
+const search = vi.hoisted(() => ({ rows: [], seen: [] }));
+vi.mock('../data/objects', () => ({
+  useSearchResults: (applied) => {
+    if (applied) search.seen.push(applied);
+    return {
+      data: applied ? { pages: [search.rows] } : undefined,
+      isPending: false,
+      isFetchingNextPage: false,
+      hasNextPage: false,
+      error: null,
+      fetchNextPage: () => {},
+      refetch: () => {},
+    };
+  },
+}));
+
+import Search from './Search';
+
+const mount = (path) =>
+  render(
+    <QueryClientProvider client={createTestQueryClient()}>
+      <MemoryRouter initialEntries={[path]}><Search /></MemoryRouter>
+    </QueryClientProvider>,
+  );
+
+beforeEach(() => { search.rows = []; search.seen = []; });
+
+describe('Search (Penpot board 12)', () => {
+  it('shows the snippet with its matched word in a mark', () => {
+    search.rows = [{ id: 'a', title: 'Notes', type: 'note', snippet: '…exact <b>ranking</b> first…', summary: 'Sum', updated_at: new Date().toISOString() }];
+    mount('/search?q=ranking');
+    const marks = document.querySelectorAll('mark');
+    expect([...marks].map((m) => m.textContent)).toContain('ranking');
+    expect(screen.queryByText('Sum')).toBeNull();
+    expect(screen.getByText(/Note · updated/)).toBeInTheDocument();
+    expect(screen.getByText('1 result')).toBeInTheDocument();
+  });
+
+  it('falls back to the summary when there is no snippet', () => {
+    search.rows = [{ id: 'a', title: 'Notes', type: 'note', snippet: null, summary: 'Only a summary', updated_at: new Date().toISOString() }];
+    mount('/search?q=notes');
+    expect(screen.getByText('Only a summary')).toBeInTheDocument();
+  });
+
+  it('shows a Type filter as a removable chip', () => {
+    mount('/search?q=a');
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'note' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(screen.getByText('Type: Note')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter Type: Note' }));
+    expect(screen.queryByText('Type: Note')).toBeNull();
+  });
+
+  it('asks for a query when there is none', () => {
+    mount('/search');
+    expect(screen.getByText('Search your objects')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Search results' })).toBeNull();
+  });
+
+  it('says nothing matched and offers Clear filters', () => {
+    mount('/search?q=zzz');
+    expect(screen.getByText('No matches for “zzz”')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(search.seen.at(-1).type_filter).toBeNull();
+  });
+
+  it('keeps the "Search" field and clears it with the clear button', () => {
+    mount('/search?q=abc');
+    const field = screen.getByLabelText('Search', { exact: true });
+    expect(field).toHaveValue('abc');
+    fireEvent.click(within(field.parentElement).getByRole('button', { name: 'Clear search' }));
+    expect(field).toHaveValue('');
+  });
+
+  it('has the Tips card', () => {
+    mount('/search?q=a');
+    expect(screen.getByRole('heading', { name: 'Tips', level: 2 })).toBeInTheDocument();
+  });
+});
