@@ -22,6 +22,7 @@ import Kbd from '../../../components/ui/Kbd';
 import { Plus, X } from 'lucide-react';
 import Input from '../../../components/ui/Input';
 import { usePalette } from '../../shell/PaletteContext';
+import { useCapture } from '../../capture/CaptureContext';
 
 export default function DashboardView(props) {
   const {
@@ -50,6 +51,7 @@ export default function DashboardView(props) {
     showBanner, bannerKind, retryList, listError
   } = props;
   const palette = usePalette();
+  const { openCapture } = useCapture();
   const activityInline = useMediaQuery(ACTIVITY_INLINE_QUERY, false, { getInitialValueInEffect: false });
 
   return (
@@ -91,7 +93,7 @@ export default function DashboardView(props) {
                 <ol className="dashboard-banner-steps">
                   <li><Link to="/objects/new">Create your first object</Link> — a note or reference.</li>
                   <li>Use <strong>More filters</strong> to add a domain or tag without leaving the dashboard.</li>
-                  <li><Link to="/quick">Try Quick capture</Link> to capture a thought in seconds.</li>
+                  <li><button type="button" className="dashboard-banner-link" onClick={openCapture}>Try Quick capture</button> to capture a thought in seconds.</li>
                 </ol>
                 <Button size="sm" onClick={dismissOnboarding}>Got it</Button>
               </>
@@ -111,7 +113,7 @@ export default function DashboardView(props) {
         <div className="dashboard-mobile-quick-links" aria-label="Quick links">
           {heroStats && (heroStats.due_next_7_days ?? 0) > 0 && (
             <div className="dashboard-mobile-quick-links-card">
-              <Link to="/?due=soon" className="dashboard-mobile-quick-links-link">Due soon ({heroStats.due_next_7_days}) →</Link>
+              <Link to="/objects?due=soon" className="dashboard-mobile-quick-links-link">Due soon ({heroStats.due_next_7_days}) →</Link>
             </div>
           )}
           {!loading && objects.length > 0 && (

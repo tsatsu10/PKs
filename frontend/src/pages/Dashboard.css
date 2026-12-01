@@ -251,11 +251,20 @@
   flex: 1;
   min-width: 0;
 }
-.dashboard-banner-steps a {
+.dashboard-banner-steps a,
+.dashboard-banner-link {
   color: var(--pks-accent-link);
   text-decoration: none;
 }
-.dashboard-banner-steps a:hover {
+.dashboard-banner-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.dashboard-banner-steps a:hover,
+.dashboard-banner-link:hover {
   text-decoration: underline;
 }
 

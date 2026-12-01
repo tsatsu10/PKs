@@ -36,12 +36,7 @@ export default function CommandBar({
           className="command-bar-input"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
-          onFocus={() => {
-            if (searchQuery.startsWith('/') || searchQuery.startsWith('>')) {
-              onOpenCommandPalette?.();
-            }
-          }}
-          placeholder="Search or type / for commands…"
+          placeholder="Search knowledge objects…"
           aria-label="Search knowledge objects"
         />
         <Button type="submit" variant="primary" size="sm">Search</Button>
