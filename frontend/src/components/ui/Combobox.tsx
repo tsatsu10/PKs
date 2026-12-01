@@ -18,6 +18,10 @@ export interface ComboboxProps {
   maxResults?: number;
   emptyText?: string;
   disabled?: boolean;
+  /** Called on every keystroke, e.g. to fetch options for the query. */
+  onQueryChange?: (query: string) => void;
+  /** false: the options already match the query (e.g. server search), so they are not filtered here. */
+  filter?: boolean;
 }
 
 /**
@@ -33,6 +37,8 @@ export default function Combobox({
   maxResults = 50,
   emptyText = 'No matches',
   disabled = false,
+  onQueryChange,
+  filter = true,
 }: ComboboxProps) {
   const listId = useId();
   const [query, setQuery] = useState('');
@@ -41,9 +47,11 @@ export default function Combobox({
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const matches = q ? options.filter((o) => o.label.toLowerCase().includes(q)) : options;
+    const matches = q && filter ? options.filter((o) => o.label.toLowerCase().includes(q)) : options;
     return matches.slice(0, maxResults);
-  }, [options, query, maxResults]);
+  }, [options, query, maxResults, filter]);
+  // Options that arrive after a keystroke (filter=false) still get an active option.
+  const current = open && results.length > 0 ? Math.min(Math.max(active, 0), results.length - 1) : -1;
 
   const optionId = (i: number) => `${listId}-option-${i}`;
 
@@ -55,6 +63,7 @@ export default function Combobox({
   const commit = (value: string) => {
     onSelect(value);
     setQuery('');
+    onQueryChange?.('');
     setOpen(false);
     setActive(-1);
   };
@@ -66,12 +75,12 @@ export default function Combobox({
       case 'ArrowDown':
         e.preventDefault();
         if (!open) openList();
-        else if (results.length) setActive((i) => Math.min(i + 1, results.length - 1));
+        else if (results.length) setActive(Math.min(current + 1, results.length - 1));
         break;
       case 'ArrowUp':
         e.preventDefault();
         if (!open) openList();
-        else if (results.length) setActive((i) => Math.max(i - 1, 0));
+        else if (results.length) setActive(Math.max(current - 1, 0));
         break;
       case 'Home':
         if (open && results.length) {
@@ -86,9 +95,9 @@ export default function Combobox({
         }
         break;
       case 'Enter':
-        if (open && active >= 0 && results[active]) {
+        if (open && current >= 0 && results[current]) {
           e.preventDefault();
-          commit(results[active].value);
+          commit(results[current].value);
         }
         break;
       case 'Escape':
@@ -99,6 +108,7 @@ export default function Combobox({
         } else if (query) {
           e.preventDefault();
           setQuery('');
+          onQueryChange?.('');
         }
         break;
       default:
@@ -121,7 +131,7 @@ export default function Combobox({
             aria-expanded={open}
             aria-controls={listId}
             aria-autocomplete="list"
-            aria-activedescendant={open && active >= 0 ? optionId(active) : undefined}
+            aria-activedescendant={current >= 0 ? optionId(current) : undefined}
             autoComplete="off"
             placeholder={placeholder}
             disabled={disabled}
@@ -129,9 +139,10 @@ export default function Combobox({
             onChange={(e) => {
               const next = e.target.value;
               setQuery(next);
+              onQueryChange?.(next);
               setOpen(true);
               const q = next.trim().toLowerCase();
-              const any = q ? options.some((o) => o.label.toLowerCase().includes(q)) : options.length > 0;
+              const any = q && filter ? options.some((o) => o.label.toLowerCase().includes(q)) : options.length > 0;
               setActive(any ? 0 : -1);
             }}
             onKeyDown={onKeyDown}
@@ -152,7 +163,7 @@ export default function Combobox({
                   key={o.value}
                   id={optionId(i)}
                   role="option"
-                  aria-selected={i === active}
+                  aria-selected={i === current}
                   className="ui-combobox-option"
                   onMouseDown={(e) => {
                     e.preventDefault();

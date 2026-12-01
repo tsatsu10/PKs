@@ -43,7 +43,7 @@ export default function AllObjectsPage() {
     searchInputRef, totalCount, totalPages, pageSize, hasActiveFilters, clearFilters, handlePageChange,
     viewMode, setViewMode, listDensity, setListDensity, savedViews, saveCurrentView, deleteSavedView,
     selectedIds, selectionMode, toggleSelect, selectAllOnPage, clearSelection, listScrollRef, listVirtualizer,
-    listScrollMargin, cardColumns, streamItems, runPromptSuffix, showOnboarding, dismissOnboarding,
+    listScrollMargin, cardColumns, streamItems, showOnboarding, dismissOnboarding,
     setShowExportModal, setExportScope, setBulkModal, setBulkTagId, setBulkDomainId, setBulkStatus, setBulkType,
     domains, tags,
   } = page;
@@ -77,7 +77,6 @@ export default function AllObjectsPage() {
             toggleSelect={toggleSelect}
             onSelectAllPage={selectAllOnPage}
             onClearSelection={clearSelection}
-            runPromptSuffix={runPromptSuffix}
           />
         ) : (
           <DashboardObjectList
@@ -92,7 +91,6 @@ export default function AllObjectsPage() {
             selectedIds={selectedIds}
             toggleSelect={toggleSelect}
             selectionMode={selectionMode}
-            runPromptSuffix={runPromptSuffix}
             totalCount={totalCount}
             positionOffset={(page.page - 1) * pageSize}
           />

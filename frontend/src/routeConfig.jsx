@@ -20,6 +20,7 @@ function RouteErrorBoundary({ children }) {
 
 const withErrorBoundary = (children) => <RouteErrorBoundary>{children}</RouteErrorBoundary>;
 
+const HomePage = lazy(() => import('./features/home/HomePage'));
 const AllObjectsPage = lazy(() => import('./features/objects/AllObjectsPage'));
 const ObjectNew = lazy(() => import('./pages/ObjectNew'));
 const QuickCapture = lazy(() => import('./pages/QuickCapture'));
@@ -76,8 +77,7 @@ function HomeRoute() {
   const { search, hash } = useLocation();
   const params = new URLSearchParams(search);
   if (OBJECT_LIST_PARAMS.some((k) => params.has(k))) return <Navigate replace to={{ pathname: '/objects', search, hash }} />;
-  // Until Home lands (Task 10), / shows All objects too.
-  return <AllObjectsPage />;
+  return <HomePage />;
 }
 
 /**

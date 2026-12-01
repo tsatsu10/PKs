@@ -14,7 +14,7 @@ function truncateTitle(title, max = 14) {
 /**
  * Compact linked-object chips under a row title (Stream / Cards).
  */
-export default function LinkedBar({ objectId, runPromptSuffix = '', compact = false }) {
+export default function LinkedBar({ objectId, compact = false }) {
   const linked = useLinkedObjectsOptional();
   const [popoverOpen, setPopoverOpen] = useState(false);
   const prefetch = usePrefetchObject();
@@ -34,7 +34,7 @@ export default function LinkedBar({ objectId, runPromptSuffix = '', compact = fa
         {links.map((link) => (
           <Link
             key={link.id}
-            to={`/objects/${link.id}${runPromptSuffix}`}
+            to={`/objects/${link.id}`}
             className="linked-bar-chip"
             title={link.title}
             onClick={(e) => e.stopPropagation()}
@@ -68,7 +68,7 @@ export default function LinkedBar({ objectId, runPromptSuffix = '', compact = fa
                   {links.map((link) => (
                     <li key={link.id}>
                       <Link
-                        to={`/objects/${link.id}${runPromptSuffix}`}
+                        to={`/objects/${link.id}`}
                         className="linked-bar-popover-link"
                         onClick={() => setPopoverOpen(false)}
                         {...prefetch(link.id)}

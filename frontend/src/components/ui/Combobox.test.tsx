@@ -104,4 +104,23 @@ describe('Combobox', () => {
     fireEvent.change(input, { target: { value: 'option 1' } });
     expect(screen.getByText('11 results')).toHaveAttribute('aria-live', 'polite');
   });
+
+  it('with filter={false}, shows options as given, reports the query, and activates late options', () => {
+    const onQueryChange = vi.fn();
+    const onSelect = vi.fn();
+    const { rerender } = render(
+      <Combobox label="Object" options={[]} onSelect={onSelect} onQueryChange={onQueryChange} filter={false} />,
+    );
+    const input = screen.getByRole('combobox', { name: 'Object' });
+    fireEvent.change(input, { target: { value: 'zzz' } });
+    expect(onQueryChange).toHaveBeenLastCalledWith('zzz');
+    // The server's matches arrive after the keystroke; none of their labels contain the query.
+    rerender(<Combobox label="Object" options={fruit} onSelect={onSelect} onQueryChange={onQueryChange} filter={false} />);
+    expect(screen.getAllByRole('option')).toHaveLength(3);
+    expect(input).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: /Apple/ }).id);
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onSelect).toHaveBeenCalledWith('b');
+    expect(onQueryChange).toHaveBeenLastCalledWith('');
+  });
 });

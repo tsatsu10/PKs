@@ -103,4 +103,18 @@ describe('useRunPrompt', () => {
     expect(result.current.confirmDiscard).toBe(true);
     await act(async () => { finish({ data: { output: 'answer', run: { id: 'r1', created_at: '2026-11-17T00:00:00Z' } }, error: null }); await pending; });
   });
+
+  it('a successful run marks the "Run a prompt" step done; a failed one does not', async () => {
+    localStorage.removeItem('pks-onboarding-prompt');
+    const invoke = vi.fn(async () => ({ data: { error: 'nope' }, error: null }));
+    (sb.current!.client as unknown as { functions: unknown }).functions = { invoke };
+    const { result } = setup();
+    act(() => result.current.openRunPanel());
+    act(() => result.current.setRunPromptText('Summarise'));
+    await act(async () => { await result.current.onGenerateWithAI(); });
+    expect(localStorage.getItem('pks-onboarding-prompt')).toBeNull();
+    invoke.mockResolvedValue({ data: { output: 'answer', run: { id: 'r1', created_at: '2026-11-17T00:00:00Z' } }, error: null } as never);
+    await act(async () => { await result.current.onGenerateWithAI(); });
+    expect(localStorage.getItem('pks-onboarding-prompt')).toBe('true');
+  });
 });

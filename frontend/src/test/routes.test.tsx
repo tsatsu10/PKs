@@ -14,6 +14,7 @@ vi.mock('../features/shell/AppShell', async () => {
 });
 const stub = (name: string) => ({ default: () => <h1>{name}</h1> });
 vi.mock('../features/objects/AllObjectsPage', () => stub('All objects'));
+vi.mock('../features/home/HomePage', () => stub('Home'));
 vi.mock('../pages/ObjectNew', () => stub('New object'));
 vi.mock('../pages/QuickCapture', () => stub('Quick capture'));
 vi.mock('../features/object/ObjectPage', () => stub('Object'));
@@ -80,10 +81,17 @@ describe('home route', () => {
     expect(screen.getByTestId('where')).toHaveTextContent(`/objects?${query}`);
   });
 
-  it('renders All objects on / until Home lands (Task 10)', async () => {
+  it('renders Home on /', async () => {
     renderAt('/');
-    expect(await screen.findByRole('heading', { name: 'All objects' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'All objects' })).toBeNull();
     expect(screen.getByTestId('where').textContent).toBe('/');
+  });
+
+  it('/?q=a still redirects to All objects', async () => {
+    renderAt('/?q=a');
+    expect(await screen.findByRole('heading', { name: 'All objects' })).toBeInTheDocument();
+    expect(screen.getByTestId('where').textContent).toBe('/objects?q=a');
   });
 });
 

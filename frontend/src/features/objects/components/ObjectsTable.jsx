@@ -43,7 +43,7 @@ const Row = memo(function Row({ obj, index, to, selected, onToggleSelect }) {
  * column. A page is 20 rows, so it is not virtualized.
  */
 export default function ObjectsTable({
-  listScrollRef, objects, listDensity, selectedIds, toggleSelect, onSelectAllPage, onClearSelection, runPromptSuffix,
+  listScrollRef, objects, listDensity, selectedIds, toggleSelect, onSelectAllPage, onClearSelection,
 }) {
   const allSelected = objects.length > 0 && objects.every((o) => selectedIds.has(o.id));
   const someSelected = !allSelected && objects.some((o) => selectedIds.has(o.id));
@@ -74,7 +74,7 @@ export default function ObjectsTable({
               key={obj.id}
               obj={obj}
               index={i}
-              to={`/objects/${obj.id}${runPromptSuffix}`}
+              to={`/objects/${obj.id}`}
               selected={selectedIds.has(obj.id)}
               onToggleSelect={toggleSelect}
             />

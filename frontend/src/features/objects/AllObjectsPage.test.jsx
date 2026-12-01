@@ -145,4 +145,22 @@ describe('AllObjectsPage', () => {
     expect(saved).toHaveLength(1);
     expect(saved[0]).toMatchObject({ name: 'Notes only', filters: { typeFilter: 'note' } });
   });
+
+  it('object links never carry ?runPrompt=, even with the old run-prompt key in sessionStorage', async () => {
+    sessionStorage.setItem('pks_run_prompt_template', JSON.stringify({ id: 'p1', name: 'Summary' }));
+    try {
+      mount();
+      await screen.findAllByText('Alpha note');
+      await settle();
+      const objectLinks = screen.getAllByRole('link').map((a) => a.getAttribute('href')).filter((h) => h?.startsWith('/objects/'));
+      expect(objectLinks.length).toBeGreaterThan(0);
+      objectLinks.forEach((href) => expect(href).not.toContain('runPrompt'));
+      fireEvent.keyDown(document, { key: '3' });
+      const tableLinks = within(await screen.findByRole('table')).getAllByRole('link').map((a) => a.getAttribute('href'));
+      expect(tableLinks.length).toBeGreaterThan(0);
+      tableLinks.forEach((href) => expect(href).not.toContain('runPrompt'));
+    } finally {
+      sessionStorage.clear();
+    }
+  });
 });

@@ -194,3 +194,5 @@
   border-radius: var(--pks-radius-lg);
   background: var(--pks-surface-card);
 }
+
+.prompt-bank-use-on { width: 20rem; }

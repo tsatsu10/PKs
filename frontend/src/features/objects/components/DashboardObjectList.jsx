@@ -9,7 +9,7 @@ import DashboardObjectCard from './DashboardObjectCard';
  */
 export default function DashboardObjectList({
   listScrollRef, listVirtualizer, scrollMargin, objects, viewMode, listDensity, cardColumns,
-  streamItems, selectedIds, toggleSelect, selectionMode, runPromptSuffix, totalCount, positionOffset = 0,
+  streamItems, selectedIds, toggleSelect, selectionMode, totalCount, positionOffset = 0,
 }) {
   const rowStyle = (virtualRow) => ({
     position: 'absolute',
@@ -45,7 +45,7 @@ export default function DashboardObjectList({
                     <DashboardObjectCard
                       key={rowObj.id}
                       obj={rowObj}
-                      to={`/objects/${rowObj.id}${runPromptSuffix}`}
+                      to={`/objects/${rowObj.id}`}
                       selected={selectedIds.has(rowObj.id)}
                       onToggleSelect={toggleSelect}
                       selectionMode={selectionMode}
@@ -73,14 +73,13 @@ export default function DashboardObjectList({
             <div key={item.id} {...position(item.navIndex)} style={rowStyle(virtualRow)}>
               <TimelineRow
                 obj={item.obj}
-                to={`/objects/${item.obj.id}${runPromptSuffix}`}
+                to={`/objects/${item.obj.id}`}
                 selected={selectedIds.has(item.obj.id)}
                 onToggleSelect={toggleSelect}
                 selectionMode={selectionMode}
                 objectIndex={virtualRow.index}
                 navIndex={item.navIndex}
                 snippet={item.obj.snippet || item.obj.summary}
-                runPromptSuffix={runPromptSuffix}
                 listDensity={listDensity}
               />
             </div>

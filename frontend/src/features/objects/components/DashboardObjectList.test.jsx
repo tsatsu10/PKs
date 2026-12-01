@@ -47,7 +47,6 @@ function Harness({ count = 1000, viewMode = 'stream', positionOffset = 0, totalC
         selectedIds={new Set()}
         toggleSelect={() => {}}
         selectionMode={false}
-        runPromptSuffix=""
         totalCount={totalCount}
         positionOffset={positionOffset}
       />

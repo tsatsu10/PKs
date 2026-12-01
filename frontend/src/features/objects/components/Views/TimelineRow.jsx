@@ -22,7 +22,6 @@ function TimelineRow({
   /** Index in the current page object list (for J/K keyboard nav) */
   navIndex,
   snippet,
-  runPromptSuffix = '',
   listDensity = 'comfortable',
 }) {
   const summary = snippet || obj.snippet || obj.summary;
@@ -56,7 +55,6 @@ function TimelineRow({
         </Link>
         <LinkedBar
           objectId={obj.id}
-          runPromptSuffix={runPromptSuffix}
           compact={listDensity === 'compact'}
         />
       </div>

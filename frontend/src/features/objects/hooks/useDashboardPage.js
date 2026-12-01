@@ -3,7 +3,6 @@ import { useSearchParams, useLocation } from 'react-router-dom';
 import { useWindowListVirtualizer } from '../../../lib/useWindowListVirtualizer';
 import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../components/ui/Toaster';
-import { RUN_PROMPT_STORAGE_KEY } from '../../../constants';
 import { useDashboardSearch } from '../../../hooks/useDashboardSearch';
 import { useIsMobile } from '../../../breakpoints';
 import { useDashboardBulkActions } from './useDashboardBulkActions';
@@ -46,8 +45,6 @@ export function useDashboardPage() {
   const searchInputRef = useRef(null);
   const listScrollRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const [cardColumns, setCardColumns] = useState(2);
-  const [runPromptTemplate, setRunPromptTemplate] = useState(null);
-  const runPromptSuffix = runPromptTemplate ? `?runPrompt=${runPromptTemplate.id}` : '';
 
   const bulk = useDashboardBulkActions({ user, addToast, setError, objects, appliedRpcPayload });
 
@@ -164,18 +161,6 @@ export function useDashboardPage() {
     handlePageChange,
   });
 
-  // A prompt chosen in the Prompt bank ("Use on an object"): object links carry ?runPrompt=.
-  useEffect(() => {
-    try {
-      const raw = sessionStorage.getItem(RUN_PROMPT_STORAGE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
-      if (parsed?.id && parsed?.name) setRunPromptTemplate(parsed);
-    } catch {
-      sessionStorage.removeItem(RUN_PROMPT_STORAGE_KEY);
-    }
-  }, []);
-
   useEffect(() => { saveViewMode(viewMode); }, [viewMode]);
   useEffect(() => {
     try { localStorage.setItem(DENSITY_KEY, listDensity); } catch { /* ignore */ }
@@ -233,7 +218,6 @@ export function useDashboardPage() {
     searchInputRef,
     listScrollRef,
     cardColumns,
-    runPromptSuffix,
     streamItems,
     listVirtualizer,
     listScrollMargin,
