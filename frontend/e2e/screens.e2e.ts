@@ -41,6 +41,9 @@ for (const vp of VIEWPORTS) {
         });
 
         test(screen.name, async ({ page }) => {
+          // Turnstile's challenge iframe (Settings) keeps the network busy, so
+          // networkidle never arrives. Screenshots don't need the widget.
+          await page.route('https://challenges.cloudflare.com/**', (route) => route.abort());
           await page.addInitScript((t) => localStorage.setItem('pks-theme', t), theme);
           await page.goto(typeof screen.path === 'function' ? screen.path() : screen.path);
           await page.locator('main').first().waitFor({ state: 'visible', timeout: 15_000 });
