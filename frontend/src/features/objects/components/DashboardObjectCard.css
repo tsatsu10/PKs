@@ -95,6 +95,7 @@
 }
 
 .object-card-type-label {
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -147,6 +148,14 @@
   margin-top: auto;
   color: var(--pks-text-muted);
   font-size: var(--pks-text-size-sm);
+}
+
+.object-card-due {
+  display: flex;
+  align-items: center;
+  gap: var(--pks-space-2);
+  min-width: 0;
+  white-space: nowrap;
 }
 
 @media (max-width: 768px) {

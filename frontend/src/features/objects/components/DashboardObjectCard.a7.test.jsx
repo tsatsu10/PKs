@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import DashboardObjectCard from './DashboardObjectCard';
+import { formatDueLabel } from '../lib/objectDates';
 import { LinkedObjectsContext } from '../context/linkedObjectsHooks';
 
 vi.mock('../../../data/usePrefetchObject', () => ({ usePrefetchObject: () => () => ({}) }));
@@ -85,6 +86,21 @@ describe('DashboardObjectCard (A7)', () => {
     renderCard({ ...OBJ, due_at: new Date(Date.now() + 30 * day).toISOString() });
     expect(screen.queryByText('Due soon')).not.toBeInTheDocument();
     expect(screen.getByText(/^Due /)).toBeInTheDocument();
+  });
+
+  it('shows a Draft badge, and the due date beside the Overdue badge', () => {
+    const due = new Date(Date.now() - day);
+    renderCard({ ...OBJ, status: 'draft', due_at: due.toISOString() });
+    expect(screen.getByText('Draft')).toBeInTheDocument();
+    expect(screen.getByText('Overdue')).toBeInTheDocument();
+    expect(screen.getByText(`Due ${formatDueLabel(due.toISOString())}`)).toBeInTheDocument();
+  });
+
+  it('shows Archived but no badge for an active object', () => {
+    renderCard({ ...OBJ, status: 'archived' });
+    expect(screen.getByText('Archived')).toBeInTheDocument();
+    renderCard(OBJ);
+    expect(screen.queryByText('Active')).toBeNull();
   });
 
   it('keeps the checkbox shown while a selection is in progress', () => {

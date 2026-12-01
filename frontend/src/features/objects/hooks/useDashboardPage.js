@@ -57,7 +57,7 @@ export function useDashboardPage() {
   );
 
   // Gallery rows: a 314 card (board 42) or a shorter phone card (M29), plus the 16 gap.
-  const cardRowHeight = (mobile ? 224 : 314) - (listDensity === 'compact' ? 48 : 0) + 16;
+  const cardRowHeight = (mobile ? 240 : 314) - (listDensity === 'compact' ? 48 : 0) + 16;
   // The table is a plain <table> of one page (20 rows), so it is not virtualized.
   const virtualizerCount = viewMode === 'card'
     ? Math.max(1, Math.ceil(objects.length / Math.max(cardColumns, 1)))
