@@ -39,12 +39,16 @@ export function useUnreadCount(userId: string | null) {
   });
 }
 
-export function useRecentNotifications(userId: string | null, enabled: boolean) {
-  return useQuery({
-    queryKey: qk.notifications.recent(),
-    enabled: !!userId && enabled,
-    queryFn: async () => (unwrap(await db.from('notifications')
-      .select('id, type, title, body, read_at, related_type, related_id, created_at')
-      .eq('user_id', userId as string).order('created_at', { ascending: false }).limit(10)) ?? []) as NotificationRow[],
-  });
+/** Marks one notification read (now) or unread. Returns the new read_at. */
+export async function setNotificationRead(userId: string, id: string, read: boolean): Promise<string | null> {
+  const readAt = read ? new Date().toISOString() : null;
+  const { error } = await db.from('notifications').update({ read_at: readAt }).eq('id', id).eq('user_id', userId);
+  if (error) throw error;
+  return readAt;
+}
+
+export async function markAllNotificationsRead(userId: string): Promise<void> {
+  const { error } = await db.from('notifications').update({ read_at: new Date().toISOString() })
+    .eq('user_id', userId).is('read_at', null);
+  if (error) throw error;
 }

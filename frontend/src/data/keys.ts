@@ -54,7 +54,6 @@ export const qk = {
   notifications: {
     all: ['notifications'] as const,
     list: (filter: 'all' | 'unread') => ['notifications', 'list', filter] as const,
-    recent: () => ['notifications', 'recent'] as const,
     unreadCount: () => ['notifications', 'unreadCount'] as const,
   },
   auditLogs: {

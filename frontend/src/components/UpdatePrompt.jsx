@@ -3,7 +3,7 @@ import { subscribeUpdate, isUpdateAvailable, applyUpdate } from '../lib/pwaUpdat
 import Button from './ui/Button';
 import Banner from './ui/Banner';
 
-/** Bottom bar shown when a new app version is ready; reloads only on request. */
+/** Board 38's update banner, at the bottom, when a new app version is ready; reloads only on request. */
 export default function UpdatePrompt() {
   const available = useSyncExternalStore(subscribeUpdate, isUpdateAvailable, isUpdateAvailable);
   const [dismissed, setDismissed] = useState(false);
@@ -12,14 +12,10 @@ export default function UpdatePrompt() {
     <div className="update-prompt">
       <Banner
         tone="update"
-        action={(
-          <>
-            <Button variant="primary" size="sm" onClick={applyUpdate}>Reload</Button>
-            <Button size="sm" onClick={() => setDismissed(true)}>Later</Button>
-          </>
-        )}
+        action={<Button variant="ghost" size="sm" onClick={applyUpdate}>Reload</Button>}
+        onDismiss={() => setDismissed(true)}
       >
-        A new version of PKS is available.
+        A new version of PKS is ready.
       </Banner>
     </div>
   );

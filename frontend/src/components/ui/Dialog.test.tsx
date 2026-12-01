@@ -49,6 +49,19 @@ describe('Dialog', () => {
     expect(dialog).toHaveAccessibleDescription('Running against: Note');
   });
 
+  it('titleHidden: no visible header or Close button, the title still names it', () => {
+    render(
+      <Dialog open onClose={() => {}} title="Command palette" titleHidden size="palette">
+        <input aria-label="Query" />
+      </Dialog>,
+      { container: root },
+    );
+    expect(screen.getByRole('dialog', { name: 'Command palette' })).toHaveClass('ui-dialog-panel--palette');
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Command palette' })).toHaveClass('ui-visually-hidden');
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Query' }));
+  });
+
   it('moves focus in and returns it on close', async () => {
     const { rerender } = renderPage(true);
     const dialog = screen.getByRole('dialog');
@@ -249,5 +262,12 @@ describe('Dialog with hidden content', () => {
     fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
     expect(document.activeElement).toBe(shown);
     expect(document.activeElement).not.toBe(hidden);
+  });
+});
+
+describe('Dialog scrollableBody', () => {
+  it('is off by default, so form bodies add no tab stop', () => {
+    render(<Dialog open onClose={() => {}} title="Form"><input aria-label="Name" /></Dialog>);
+    expect(document.querySelector('.ui-dialog-body')).not.toHaveAttribute('tabindex');
   });
 });

@@ -6,11 +6,13 @@ import BlockNoteMantineProvider from './BlockNoteMantineProvider';
 import { useTheme } from '../context/ThemeContext';
 import './BlockNoteEditor.css';
 import { createPasteHandler } from './blockNotePaste';
+import { CONTENT_NAME } from './blockNoteName';
 
 /**
  * Block-based editor (Notion-style) with slash commands.
  * Accepts value (markdown) for initial load and onChange(markdown) on content change.
  * Loads from value only on mount; does not overwrite while user types.
+ * @param {{ value?: string, initialValue?: string, onChange: (markdown: string) => void, minHeight?: number, id?: string, 'aria-label'?: string }} props
  */
 function BlockNoteEditor({
   value,
@@ -23,7 +25,12 @@ function BlockNoteEditor({
   const contentForLoad = initialValue !== undefined ? initialValue : (value ?? '');
   const initialValueRef = useRef(contentForLoad);
   const isInitializingRef = useRef(true);
-  const editorOptions = useMemo(() => ({ pasteHandler: createPasteHandler() }), []);
+  // TipTap gives the contenteditable role="textbox": the name goes on it (axe aria-input-field-name),
+  // not on the role-less wrapper, where aria-label is prohibited. Read once, when the editor is made.
+  const editorOptions = useMemo(() => ({
+    pasteHandler: createPasteHandler(),
+    domAttributes: { editor: { 'aria-label': ariaLabel || CONTENT_NAME.editor['aria-label'] } },
+  }), []); // eslint-disable-line react-hooks/exhaustive-deps -- the editor is created once
 
   const editor = useCreateBlockNote(editorOptions);
   const { resolvedTheme } = useTheme();
@@ -82,7 +89,6 @@ function BlockNoteEditor({
       data-mantine-color-scheme={resolvedTheme}
       data-color-scheme={resolvedTheme}
       style={{ minHeight: `${minHeight}px` }}
-      aria-label={ariaLabel}
     >
       {initialContentReady ? (
         <BlockNoteView

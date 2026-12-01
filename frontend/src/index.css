@@ -12,7 +12,7 @@
   --dur-fast: 160ms;
   --dur-base: 220ms;
   --dur-slow: 420ms;
-  /* Height of the fixed mobile bottom nav; 0 on desktop, set in AppLayout.css. */
+  /* Height of the fixed mobile bottom nav; 0 on desktop, set in features/shell/AppLayout.css. */
   --mobile-nav-offset: 0px;
 
   color: var(--pks-text-primary);
@@ -200,14 +200,6 @@ iframe {
   font-weight: var(--pks-text-weight-bold);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* Touch: 44px targets for the shell's navigation (WCAG 2.5.5). Primitives handle their own. */
-@media (pointer: coarse) {
-  .app-layout-nav-link,
-  .app-layout-logout {
-    min-height: var(--pks-size-touch-target);
-  }
 }
 
 /* iOS Safari zooms the page when a focused field's font is under 16px.

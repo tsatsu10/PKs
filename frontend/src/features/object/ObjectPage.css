@@ -107,14 +107,14 @@
 /* Sticky only above 768px; at 768px and below the actions collapse into a menu (M6). */
 .object-detail-header--sticky {
   position: sticky;
-  top: 0;
+  top: var(--pks-sticky-top);
   z-index: 20;
 }
 
 .object-detail-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: 0.75rem;
   margin-bottom: 1rem;
@@ -123,12 +123,6 @@
   padding: 0.75rem 1.5rem;
   background: var(--pks-surface-card);
   border-bottom: 1px solid var(--pks-border-divider);
-}
-
-.object-detail-header-left {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
 }
 
 .detail-actions {
@@ -771,9 +765,6 @@
     margin-right: 0;
     margin-left: 0;
     padding: 0.5rem 0;
-  }
-  .object-detail-header-left {
-    min-width: 0;
   }
   .detail-header-link-search {
     order: 3;

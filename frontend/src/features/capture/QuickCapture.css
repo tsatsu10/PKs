@@ -1,0 +1,45 @@
+.app-capture-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--pks-space-7) 0 var(--pks-space-4);
+}
+
+.app-capture-title {
+  font-size: var(--pks-text-size-body);
+  font-weight: var(--pks-text-weight-bold);
+}
+
+.app-capture-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pks-space-5);
+}
+
+.app-capture-content .blocknote-editor-wrapper {
+  margin-top: var(--pks-space-2);
+}
+
+.app-capture-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--pks-space-4);
+  padding-top: var(--pks-space-5);
+  border-top: 1px solid var(--pks-border-divider);
+}
+
+.app-capture-form--dialog .app-capture-footer > :first-child {
+  margin-inline-end: auto;
+}
+
+.app-capture-hint {
+  color: var(--pks-text-muted);
+}
+
+.app-capture-retry {
+  display: flex;
+  justify-content: center;
+  gap: var(--pks-space-3);
+}

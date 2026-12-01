@@ -31,10 +31,10 @@ import { qk } from '../data/keys';
 const OK = { data: [], error: null };
 const isObjectInsert = (call) => call.table === 'knowledge_objects' && call.ops.some(([m]) => m === 'insert');
 
-function renderNew(client = createTestQueryClient()) {
+function renderNew(client = createTestQueryClient(), path = '/objects/new') {
   render(
     <QueryClientProvider client={client}>
-      <ToastProvider><MemoryRouter><ObjectNew /></MemoryRouter></ToastProvider>
+      <ToastProvider><MemoryRouter initialEntries={[path]}><ObjectNew /></MemoryRouter></ToastProvider>
     </QueryClientProvider>,
   );
   return client;
@@ -50,6 +50,22 @@ beforeEach(() => {
 });
 
 describe('ObjectNew', () => {
+  it('pre-fills the title from ?title= (the palette Create action)', () => {
+    renderNew(undefined, '/objects/new?title=Hello');
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Hello');
+  });
+
+  it('with ?title=, leaves an older draft alone until the form is edited', async () => {
+    sessionStorage.setItem(DRAFT_OWNER_KEY, 'owner');
+    sessionStorage.setItem(DRAFT_KEYS.new, JSON.stringify({ form: { title: 'Old draft', content: 'x' } }));
+    const before = getDraft(DRAFT_KEYS.new);
+    expect(before.form.title).toBe('Old draft');
+    renderNew(undefined, '/objects/new?title=Hello');
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Hello');
+    await new Promise((r) => setTimeout(r, 600));
+    expect(getDraft(DRAFT_KEYS.new)).toEqual(before);
+  });
+
   it('opens the new object before the insert finishes; the audit waits for it', async () => {
     const insert = deferred();
     sb.current.respond = (call) => (isObjectInsert(call) ? insert.promise : OK);

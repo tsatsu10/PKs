@@ -158,7 +158,7 @@ describe('mobile shell', () => {
     expect(html).toMatch(/<meta name="viewport"[^>]*viewport-fit=cover/);
   });
   it('sets --mobile-nav-offset on small screens', () => {
-    const layout = readFileSync(join(SRC, 'components', 'AppLayout.css'), 'utf8');
+    const layout = readFileSync(join(SRC, 'features', 'shell', 'AppLayout.css'), 'utf8');
     expect(layout).toMatch(/@media \(max-width: 768px\)[\s\S]*--mobile-nav-offset:\s*calc\(56px \+ env\(safe-area-inset-bottom/);
   });
 });

@@ -15,17 +15,18 @@ import ActivityDrawer from './ActivityDrawer';
 import { DashboardEmptyFirstRun, DashboardEmptyNoResults } from './Empty/DashboardEmptyStates';
 import DashboardObjectList from './DashboardObjectList';
 import DashboardPagination from '../../../components/DashboardPagination';
-import DashboardCommandPalette from './DashboardCommandPalette';
 import DashboardModals from './DashboardModals';
 import Page from '../../../components/ui/Page';
 import Button from '../../../components/ui/Button';
 import Kbd from '../../../components/ui/Kbd';
 import { Plus, X } from 'lucide-react';
 import Input from '../../../components/ui/Input';
+import { usePalette } from '../../shell/PaletteContext';
+import { useCapture } from '../../capture/CaptureContext';
 
 export default function DashboardView(props) {
   const {
-    user, navigate, loading, error, objects, searchQuery, setSearchQuery,
+    user, loading, error, objects, searchQuery, setSearchQuery,
     typeFilter, setTypeFilter, statusFilter, setStatusFilter, domainFilter, setDomainFilter,
     tagFilter, setTagFilter, dateFrom, setDateFrom, dateTo, setDateTo, dueFrom, setDueFrom,
     dueTo, setDueTo, runSearch, clearFilters, domains, tags, createDomainInline, createTagInline,
@@ -33,12 +34,10 @@ export default function DashboardView(props) {
     viewMode, setViewMode, listDensity, setListDensity, selectedIds, showExportModal,
     setShowExportModal, exportScope, setExportScope, exportFormat, setExportFormat,
     exportTemplate, setExportTemplate, exporting, showQuickAdd, setShowQuickAdd,
-    showCommandPalette, setShowCommandPalette, commandPaletteQuery, setCommandPaletteQuery,
-    commandPaletteSelected, setCommandPaletteSelected, commandPaletteInputRef,
-    commandPaletteFilteredLengthRef, commandPaletteActionsRef, scrollProgress, savedFilters,
+    scrollProgress, savedFilters,
     showSaveFilterModal, setShowSaveFilterModal, saveFilterName, setSaveFilterName,
     showSavedFiltersDropdown, setShowSavedFiltersDropdown, savedFiltersDropdownRef,
-    previousFocusRef, quickAddTitle, setQuickAddTitle, quickAddContent, setQuickAddContent,
+    quickAddTitle, setQuickAddTitle, quickAddContent, setQuickAddContent,
     quickAddSaving, bulkModal, setBulkModal, bulkDomainId, setBulkDomainId, bulkTagId,
     setBulkTagId, bulkType, setBulkType, bulkStatus, setBulkStatus, bulkActionLoading,
     searchInputRef, quickAddInputRef, listScrollRef, cardColumns, runPromptTemplate,
@@ -51,6 +50,8 @@ export default function DashboardView(props) {
     bulkSetStatus, dismissOnboarding, saveCurrentFilters, applySavedFilter, deleteSavedFilter,
     showBanner, bannerKind, retryList, listError
   } = props;
+  const palette = usePalette();
+  const { openCapture } = useCapture();
   const activityInline = useMediaQuery(ACTIVITY_INLINE_QUERY, false, { getInitialValueInEffect: false });
 
   return (
@@ -92,7 +93,7 @@ export default function DashboardView(props) {
                 <ol className="dashboard-banner-steps">
                   <li><Link to="/objects/new">Create your first object</Link> — a note or reference.</li>
                   <li>Use <strong>More filters</strong> to add a domain or tag without leaving the dashboard.</li>
-                  <li><Link to="/quick">Try Quick capture</Link> to capture a thought in seconds.</li>
+                  <li><button type="button" className="dashboard-banner-link" onClick={openCapture}>Try Quick capture</button> to capture a thought in seconds.</li>
                 </ol>
                 <Button size="sm" onClick={dismissOnboarding}>Got it</Button>
               </>
@@ -112,7 +113,7 @@ export default function DashboardView(props) {
         <div className="dashboard-mobile-quick-links" aria-label="Quick links">
           {heroStats && (heroStats.due_next_7_days ?? 0) > 0 && (
             <div className="dashboard-mobile-quick-links-card">
-              <Link to="/?due=soon" className="dashboard-mobile-quick-links-link">Due soon ({heroStats.due_next_7_days}) →</Link>
+              <Link to="/objects?due=soon" className="dashboard-mobile-quick-links-link">Due soon ({heroStats.due_next_7_days}) →</Link>
             </div>
           )}
           {!loading && objects.length > 0 && (
@@ -163,12 +164,7 @@ export default function DashboardView(props) {
           viewMode={viewMode}
           onViewModeChange={setViewMode}
           onOpenFilters={() => setShowFilters((s) => !s)}
-          onOpenCommandPalette={() => {
-            previousFocusRef.current = document.activeElement;
-            setShowCommandPalette(true);
-            setCommandPaletteQuery('');
-            setTimeout(() => commandPaletteInputRef.current?.focus(), 0);
-          }}
+          onOpenCommandPalette={() => palette.open()}
           onToggleQuickAdd={() => setShowQuickAdd((v) => !v)}
           showFilters={showFilters}
         />
@@ -445,20 +441,6 @@ export default function DashboardView(props) {
           </ActivityDrawer>
         </div>
         </LinkedObjectsProvider>
-
-<DashboardCommandPalette
-          open={showCommandPalette}
-          onClose={() => setShowCommandPalette(false)}
-          query={commandPaletteQuery}
-          onQueryChange={setCommandPaletteQuery}
-          selectedIndex={commandPaletteSelected}
-          onSelectedIndexChange={setCommandPaletteSelected}
-          inputRef={commandPaletteInputRef}
-          filteredLengthRef={commandPaletteFilteredLengthRef}
-          actionsRef={commandPaletteActionsRef}
-          objects={objects}
-          navigate={navigate}
-        />
 
         <DashboardModals
           showExportModal={showExportModal}

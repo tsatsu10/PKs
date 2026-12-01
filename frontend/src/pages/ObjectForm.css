@@ -28,10 +28,6 @@
   flex-shrink: 0;
 }
 
-.notion-form-header .breadcrumbs {
-  margin-bottom: 0.5rem;
-}
-
 .notion-form-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -72,7 +68,7 @@
     flex-shrink: 0;
     width: 240px;
     position: sticky;
-    top: 1rem;
+    top: calc(var(--pks-sticky-top) + 1rem);
     padding: 1rem;
     background: var(--pks-surface-card);
     border: 1px solid var(--pks-border-divider);
@@ -226,16 +222,6 @@
 .template-driven-fields .notion-field {
   margin-bottom: var(--pks-space-7);
 }
-
-.quick-capture-desc {
-  font-size: 0.875rem;
-  color: var(--pks-text-muted);
-  margin: 0 0 1rem 0;
-}
-.object-form-quick .object-form-field { display: block; margin-bottom: 1rem; }
-.object-form-quick .object-form-label { display: block; margin-bottom: 0.25rem; font-size: 0.875rem; color: var(--pks-text-muted); }
-.object-form-quick .object-form-field .blocknote-editor-wrapper { margin-top: 0.25rem; min-height: 180px; }
-.object-form-quick .blocknote-editor-wrapper { margin-top: 0.25rem; min-height: 180px; }
 
 /* Mobile: template dropdown and actions full width, safe-area for sticky bar */
 @media (max-width: 768px) {

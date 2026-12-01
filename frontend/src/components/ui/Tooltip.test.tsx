@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import Tooltip from './Tooltip';
 
 // jsdom guesses :focus-visible from earlier events, so each test says what kind of focus it gives.
@@ -94,5 +96,39 @@ describe('Tooltip', () => {
     const btn = screen.getByRole('button', { name: 'Close' });
     act(() => btn.focus());
     expect(btn).toHaveAttribute('aria-describedby', screen.getByRole('tooltip').id);
+  });
+
+  it('stays open while the pointer moves from the trigger onto the tooltip (WCAG 1.4.13)', () => {
+    vi.useFakeTimers();
+    render(<Tooltip label="Save"><button type="button">Go</button></Tooltip>);
+    const wrap = screen.getByRole('button').parentElement as HTMLElement;
+    fireEvent.mouseEnter(wrap);
+    act(() => vi.advanceTimersByTime(600));
+    const tip = screen.getByRole('tooltip');
+    // Crossing the gap between the trigger and the tooltip leaves the wrapper for a moment.
+    fireEvent.mouseLeave(wrap);
+    act(() => vi.advanceTimersByTime(50));
+    fireEvent.mouseEnter(tip);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('hides shortly after the pointer leaves for good', () => {
+    vi.useFakeTimers();
+    render(<Tooltip label="Save"><button type="button">Go</button></Tooltip>);
+    const wrap = screen.getByRole('button').parentElement as HTMLElement;
+    fireEvent.mouseEnter(wrap);
+    act(() => vi.advanceTimersByTime(600));
+    fireEvent.mouseLeave(wrap);
+    act(() => vi.advanceTimersByTime(150));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('can be hovered: no pointer-events: none, and a bridge over the gap', () => {
+    const css = readFileSync(join(__dirname, 'Tooltip.css'), 'utf8');
+    expect(css).not.toMatch(/pointer-events:\s*none/);
+    expect(css).toMatch(/\.ui-tooltip::before\s*\{[^}]*bottom:\s*100%/);
   });
 });

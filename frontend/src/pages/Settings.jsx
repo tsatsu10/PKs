@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import Breadcrumbs from '../components/Breadcrumbs';
 import Turnstile from '../components/Turnstile';
 import { useAuth } from '../context/AuthContext';
 import { AI_PROVIDERS, DEFAULT_AI_PROVIDER, aiProviderLabel } from '../constants';
@@ -388,9 +387,6 @@ export default function Settings() {
 
   return (
     <Page title="Settings" width="narrow" className="settings-page">
-      <header className="settings-header">
-        <Breadcrumbs items={[{ label: 'Dashboard', to: '/' }, { label: 'Settings' }]} />
-      </header>
       {error && <div className="ui-page-error" role="alert">{error}</div>}
 
       <section className="settings-section page-section" aria-labelledby="account-heading">

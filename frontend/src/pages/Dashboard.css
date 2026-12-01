@@ -96,7 +96,7 @@
   .dashboard-sidebar {
     display: block;
     position: sticky;
-    top: 1.5rem;
+    top: calc(var(--pks-sticky-top) + 1.5rem);
   }
 }
 
@@ -251,11 +251,20 @@
   flex: 1;
   min-width: 0;
 }
-.dashboard-banner-steps a {
+.dashboard-banner-steps a,
+.dashboard-banner-link {
   color: var(--pks-accent-link);
   text-decoration: none;
 }
-.dashboard-banner-steps a:hover {
+.dashboard-banner-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.dashboard-banner-steps a:hover,
+.dashboard-banner-link:hover {
   text-decoration: underline;
 }
 
@@ -310,69 +319,6 @@
 }
 .dashboard-suggested-next a:hover {
   text-decoration: underline;
-}
-
-/* Command palette */
-.dashboard-command-palette-overlay {
-  position: fixed;
-  inset: 0;
-  background: var(--pks-scrim);
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 10vh 1rem 0;
-  z-index: 2000;
-}
-.dashboard-command-palette {
-  background: var(--pks-surface-raised);
-  border: 1px solid var(--pks-border-divider);
-  border-radius: 12px;
-  width: 100%;
-  max-width: 420px;
-  overflow: hidden;
-}
-.dashboard-command-palette-input {
-  width: 100%;
-  padding: 0.875rem 1rem;
-  background: var(--pks-surface-card);
-  border: none;
-  border-bottom: 1px solid var(--pks-border-divider);
-  color: var(--pks-text-primary);
-  font-size: 1rem;
-}
-.dashboard-command-palette-input:focus {
-  outline: none;
-  border-bottom-color: var(--pks-accent-primary);
-}
-.dashboard-command-palette-list {
-  list-style: none;
-  margin: 0;
-  padding: 0.25rem 0;
-  max-height: 280px;
-  overflow-y: auto;
-}
-.dashboard-command-palette-item {
-  display: block;
-  width: 100%;
-  padding: 0.6rem 1rem;
-  text-align: left;
-  background: none;
-  border: none;
-  color: var(--pks-text-primary);
-  font-size: 0.9375rem;
-  cursor: pointer;
-}
-.dashboard-command-palette-item:hover,
-.dashboard-command-palette-item.selected {
-  background: var(--pks-accent-selected-surface);
-  color: var(--pks-text-primary);
-}
-.dashboard-command-palette-hint {
-  font-size: 0.75rem;
-  color: var(--pks-text-muted);
-  margin: 0;
-  padding: 0.5rem 1rem;
-  border-top: 1px solid var(--pks-border-divider);
 }
 
 /* Export scope */

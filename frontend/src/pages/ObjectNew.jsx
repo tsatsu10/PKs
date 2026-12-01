@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
-import Breadcrumbs from '../components/Breadcrumbs';
 import { useAuth } from '../context/AuthContext';
 import { getErrorMessage } from '../lib/errors';
 import { logAudit } from '../lib/audit';
@@ -33,6 +32,8 @@ export default function ObjectNew() {
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
   const templateFromUrl = searchParams.get('template');
+  // The palette's Create “…” opens this page with ?title=.
+  const titleFromUrl = searchParams.get('title') ?? '';
   const { addToast } = useToast();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -44,7 +45,7 @@ export default function ObjectNew() {
   const [templateValues, setTemplateValues] = useState({});
   const [form, setForm] = useState({
     type: 'note',
-    title: '',
+    title: titleFromUrl,
     source: '',
     content: '',
     summary: '',
@@ -109,6 +110,8 @@ export default function ObjectNew() {
   const hasRestoredDraft = useRef(false);
   useEffect(() => {
     if (hasRestoredDraft.current) return;
+    // Creating a titled object from the palette starts fresh rather than reopening an old draft.
+    if (titleFromUrl) return;
     const draft = getDraft(DRAFT_KEYS.new);
     if (!draft?.form) return;
     const hasTemplateInput = Object.values(draft.templateValues || {}).some((v) => String(v ?? '').trim());
@@ -123,16 +126,19 @@ export default function ObjectNew() {
     }
     if (draft.selectedTemplateId) setSelectedTemplateId(draft.selectedTemplateId);
     addToast('success', 'Draft restored');
-  }, [addToast]);
+  }, [addToast, titleFromUrl]);
 
   const draftTimerRef = useRef(null);
+  // Untouched, a ?title= form is not saved, so it doesn't overwrite the draft it skipped restoring.
+  const initialFormRef = useRef(form);
   useEffect(() => {
     if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
+    if (titleFromUrl && form === initialFormRef.current && !selectedTemplateId) return undefined;
     draftTimerRef.current = setTimeout(() => {
       setDraft(DRAFT_KEYS.new, { form, selectedTemplateId, templateValues });
     }, 500);
     return () => { if (draftTimerRef.current) clearTimeout(draftTimerRef.current); };
-  }, [form, selectedTemplateId, templateValues]);
+  }, [form, selectedTemplateId, templateValues, titleFromUrl]);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -282,7 +288,6 @@ export default function ObjectNew() {
         {error && <div className="object-form-error" role="alert">{error}</div>}
 
         <header className="notion-form-header">
-          <Breadcrumbs items={[{ label: 'Dashboard', to: '/' }, { label: 'New' }]} />
           <div className="notion-form-toolbar">
             <Field label="Template">
               {(f) => (

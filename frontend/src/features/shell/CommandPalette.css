@@ -1,0 +1,21 @@
+/* The command palette: 640 x 560 Dialog, or a large Sheet at 768px and below. */
+.app-palette.ui-dialog-panel { height: 560px; }
+.app-palette .ui-dialog-body { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.app-palette-field { display: flex; flex-shrink: 0; align-items: center; gap: 12px; min-height: 58px; padding: 0 20px; border-bottom: 1px solid var(--pks-border-divider); color: var(--pks-text-muted); }
+.app-palette-field:focus-within { box-shadow: inset 0 -2px 0 var(--pks-focus-ring); }
+.app-palette-input { flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; background: none; color: var(--pks-text-primary); font: var(--pks-text-weight-semibold) var(--pks-text-size-heading) var(--pks-font-sans); }
+.app-palette-input:focus { outline: none; }
+.app-palette-input::placeholder { color: var(--pks-text-muted); }
+.app-palette-banner { flex-shrink: 0; }
+.app-palette-list { flex: 1; min-height: 0; overflow: auto; padding: 6px 8px 10px; }
+.app-palette-label { padding: 10px 12px 4px; color: var(--pks-text-muted); font-size: var(--pks-text-size-xs); font-weight: var(--pks-text-weight-bold); letter-spacing: 0.04em; text-transform: uppercase; }
+.app-palette-option { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: var(--pks-radius-md); cursor: pointer; }
+.app-palette-option[aria-selected="true"] { background: var(--pks-accent-selected-surface); }
+.app-palette-option .ui-object-row { flex: 1; min-width: 0; padding: 0; }
+.app-palette-icon { flex-shrink: 0; color: var(--pks-text-muted); }
+.app-palette-option-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-palette-empty { display: grid; justify-items: center; gap: 4px; padding: 24px 20px 8px; color: var(--pks-text-muted); text-align: center; }
+.app-palette-empty-title { margin: 0; color: var(--pks-text-primary); font-size: var(--pks-text-size-body-lg); font-weight: var(--pks-text-weight-semibold); overflow-wrap: anywhere; }
+.app-palette-muted { margin: 0; color: var(--pks-text-muted); font-size: var(--pks-text-size-sm); }
+.app-palette-tip { padding: 8px 12px; }
+.app-palette-footer { flex-shrink: 0; padding: 12px 20px 14px; border-top: 1px solid var(--pks-border-divider); }

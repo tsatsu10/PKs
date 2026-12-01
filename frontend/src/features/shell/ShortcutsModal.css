@@ -1,0 +1,40 @@
+.app-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--pks-space-7);
+}
+
+.app-shortcuts-heading {
+  margin: 0 0 var(--pks-space-3);
+  color: var(--pks-text-muted);
+  font-size: var(--pks-text-size-xs);
+  font-weight: var(--pks-text-weight-bold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.app-shortcuts-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-shortcuts-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pks-space-4);
+  min-height: 44px;
+  font-size: var(--pks-text-size-meta);
+}
+
+.app-shortcuts-keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--pks-space-2);
+}
+
+@media (max-width: 768px) {
+  .app-shortcuts { grid-template-columns: 1fr; }
+}

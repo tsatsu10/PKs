@@ -133,8 +133,8 @@ describe('page roots (M5)', () => {
       )
     const bad = ['pages', 'features']
       .flatMap((d) => walk(path.join(frontendRoot, 'src', d)))
-      // Auth pages sit outside AppLayout and own the whole viewport.
-      .filter((f) => f.endsWith('.css') && !f.endsWith('Auth.css'))
+      // Auth pages sit outside AppLayout and own the whole viewport; so does the shell itself.
+      .filter((f) => f.endsWith('.css') && !f.endsWith('Auth.css') && !f.endsWith(path.join('shell', 'AppLayout.css')))
       .filter((f) => /min-height:\s*100d?vh/.test(fs.readFileSync(f, 'utf8')))
       .map((f) => path.relative(frontendRoot, f))
     expect(bad).toEqual([])

@@ -6,7 +6,6 @@ import { getErrorMessage } from '../lib/errors';
 import { parseCsvRows } from '../lib/csv';
 import { invalidateObjectLists } from '../data/objects';
 import { useToast } from '../components/ui/Toaster';
-import Breadcrumbs from '../components/Breadcrumbs';
 import { OBJECT_TYPES } from '../constants';
 import './Import.css';
 import Button from '../components/ui/Button';
@@ -146,7 +145,6 @@ export default function Import() {
   return (
     <Page title="Import objects" width="narrow" className="import-page">
       <header className="import-header">
-        <Breadcrumbs items={[{ label: 'Dashboard', to: '/' }, { label: 'Import' }]} />
         <p className="import-desc">Import from Markdown (sections with ##) or CSV (columns: title, content, optional type).</p>
       </header>
 

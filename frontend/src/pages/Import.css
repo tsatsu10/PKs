@@ -1,7 +1,6 @@
 
 
 .import-header { margin-bottom: 1.5rem; }
-.import-header .breadcrumbs a, .import-header .breadcrumbs span { color: var(--pks-text-muted); font-size: 0.875rem; }
 .import-desc { font-size: 0.9375rem; color: var(--pks-text-muted); margin: 0; }
 
 .import-section {

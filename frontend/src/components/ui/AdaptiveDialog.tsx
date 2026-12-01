@@ -17,7 +17,7 @@ export type AdaptiveDialogProps = DialogProps & {
 export default function AdaptiveDialog({ detent, leading, trailing, ...props }: AdaptiveDialogProps) {
   const mobile = useIsMobile();
   if (!mobile) return <Dialog {...props} />;
-  const { open, onClose, title, description, describedBy, icon, initialFocusRef, className, footer, children } = props;
+  const { open, onClose, title, description, describedBy, icon, initialFocusRef, className, footer, scrollableBody, children } = props;
   const toDialogReason = (r: SheetCloseReason) => (r === 'escape' || r === 'close-button' ? r : 'backdrop');
   return (
     <Sheet
@@ -32,6 +32,7 @@ export default function AdaptiveDialog({ detent, leading, trailing, ...props }: 
       detent={detent}
       leading={leading}
       trailing={trailing}
+      scrollableBody={scrollableBody}
     >
       {children}
       {footer && <div className="ui-dialog-footer">{footer}</div>}

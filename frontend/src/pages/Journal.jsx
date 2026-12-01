@@ -4,8 +4,8 @@ import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { useNotifyError } from '../lib/useNotifyError';
 import { useToast } from '../components/ui/Toaster';
-import Breadcrumbs from '../components/Breadcrumbs';
 import QueryError from '../components/QueryError';
+import { useSetCrumb } from '../features/shell/CrumbContext';
 import { useJournalMonth, useJournalDay, invalidateJournal } from '../data/journal';
 import './Journal.css';
 import Button from '../components/ui/Button';
@@ -53,6 +53,8 @@ export default function Journal() {
   const loadingDates = monthQ.isPending;
 
   const dayQ = useJournalDay(user?.id ?? null, view === 'entry' ? selectedDate : null);
+  // The top bar reads "Today / <date>" while a day is open.
+  useSetCrumb(view === 'entry' ? selectedDate : null);
   const loadingEntry = dayQ.isPending;
 
   // Seed the editable copy only when the date changes or the first successful load for that
@@ -127,7 +129,6 @@ export default function Journal() {
     return (
       <Page title="Journal" className="journal-page">
         <header className="journal-header">
-          <Breadcrumbs items={[{ label: 'Dashboard', to: '/' }, { label: 'Journal' }, { label: selectedDate ?? '' }]} />
           <div className="journal-header-actions">
             <Button className="journal-back-btn" onClick={backToCalendar}>
               ‹ Back to calendar
@@ -167,7 +168,6 @@ export default function Journal() {
   return (
     <Page title="Journal" className="journal-page">
       <header className="journal-header">
-        <Breadcrumbs items={[{ label: 'Dashboard', to: '/' }, { label: 'Journal' }]} />
         {!loadingDates && entryDates.size > 0 && (
           <span className="journal-header-meta">{entryDates.size} {entryDates.size === 1 ? 'entry' : 'entries'} this month</span>
         )}
@@ -195,17 +195,21 @@ export default function Journal() {
         {loadingDates ? (
           <p className="journal-muted journal-loading">Loading…</p>
         ) : (
-          <div className="journal-calendar-grid" role="grid" aria-label={`Calendar for ${monthLabel}`}>
+          // A labelled group of day buttons, not an ARIA grid: a grid needs rows and arrow-key
+          // navigation. The weekday row is visual only; each day's name carries its weekday.
+          <div className="journal-calendar-grid" role="group" aria-label={`Calendar for ${monthLabel}`}>
             {WEEKDAYS.map((wd) => (
-              <div key={wd} className="journal-calendar-cell journal-calendar-head" role="columnheader">
+              <div key={wd} className="journal-calendar-cell journal-calendar-head" aria-hidden="true">
                 {wd}
               </div>
             ))}
             {blankStart.map((i) => (
-              <div key={`blank-${i}`} className="journal-calendar-cell journal-calendar-blank" />
+              <div key={`blank-${i}`} className="journal-calendar-cell journal-calendar-blank" aria-hidden="true" />
             ))}
             {days.map((d) => {
-              const dateStr = formatDateKey(new Date(year, month, d));
+              const date = new Date(year, month, d);
+              const dateStr = formatDateKey(date);
+              const weekday = date.toLocaleString('default', { weekday: 'long' });
               const hasEntry = entryDates.has(dateStr);
               const isToday = dateStr === todayStr;
               return (
@@ -214,8 +218,8 @@ export default function Journal() {
                   type="button"
                   className={`journal-calendar-cell journal-calendar-day ${hasEntry ? 'has-entry' : ''} ${isToday ? 'today' : ''}`}
                   onClick={() => handleDayClick(dateStr)}
-                  role="gridcell"
-                  aria-label={`${d} ${monthLabel}${hasEntry ? ', has entry' : ''}`}
+                  aria-label={`${weekday} ${d} ${monthLabel}${hasEntry ? ', has entry' : ''}`}
+                  aria-current={isToday ? 'date' : undefined}
                 >
                   <span className="journal-day-num">{d}</span>
                   {hasEntry && <span className="journal-day-dot" aria-hidden />}

@@ -2,12 +2,13 @@
  * Route configuration and loading fallback for the app.
  */
 import { lazy } from 'react';
-import { useParams, useLocation } from 'react-router-dom';
+import { Navigate, useParams, useLocation } from 'react-router-dom';
 import ProtectedRoute from './components/ProtectedRoute';
 import ErrorBoundary from './components/ErrorBoundary';
 import LoadingScreen from './components/LoadingScreen';
+import { LEGACY_REDIRECTS } from './constants/navigation';
 
-const AppShell = lazy(() => import('./components/AppShell'));
+const AppShell = lazy(() => import('./features/shell/AppShell'));
 
 export const PageLoadFallback = LoadingScreen;
 
@@ -62,26 +63,45 @@ function ObjectDetailRoute() {
   return <ObjectPage key={id} />;
 }
 
+/** An old URL: go to its new home, keeping the query and hash (bookmarks, shared links). */
+function LegacyRedirect({ to }) {
+  const { search, hash } = useLocation();
+  return <Navigate replace to={{ pathname: to, search, hash }} />;
+}
+
+/** The dashboard's filter links (`/?due=soon`, `/?q=…`) belong to All objects now. */
+const OBJECT_LIST_PARAMS = ['q', 'due', 'type', 'status', 'updated'];
+
+function HomeRoute() {
+  const { search, hash } = useLocation();
+  const params = new URLSearchParams(search);
+  if (OBJECT_LIST_PARAMS.some((k) => params.has(k))) return <Navigate replace to={{ pathname: '/objects', search, hash }} />;
+  return <Dashboard />;
+}
+
 /**
- * Authenticated child routes under a single AppShell (no remount on navigation).
+ * Authenticated child routes under a single AppShell (no remount on navigation). Explicit
+ * /settings/* paths are listed before /settings/:section?, so they win.
  */
 /* eslint-disable-next-line react-refresh/only-export-components */
 export const protectedChildRoutes = [
-  { path: '/', element: withErrorBoundary(<Dashboard />) },
+  { path: '/', element: withErrorBoundary(<HomeRoute />) },
+  { path: '/objects', element: withErrorBoundary(<Dashboard />) },
   { path: '/objects/new', element: withErrorBoundary(<ObjectNew />) },
   { path: '/quick', element: withErrorBoundary(<QuickCapture />) },
   { path: '/objects/:id', element: withErrorBoundary(<ObjectDetailRoute />) },
-  { path: '/settings', element: withErrorBoundary(<Settings />) },
+  { path: '/today', element: withErrorBoundary(<Journal />) },
+  { path: '/snippets', element: withErrorBoundary(<PasteBin />) },
   { path: '/prompts', element: withErrorBoundary(<PromptBank />) },
   { path: '/templates', element: withErrorBoundary(<Templates />) },
   { path: '/notifications', element: withErrorBoundary(<Notifications />) },
-  { path: '/audit-logs', element: withErrorBoundary(<AuditLogs />) },
-  { path: '/integrations', element: withErrorBoundary(<Integrations />) },
-  { path: '/paste', element: withErrorBoundary(<PasteBin />) },
-  { path: '/journal', element: withErrorBoundary(<Journal />) },
   { path: '/search', element: withErrorBoundary(<Search />) },
   { path: '/trash', element: withErrorBoundary(<Trash />) },
-  { path: '/import', element: withErrorBoundary(<Import />) },
+  { path: '/settings/integrations', element: withErrorBoundary(<Integrations />) },
+  { path: '/settings/activity', element: withErrorBoundary(<AuditLogs />) },
+  { path: '/settings/data/import', element: withErrorBoundary(<Import />) },
+  { path: '/settings/:section?', element: withErrorBoundary(<Settings />) },
+  ...Object.entries(LEGACY_REDIRECTS).map(([from, to]) => ({ path: from, element: <LegacyRedirect to={to} /> })),
 ];
 
 /** Layout route element wrapping all protectedChildRoutes. */

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { isTypingTarget } from '../../../lib/keyboard';
 
 function isModalOpen() {
@@ -6,7 +6,7 @@ function isModalOpen() {
 }
 
 /**
- * Dashboard keyboard shortcuts, command palette, and scroll progress.
+ * Dashboard keyboard shortcuts and scroll progress. Ctrl+K belongs to the shell's palette.
  */
 export function useDashboardKeyboard({
   navigate,
@@ -33,30 +33,7 @@ export function useDashboardKeyboard({
   sparkObject,
   runPromptSuffix,
 }) {
-  const [showCommandPalette, setShowCommandPalette] = useState(false);
-  const [commandPaletteQuery, setCommandPaletteQuery] = useState('');
-  const [commandPaletteSelected, setCommandPaletteSelected] = useState(0);
-  const commandPaletteInputRef = useRef(null);
-  const commandPaletteFilteredLengthRef = useRef(0);
-  const commandPaletteActionsRef = useRef([]);
   const [scrollProgress, setScrollProgress] = useState(0);
-  const previousFocusRef = useRef(/** @type {HTMLElement | null} */ (null));
-
-  useEffect(() => {
-    function onKeyDown(e) {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-        e.preventDefault();
-        const willOpen = !showCommandPalette;
-        if (willOpen) previousFocusRef.current = document.activeElement;
-        setShowCommandPalette((v) => !v);
-        setCommandPaletteQuery('');
-        if (willOpen) setTimeout(() => commandPaletteInputRef.current?.focus(), 0);
-        else setTimeout(() => previousFocusRef.current?.focus(), 0);
-      }
-    }
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [showCommandPalette]);
 
   useEffect(() => {
     function onScroll() {
@@ -69,42 +46,13 @@ export function useDashboardKeyboard({
   }, []);
 
   useEffect(() => {
-    if (!showCommandPalette) return;
-    function onKeyDown(e) {
-      if (e.key === 'Escape') {
-        setShowCommandPalette(false);
-        setTimeout(() => previousFocusRef.current?.focus(), 0);
-        e.preventDefault();
-        return;
-      }
-      const n = commandPaletteFilteredLengthRef.current;
-      if (e.key === 'ArrowDown') {
-        setCommandPaletteSelected((prev) => Math.min(prev + 1, n - 1));
-        e.preventDefault();
-        return;
-      }
-      if (e.key === 'ArrowUp') {
-        setCommandPaletteSelected((prev) => Math.max(prev - 1, 0));
-        e.preventDefault();
-        return;
-      }
-      if (e.key === 'Enter') {
-        const actions = commandPaletteActionsRef.current;
-        const idx = Math.min(commandPaletteSelected, Math.max(0, actions.length - 1));
-        if (actions[idx]) actions[idx].run();
-        e.preventDefault();
-      }
-    }
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [showCommandPalette, commandPaletteSelected]);
-
-  useEffect(() => {
     function onKeyDown(e) {
       const listEl = listScrollRef.current;
       if (!listEl || !objects.length) return;
       if (!listEl.contains(document.activeElement)) return;
       if (isTypingTarget(document.activeElement) || isModalOpen()) return;
+      // Ctrl/⌘+K is the palette, not "up": a modified key is never a list move.
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       const key = e.key;
       const isDown = key === 'j' || key === 'J' || key === 'ArrowDown';
       const isUp = key === 'k' || key === 'K' || key === 'ArrowUp';
@@ -208,17 +156,5 @@ export function useDashboardKeyboard({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [location.pathname, showQuickAdd, setShowQuickAdd, closeQuickAdd, selectedIdsSize, clearSelection, quickAddInputRef, searchInputRef]);
 
-  return {
-    showCommandPalette,
-    setShowCommandPalette,
-    commandPaletteQuery,
-    setCommandPaletteQuery,
-    commandPaletteSelected,
-    setCommandPaletteSelected,
-    commandPaletteInputRef,
-    commandPaletteFilteredLengthRef,
-    commandPaletteActionsRef,
-    scrollProgress,
-    previousFocusRef,
-  };
+  return { scrollProgress };
 }

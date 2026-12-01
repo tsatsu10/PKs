@@ -126,6 +126,22 @@ describe('quick add and filters', () => {
   });
 });
 
+describe('CommandBar search', () => {
+  it.each(['>x', '/x'])('focusing the search with "%s" does not open the palette (no keyboard trap)', (query) => {
+    const onOpenCommandPalette = vi.fn();
+    render(
+      <MemoryRouter>
+        <CommandBar searchQuery={query} onSearchChange={noop} onSearchSubmit={noop} viewMode="card" onViewModeChange={noop} onOpenFilters={noop} onOpenCommandPalette={onOpenCommandPalette} onToggleQuickAdd={noop} showFilters={false} />
+      </MemoryRouter>,
+    );
+    const input = screen.getByRole('searchbox', { name: 'Search knowledge objects' });
+    fireEvent.focus(input);
+    input.focus();
+    expect(onOpenCommandPalette).not.toHaveBeenCalled();
+    expect(input).toHaveAttribute('placeholder', 'Search knowledge objects…');
+  });
+});
+
 describe('keyboard hints (M11)', () => {
   const bar = (
     <MemoryRouter>

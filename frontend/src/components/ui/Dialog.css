@@ -100,6 +100,11 @@
   padding: 0 var(--pks-space-7) var(--pks-space-7);
 }
 
+.ui-dialog-body:focus-visible {
+  outline: 2px solid var(--pks-focus-ring);
+  outline-offset: -2px;
+}
+
 .ui-dialog-panel:has(.ui-dialog-icon) .ui-dialog-body {
   padding-left: 72px;
 }

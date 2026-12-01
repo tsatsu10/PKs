@@ -13,27 +13,31 @@ export function ariaKeyshortcuts(keys) {
   return keys.map((k) => ARIA_KEYS[k.toLowerCase()] ?? (k.length === 1 ? k.toUpperCase() : k)).join('+');
 }
 
-/** Dashboard + global shortcuts for ShortcutsModal (single source of truth). */
-export const DASHBOARD_SHORTCUTS = [
-  { keys: `${modKey}+K`, description: 'Command palette / focus search' },
-  { keys: `${modKey}+[`, description: 'Previous page (dashboard list)' },
-  { keys: `${modKey}+]`, description: 'Next page (dashboard list)' },
-  { keys: '/', description: 'Quick add on dashboard, or focus search elsewhere' },
-  { keys: 'c', description: 'Quick add object (dashboard, no input focused)' },
-  { keys: 'j / k  or  ↓ / ↑', description: 'Next / previous row in list' },
-  { keys: 'Esc', description: 'Clear selection or close panel' },
-  { keys: isMac ? '⌥1 / ⌥2 / ⌥3' : 'Alt+1 / Alt+2 / Alt+3', description: 'Open Resume / Pending / Spark trailhead' },
-  { keys: '1 / 2 / 3', description: 'Switch view: Stream / Cards / Table' },
-  { keys: '?', description: 'Keyboard shortcuts help' },
+/** The shortcuts dialog's three columns, in order. */
+export const SHORTCUT_GROUP_LABELS = { anywhere: 'Anywhere', object: 'In an object', lists: 'Lists' };
+
+/**
+ * `keys` lists the ways to press a shortcut: each is a chord of Kbd key names ('mod' is Ctrl or ⌘),
+ * so every key gets its own box. `group` is its column in the shortcuts dialog.
+ * @typedef {{ group: keyof typeof SHORTCUT_GROUP_LABELS, keys: string[][], description: string }} ShortcutRow
+ * @type {ShortcutRow[]}
+ */
+const SHORTCUT_ROWS = [
+  { group: 'anywhere', keys: [['mod', 'K']], description: 'Search or run a command' },
+  { group: 'anywhere', keys: [['mod', 'shift', 'Q']], description: 'Quick capture' },
+  { group: 'anywhere', keys: [['mod', 'N']], description: 'New object' },
+  { group: 'anywhere', keys: [['mod', 'shift', 'S']], description: 'Search page' },
+  { group: 'anywhere', keys: [['?']], description: 'Shortcuts (not while typing)' },
+  { group: 'object', keys: [['mod', 'shift', 'R']], description: 'Run prompt' },
+  { group: 'lists', keys: [['J'], ['K'], ['↓'], ['↑']], description: 'Move down / up' },
+  { group: 'lists', keys: [['mod', '['], ['mod', ']']], description: 'Previous / next page' },
+  { group: 'lists', keys: [['/']], description: 'Quick add on Home, or focus search' },
+  { group: 'lists', keys: [['1'], ['2'], ['3']], description: 'View: Stream / Cards / Table' },
+  { group: 'lists', keys: [['alt', '1'], ['alt', '2'], ['alt', '3']], description: 'Open Resume / Pending / Spark' },
+  { group: 'lists', keys: [['Esc']], description: 'Clear selection or close panel' },
 ];
 
-export const GLOBAL_SHORTCUTS = [
-  { keys: `${modKey}+N`, description: 'New object' },
-  { keys: `${modKey}+Shift+Q`, description: 'Quick capture' },
-  { keys: `${modKey}+Shift+S`, description: 'Search page' },
-  { keys: `${modKey}+Shift+R`, description: 'Run prompt (on object page)' },
-];
-
+/** Every shortcut row, for the shortcuts dialog (single source of truth). */
 export function getAllShortcutRows() {
-  return [...DASHBOARD_SHORTCUTS, ...GLOBAL_SHORTCUTS];
+  return SHORTCUT_ROWS;
 }

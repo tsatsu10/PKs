@@ -4,7 +4,6 @@ import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { useNotifyError } from '../lib/useNotifyError';
 import { INTEGRATION_TYPES, WEBHOOK_EVENTS } from '../constants';
-import Breadcrumbs from '../components/Breadcrumbs';
 import QueryError from '../components/QueryError';
 import { SkeletonList } from '../components/Skeleton';
 import { useIntegrationsList, invalidateIntegrations } from '../data/integrations';
@@ -138,9 +137,6 @@ export default function Integrations() {
   if (loading) {
     return (
       <Page title="Integrations" width="narrow" className="integrations-page">
-        <header className="integrations-header">
-          <Breadcrumbs items={[{ label: 'Dashboard', to: '/' }, { label: 'Integrations' }]} />
-        </header>
         <div role="status" aria-live="polite">
           <SkeletonList lines={5} />
         </div>
@@ -151,7 +147,6 @@ export default function Integrations() {
   return (
     <Page title="Integrations" width="narrow" className="integrations-page">
       <header className="integrations-header">
-        <Breadcrumbs items={[{ label: 'Dashboard', to: '/' }, { label: 'Integrations' }]} />
         <p className="integrations-desc">Send webhooks to your own services when you create an object, finish a prompt run or export an object. Enable or disable each one.</p>
       </header>
       {error && <div className="ui-page-error" role="alert">{error}</div>}

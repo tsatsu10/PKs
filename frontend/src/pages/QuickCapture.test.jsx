@@ -45,9 +45,10 @@ describe('QuickCapture', () => {
         <ToastProvider><MemoryRouter><QuickCapture /></MemoryRouter></ToastProvider>
       </QueryClientProvider>,
     );
-    fireEvent.change(screen.getByPlaceholderText('Short title'), { target: { value: 'Thought' } });
+    expect(screen.getByRole('heading', { level: 1, name: 'Quick capture' })).toBeInTheDocument();
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Title' }), { target: { value: 'Thought' } });
     fireEvent.change(screen.getByRole('textbox', { name: 'Body' }), { target: { value: 'details' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Capture' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(navigate).toHaveBeenCalled());
     const [path] = navigate.mock.calls[0];
     expect(path).toMatch(/^\/objects\/[0-9a-f-]{36}$/);

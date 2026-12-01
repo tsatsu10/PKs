@@ -4,7 +4,6 @@ import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../components/ui/Toaster';
 import { useNotifyError } from '../lib/useNotifyError';
-import Breadcrumbs from '../components/Breadcrumbs';
 import QueryError from '../components/QueryError';
 import LoadMore from '../components/LoadMore';
 import { usePasteList, usePasteItem, invalidatePasteBin } from '../data/pasteBin';
@@ -122,7 +121,6 @@ export default function PasteBin() {
   return (
     <Page title="Paste bin" width="wide" className="paste-bin-page">
       <header className="paste-bin-header">
-        <Breadcrumbs items={[{ label: 'Dashboard', to: '/' }, { label: 'Paste bin' }]} />
         <div className="paste-bin-actions">
           <Button variant="primary" onClick={handleNew}>
             New paste

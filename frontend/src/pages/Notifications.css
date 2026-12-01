@@ -1,96 +1,10 @@
-
-
-.notifications-header {
-  margin-bottom: 1.5rem;
-}
-
 .notifications-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
+  margin-bottom: var(--pks-space-5);
 }
 
-.notifications-toolbar select {
-  padding: 0.5rem 0.75rem;
-  background: var(--pks-surface-card);
-  border: 1px solid var(--pks-border-divider);
-  border-radius: 10px;
-  color: var(--pks-text-primary);
-  font-size: 0.875rem;
-}
-
-.notifications-loading,
-.notifications-empty {
-  color: var(--pks-text-muted);
-  font-size: 0.875rem;
-  padding: 2rem 0;
+.notifications-status {
   margin: 0;
-}
-
-.notifications-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.notifications-list li {
-  border-bottom: 1px solid var(--pks-border-divider);
-}
-
-.notifications-list li.unread {
-  background: var(--pks-accent-selected-surface);
-}
-
-.notifications-item {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1rem 0;
-  align-items: flex-start;
-}
-
-.notifications-item-main {
-  flex: 1;
-  min-width: 0;
-}
-
-.notifications-body {
-  display: block;
-  font-size: 0.875rem;
+  padding: var(--pks-space-8) 0;
   color: var(--pks-text-muted);
-  margin-top: 0.25rem;
-}
-
-.notifications-meta {
-  display: block;
-  font-size: 0.75rem;
-  color: var(--pks-text-muted);
-  margin-top: 0.35rem;
-}
-
-.notifications-item-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-shrink: 0;
-}
-
-@media (max-width: 768px) {
-  .notifications-toolbar {
-    flex-wrap: wrap;
-  }
-  .notifications-toolbar select {
-    min-width: 0;
-    width: 100%;
-  }
-  .notifications-item {
-    flex-direction: column;
-    gap: 0.5rem;
-  }
-}
-
-.notifications-title {
-  display: block;
-  font-weight: 500;
-  color: var(--pks-text-primary);
+  font-size: var(--pks-text-size-body);
 }

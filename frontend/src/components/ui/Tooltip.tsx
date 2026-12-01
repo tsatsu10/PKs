@@ -16,6 +16,8 @@ export interface TooltipProps {
 }
 
 const HOVER_DELAY_MS = 500;
+/** Time to cross the gap between the trigger and the tooltip without it closing. */
+const LEAVE_GRACE_MS = 100;
 
 /** Keyboard focus, not the focus a click or tap gives. Where `:focus-visible` is unsupported, any focus counts. */
 function isFocusVisible(el: Element) {
@@ -30,7 +32,9 @@ function isFocusVisible(el: Element) {
  * Describes its child (it never names it). Shows after a 500 ms hover, or at once on keyboard
  * focus; a click or tap (pointerdown) hides it and doesn't show it. Escape hides it. It stays
  * hidden while the child has aria-expanded="true" (its menu or popover is open, and would sit
- * under it). Listeners sit on the wrapper, so a disabled child still shows it on hover.
+ * under it). It can be hovered (WCAG 1.4.13): it is inside the wrapper, and leaving the wrapper
+ * waits a moment, so the pointer can move onto it; keyboard focus keeps it open. Listeners sit
+ * on the wrapper, so a disabled child still shows it on hover.
  * When the label only repeats the child's aria-label, it isn't added as a description.
  */
 export default function Tooltip({ label, shortcut, children }: TooltipProps) {
@@ -64,8 +68,12 @@ export default function Tooltip({ label, shortcut, children }: TooltipProps) {
   return (
     <span
       className="ui-tooltip-wrap"
-      onMouseEnter={() => { clear(); timer.current = setTimeout(() => setVisible(true), HOVER_DELAY_MS); }}
-      onMouseLeave={hide}
+      onMouseEnter={() => { clear(); if (!visible) timer.current = setTimeout(() => setVisible(true), HOVER_DELAY_MS); }}
+      onMouseLeave={(e) => {
+        clear();
+        const focused = e.currentTarget.contains(document.activeElement) && isFocusVisible(document.activeElement as Element);
+        if (!focused) timer.current = setTimeout(() => setVisible(false), LEAVE_GRACE_MS);
+      }}
       onPointerDown={() => { pointer.current = true; hide(); }}
       onFocus={onFocus}
       onBlur={() => { pointer.current = false; hide(); }}

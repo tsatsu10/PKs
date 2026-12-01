@@ -2,7 +2,8 @@ import { Link } from 'react-router-dom';
 
 /**
  * @param {{ items: Array<{ label: string, to?: string }>, separator?: string }} props
- * The top bar uses " / " (the default); the component library shows "›".
+ * The top bar uses " / " (the default); the component library shows "›". The current item
+ * carries its text in `title`, since it may be truncated.
  */
 export default function Breadcrumbs({ items, separator = '/' }) {
   if (!items?.length) return null;
@@ -14,9 +15,9 @@ export default function Breadcrumbs({ items, separator = '/' }) {
           <li key={i} className="breadcrumbs-item">
             {i === last ? (
               item.to ? (
-                <Link to={item.to} className="breadcrumbs-current" aria-current="page">{item.label}</Link>
+                <Link to={item.to} className="breadcrumbs-current" aria-current="page" title={item.label}>{item.label}</Link>
               ) : (
-                <span className="breadcrumbs-current" aria-current="page">{item.label}</span>
+                <span className="breadcrumbs-current" aria-current="page" title={item.label}>{item.label}</span>
               )
             ) : item.to ? (
               <Link to={item.to} className="breadcrumbs-link">{item.label}</Link>

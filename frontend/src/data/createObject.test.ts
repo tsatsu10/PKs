@@ -114,6 +114,22 @@ describe('createObject', () => {
     expect(onCreated).toHaveBeenCalledTimes(1);
   });
 
+  it('calls onFailed once, on the first failed insert, and not again when a Retry fails', async () => {
+    const client = createTestQueryClient();
+    inserts = [DOWN, DOWN, OK];
+    const onFailed = vi.fn();
+    const onCreated = vi.fn();
+    const id = createObject({ userId: 'u1', row: ROW, onFailed, onCreated }, client);
+    const { result } = renderHook(() => useCreateState(id));
+    await waitFor(() => expect(onFailed).toHaveBeenCalledWith(id, DOWN.error));
+    act(() => { result.current.retry(); });
+    await waitFor(() => expect(objectInserts()).toHaveLength(2));
+    await waitFor(() => expect(result.current.status).toBe('failed'));
+    await act(async () => { result.current.retry(); await whenCreated(id); });
+    expect(onFailed).toHaveBeenCalledTimes(1);
+    expect(onCreated).toHaveBeenCalledTimes(1);
+  });
+
   it('a 23505 on another unique index (the slug) is a real failure, not a landed insert', async () => {
     const client = createTestQueryClient();
     inserts = [SLUG_DUP];
