@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from '@playwright/test';
+import { settleAnimations } from './support';
 
 /**
  * Screenshot harness for the redesign: every screen at desktop and mobile, in both themes, saved
@@ -48,6 +49,7 @@ for (const vp of VIEWPORTS) {
           await page.goto(typeof screen.path === 'function' ? screen.path() : screen.path);
           await page.locator('main').first().waitFor({ state: 'visible', timeout: 15_000 });
           await page.waitForLoadState('networkidle');
+          await settleAnimations(page);
           fs.mkdirSync(OUT_DIR, { recursive: true });
           await page.screenshot({ path: path.join(OUT_DIR, `${vp.name}-${theme}-${screen.name}.png`), fullPage: true });
         });

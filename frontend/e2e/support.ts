@@ -133,5 +133,20 @@ export async function typeAtEnd(page: Page, text: string) {
   await page.keyboard.type(text);
 }
 
+/**
+ * Wait for finite CSS animations and transitions (entry fades) to finish, so axe and
+ * screenshots see final colours, not a half-faded element. Endless ones (spinners) are skipped.
+ */
+export async function settleAnimations(page: Page) {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
+}
+
 /** A string that can only have come from this test run. */
 export const marker = (label: string) => `${label}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;

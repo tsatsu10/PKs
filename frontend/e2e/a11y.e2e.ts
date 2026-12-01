@@ -1,7 +1,7 @@
 /* global process */
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { createObject } from './support';
+import { createObject, settleAnimations } from './support';
 
 /**
  * Phase 0b-1: axe smoke test, report mode.
@@ -27,6 +27,7 @@ async function runAxe(page: Page, route: string, theme: string, results: AxeSumm
   await page.addInitScript((t) => localStorage.setItem('pks-theme', t), theme);
   await page.goto(route);
   await page.locator('main').first().waitFor({ state: 'visible', timeout: 15_000 });
+  await settleAnimations(page);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
