@@ -65,6 +65,7 @@ export default function Menu({ trigger, items, align = 'start' }: MenuProps) {
     const onPointerDown = (e: PointerEvent) => {
       const t = e.target as Node;
       if (menuRef.current?.contains(t) || triggerRef.current?.contains(t)) return;
+      // Deliberately no refocus: the click already moved focus to where the user pointed.
       setOpen(false);
     };
     document.addEventListener('pointerdown', onPointerDown);
@@ -97,7 +98,7 @@ export default function Menu({ trigger, items, align = 'start' }: MenuProps) {
     else if (e.key === 'Home') go(0);
     else if (e.key === 'End') go(els.length - 1);
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); }
-    else if (e.key === 'Tab') close(false);
+    else if (e.key === 'Tab') close(true); // focus returns to the trigger, then Tab moves on from there
     else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
       const ch = e.key.toLowerCase();
       const ordered = [...els.slice(at + 1), ...els.slice(0, at + 1)];

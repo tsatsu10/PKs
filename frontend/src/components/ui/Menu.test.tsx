@@ -54,4 +54,12 @@ describe('Menu', () => {
     expect(items[items.length - 1]).toHaveClass('ui-menu-item--danger');
     expect(items[items.length - 1].previousElementSibling).toHaveAttribute('role', 'separator');
   });
+
+  it('Tab closes the menu and returns focus to the trigger', () => {
+    const { trigger } = setup();
+    fireEvent.click(trigger);
+    fireEvent.keyDown(screen.getByRole('menuitem', { name: 'Edit' }), { key: 'Tab' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
 });
