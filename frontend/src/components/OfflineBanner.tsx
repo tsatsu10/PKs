@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { onlineManager } from '@tanstack/react-query';
-import './OfflineBanner.css';
+import Banner from './ui/Banner';
 
 type State = 'online' | 'offline' | 'back';
 
@@ -19,8 +19,8 @@ export default function OfflineBanner() {
   }, []);
   if (state === 'online') return null;
   return (
-    <div className={`offline-banner offline-banner-${state}`} role="status" aria-live="polite">
+    <Banner tone={state === 'offline' ? 'offline' : 'online'}>
       {state === 'offline' ? "You're offline. Showing saved data." : 'Back online.'}
-    </div>
+    </Banner>
   );
 }

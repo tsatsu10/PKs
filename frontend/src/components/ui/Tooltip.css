@@ -1,0 +1,2 @@
+.ui-tooltip-wrap { position: relative; display: inline-flex }
+.ui-tooltip { position: absolute; top: calc(100% + var(--pks-space-2)); inset-inline-start: 0; z-index: 200; display: inline-flex; align-items: center; gap: var(--pks-space-3); padding: var(--pks-space-2) var(--pks-space-4); border-radius: var(--pks-radius-sm); background: var(--pks-surface-sheet); color: var(--pks-text-primary); box-shadow: var(--pks-shadow-popover); font-size: var(--pks-text-size-xs); white-space: nowrap; pointer-events: none }

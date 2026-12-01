@@ -1,0 +1,3 @@
+.ui-radio-group { margin: 0; padding: 0; border: 0 }
+.ui-radio-input { border-radius: var(--pks-radius-full) }
+.ui-radio-input:checked { border-color: var(--pks-accent-primary); background: radial-gradient(circle, var(--pks-accent-primary) 0 40%, transparent 45%) }

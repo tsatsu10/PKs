@@ -1,0 +1,10 @@
+.ui-popover-panel.ui-menu { display: flex; flex-direction: column; padding: var(--pks-space-2) }
+.ui-menu-item { display: flex; align-items: center; gap: var(--pks-space-4); min-height: 32px; padding: 0 var(--pks-space-4); border: 0; border-radius: var(--pks-radius-sm); background: transparent; color: var(--pks-text-primary); font: inherit; text-align: start; cursor: pointer }
+.ui-menu-item:hover, .ui-menu-item:focus-visible { background: var(--pks-surface-raised) }
+.ui-menu-item--danger { color: var(--pks-status-danger) }
+.ui-menu-label { flex: 1 }
+.ui-menu-separator { height: 1px; margin: var(--pks-space-2) 0; background: var(--pks-border-divider) }
+
+@media (max-width: 768px) {
+  .ui-menu-item { min-height: var(--pks-size-touch-target) }
+}
