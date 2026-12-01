@@ -94,7 +94,8 @@ export default function CommandPalette({ initialQuery = '', onClose }: CommandPa
   const listId = `${baseId}-list`;
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState(initialQuery);
-  const [activeState, setActiveState] = useState({ key: '', index: 0 });
+  /** The active option's item id; null (or an id no longer listed) means the first option. */
+  const [activeId, setActiveId] = useState<string | null>(null);
 
   const trimmed = query.trim();
   const commandsOnly = trimmed.startsWith('>');
@@ -104,7 +105,8 @@ export default function CommandPalette({ initialQuery = '', onClose }: CommandPa
   const payload = useMemo(() => emptyPayload(), []);
   const recentQ = useObjectsPage(payload, 0);
   const searching = online && !commandsOnly && debounced !== '';
-  const searchQ = useSearchResults(searching ? { ...payload, search_query: debounced } : null);
+  // Keeps the previous results while the next keystroke's search is pending: no flicker.
+  const searchQ = useSearchResults(searching ? { ...payload, search_query: debounced } : null, { keepPrevious: true });
 
   const groups = useMemo((): Group[] => {
     if (!trimmed) {
@@ -134,13 +136,14 @@ export default function CommandPalette({ initialQuery = '', onClose }: CommandPa
 
   const items = groups.flatMap((g) => g.items);
   // Only the Actions group: either the search has settled with nothing, or ">…" matched nothing.
-  const settled = !searching || (debounced === term && !searchQ.isPending);
+  const settled = !searching || (debounced === term && !searchQ.isPending && !searchQ.isPlaceholderData);
   const noResults = trimmed !== '' && settled && (commandsOnly ? items.length === 0 : groups.length === 1);
 
-  // The active option resets to the first whenever the list changes.
-  const listKey = items.map((i) => i.id).join('|');
-  const active = activeState.key === listKey ? Math.min(activeState.index, items.length - 1) : 0;
-  const setActive = (index: number) => setActiveState({ key: listKey, index });
+  // The active option follows its item when results land or reorder; it falls back to the first
+  // only when that item is gone. Typing a new query starts again from the first.
+  const found = activeId === null ? -1 : items.findIndex((i) => i.id === activeId);
+  const active = found >= 0 ? found : 0;
+  const setActive = (index: number) => setActiveId(items[index]?.id ?? null);
   const optionId = (i: number) => `${baseId}-option-${i}`;
 
   useEffect(() => {
@@ -198,7 +201,7 @@ export default function CommandPalette({ initialQuery = '', onClose }: CommandPa
           spellCheck={false}
           placeholder="Search, or type > for commands"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => { setQuery(e.target.value); setActiveId(null); }}
           onKeyDown={onKeyDown}
         />
         {mobile ? (

@@ -45,7 +45,11 @@ export function useObjectsCount(payload: SearchPayload | null) {
   });
 }
 
-export function useSearchResults(payload: SearchPayload | null) {
+/**
+ * Ranked search results. `keepPrevious`: while a new query is pending, keep showing the previous
+ * query's results (check isPlaceholderData), e.g. so the palette doesn't flicker per keystroke.
+ */
+export function useSearchResults(payload: SearchPayload | null, { keepPrevious = false }: { keepPrevious?: boolean } = {}) {
   return useInfiniteQuery({
     queryKey: qk.search.results(payload as SearchPayload),
     queryFn: ({ pageParam }) => searchPage(payload as SearchPayload, pageParam),
@@ -53,6 +57,7 @@ export function useSearchResults(payload: SearchPayload | null) {
     getNextPageParam: (last, pages) =>
       last.length === DASHBOARD_PAGE_SIZE ? pages.reduce((n, p) => n + p.length, 0) : undefined,
     enabled: payload !== null,
+    placeholderData: keepPrevious ? keepPreviousData : undefined,
   });
 }
 

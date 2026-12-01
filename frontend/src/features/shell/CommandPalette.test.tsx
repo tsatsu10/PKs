@@ -127,6 +127,53 @@ describe('CommandPalette', () => {
     expect(screen.queryByRole('dialog', { name: 'Command palette' })).toBeNull();
   });
 
+  describe('while a new search is pending', () => {
+    const O2 = RANKED[1];
+    const O3 = { id: 'o3', title: 'Ranked lists', type: 'note', updated_at: now };
+    let land!: (rows: unknown[]) => void;
+    beforeEach(() => {
+      sb.current!.rpc.mockImplementation((name: string, args?: unknown) => {
+        const q = (args as { search_query?: string | null } | undefined)?.search_query;
+        if (name !== 'search_knowledge_objects_with_snippets') return Promise.resolve({ data: [], error: null });
+        if (q === 'rank') return new Promise((r) => { land = (rows) => r({ data: rows, error: null }); });
+        return Promise.resolve({ data: q && 'ranking'.startsWith(q) ? RANKED : [], error: null });
+      });
+    });
+
+    const arrowToO2WhilePending = async () => {
+      mount('/settings');
+      const input = openPalette();
+      type(input, 'ran');
+      await screen.findByRole('option', { name: /Rank by relevance/ });
+      type(input, 'rank');
+      await waitFor(() => expect(sb.current!.rpc).toHaveBeenCalledWith('search_knowledge_objects_with_snippets', expect.objectContaining({ search_query: 'rank' })));
+      // The previous results stay while "rank" is pending: no flicker.
+      const objects = screen.getByRole('group', { name: 'Objects' });
+      const o2 = within(objects).getByRole('option', { name: /Rank by relevance/ });
+      fireEvent.keyDown(input, { key: 'ArrowDown' });
+      expect(input).toHaveAttribute('aria-activedescendant', o2.id);
+      return input;
+    };
+
+    it('keeps the Objects group and keeps the active option on the same object when results land', async () => {
+      const input = await arrowToO2WhilePending();
+      land([O3, RANKED[0], O2]);
+      await screen.findByRole('option', { name: /Ranked lists/ });
+      const o2 = screen.getByRole('option', { name: /Rank by relevance/ });
+      expect(input).toHaveAttribute('aria-activedescendant', o2.id);
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(screen.getByTestId('where')).toHaveTextContent('/objects/o2');
+    });
+
+    it('falls back to the first option when the active object is gone from the new results', async () => {
+      const input = await arrowToO2WhilePending();
+      land([O3]);
+      const o3 = await screen.findByRole('option', { name: /Ranked lists/ });
+      expect(screen.queryByRole('option', { name: /Rank by relevance/ })).toBeNull();
+      expect(input).toHaveAttribute('aria-activedescendant', o3.id);
+    });
+  });
+
   it('">set" shows only Commands, including Settings', async () => {
     mount('/settings');
     const input = openPalette();
