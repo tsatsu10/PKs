@@ -9,7 +9,7 @@ vi.mock('../lib/supabase', async () => {
   return { supabase: sb.current.client };
 });
 
-import { useDueSoon } from './dueSoon';
+import { useDueSoon, useDueTodayCount } from './dueSoon';
 
 afterEach(() => { vi.useRealTimers(); });
 
@@ -36,5 +36,35 @@ describe('useDueSoon', () => {
     const before = sb.current!.calls.length;
     renderHook(() => useDueSoon(null), { wrapper: wrapperFor(createTestQueryClient()) });
     expect(sb.current!.calls.length).toBe(before);
+  });
+});
+
+describe('useDueTodayCount', () => {
+  it('counts (head only) live objects due between the start of today and tomorrow in the profile timezone', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // 09:00 UTC on 13 Oct is 22:00 on 13 Oct in Auckland (NZDT, UTC+13).
+    vi.setSystemTime(new Date('2026-10-13T09:00:00Z'));
+    sb.current!.respond = () => ({ data: null, error: null, count: 2 });
+    const client = createTestQueryClient();
+    const { result } = renderHook(() => useDueTodayCount('u1', 'Pacific/Auckland'), { wrapper: wrapperFor(client) });
+    await waitFor(() => expect(result.current.data).toBe(2));
+
+    const call = sb.current!.calls.filter((c) => c.table === 'knowledge_objects').at(-1)!;
+    expect(call.ops).toContainEqual(['select', ['id', { count: 'exact', head: true }]]);
+    expect(call.ops).toContainEqual(['eq', ['is_deleted', false]]);
+    expect(call.ops).toContainEqual(['gte', ['due_at', '2026-10-12T11:00:00.000Z']]);
+    expect(call.ops).toContainEqual(['lt', ['due_at', '2026-10-13T11:00:00.000Z']]);
+    expect(client.getQueryCache().find({ queryKey: ['objects', 'dueTodayCount', '2026-10-13'] })).toBeTruthy();
+  });
+
+  it('crosses a DST change correctly (Auckland, 27 Sep 2026 starts NZDT)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-09-26T13:00:00Z')); // 01:00 on 27 Sep, NZST
+    sb.current!.respond = () => ({ data: null, error: null, count: 0 });
+    const { result } = renderHook(() => useDueTodayCount('u1', 'Pacific/Auckland'), { wrapper: wrapperFor(createTestQueryClient()) });
+    await waitFor(() => expect(result.current.data).toBe(0));
+    const call = sb.current!.calls.filter((c) => c.table === 'knowledge_objects').at(-1)!;
+    expect(call.ops).toContainEqual(['gte', ['due_at', '2026-09-26T12:00:00.000Z']]); // midnight NZST (+12)
+    expect(call.ops).toContainEqual(['lt', ['due_at', '2026-09-27T11:00:00.000Z']]); // midnight NZDT (+13)
   });
 });

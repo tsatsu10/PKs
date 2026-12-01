@@ -14,6 +14,26 @@ export function daysBetween(fromKey: string, toKey: string): number {
   return Math.round((Date.parse(`${toKey}T00:00:00Z`) - Date.parse(`${fromKey}T00:00:00Z`)) / 86_400_000);
 }
 
+/** The instant `tz`'s clock reads 00:00 on `key` (YYYY-MM-DD), DST-aware. */
+export function dayStart(key: string, tz: string): Date {
+  const [y, m, d] = key.split('-').map(Number);
+  const wall = Date.UTC(y, m - 1, d);
+  // tz's offset at an instant: its wall clock there, read as UTC, minus the instant.
+  const offsetAt = (t: number) => {
+    const p = parts(new Date(t), tz, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+    return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - t;
+  };
+  let t = wall - offsetAt(wall);
+  t = wall - offsetAt(t); // once more, in case a DST change lies between the guess and the answer
+  return new Date(t);
+}
+
+/** The day after `key` (YYYY-MM-DD). */
+export function nextDayKey(key: string): string {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+}
+
 export function hourIn(d: Date, tz: string): number {
   return Number(parts(d, tz, { hour: '2-digit', hourCycle: 'h23' }).hour);
 }

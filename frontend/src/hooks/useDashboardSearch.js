@@ -4,7 +4,6 @@ import { getErrorMessage } from '../lib/errors';
 import { createDomain, createTag } from '../lib/entities';
 import { useTaxonomy, upsertTaxonomyEntity, invalidateTaxonomy } from '../data/taxonomy';
 import { useObjectsPage, useObjectsCount } from '../data/objects';
-import { useResumeObject } from '../data/dashboard';
 import { qk } from '../data/keys';
 
 export const PAGE_SIZE = 20;
@@ -113,8 +112,6 @@ export function useDashboardSearch({ userId }) {
 
   const queryClient = useQueryClient();
   const { domains, tags } = useTaxonomy(userId);
-  const resumeQ = useResumeObject(userId);
-  const resumeObject = resumeQ.data ?? null;
 
   const pageQ = useObjectsPage(userId ? appliedRpcPayload : null, offset);
   const countQ = useObjectsCount(userId ? appliedRpcPayload : null);
@@ -253,7 +250,6 @@ export function useDashboardSearch({ userId }) {
     pageSize: PAGE_SIZE,
     goToPage,
     hasActiveFilters,
-    resumeObject,
     createEmptyFiltersOverride,
     filterState,
     appliedRpcPayload,

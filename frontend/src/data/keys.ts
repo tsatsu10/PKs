@@ -20,6 +20,7 @@ export const qk = {
     resume: () => ['objects', 'resume'] as const,
     trailheads: () => ['objects', 'trailheads'] as const,
     dueSoon: () => ['objects', 'dueSoon'] as const,
+    dueTodayCount: (day: string) => ['objects', 'dueTodayCount', day] as const,
     linkCandidates: (excludeId: string) => ['objects', 'linkCandidates', excludeId] as const,
   },
   object: {

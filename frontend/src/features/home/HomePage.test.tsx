@@ -36,7 +36,7 @@ vi.mock('../../data/journal', async (orig) => ({
   ...(await orig<typeof import('../../data/journal')>()),
   useJournalDay: () => h.q.journal,
 }));
-vi.mock('../../data/dueSoon', () => ({ useDueSoon: () => h.q.due }));
+vi.mock('../../data/dueSoon', () => ({ useDueSoon: () => h.q.due, useDueTodayCount: () => h.q.dueToday }));
 vi.mock('../../data/taxonomy', async (orig) => ({
   ...(await orig<typeof import('../../data/taxonomy')>()),
   useDomains: () => h.q.domains,
@@ -62,6 +62,7 @@ function seed() {
     page: ok([obj('o1', 'Phase 1 search', { is_pinned: true }), obj('o2', 'Contextual retrieval'), obj('o3', 'Weekly review', { is_pinned: true })]),
     journal: ok({ id: 'j1', content: 'Call with design agency\nDraft search notes\nThird line', entry_date: '2026-10-13' }),
     due: ok([]),
+    dueToday: ok(0),
     domains: ok([{ id: 'd1', name: 'Work' }]),
   };
 }
@@ -91,11 +92,19 @@ afterEach(() => {
 
 describe('HomePage', () => {
   it('greets by first name in the profile timezone, with the date and what is due today', () => {
-    h.q.due = ok([{ id: 'd1', title: 'Review benchmarks', type: 'note', due_at: '2026-10-13T17:00:00Z' }]);
+    h.q.dueToday = ok(1);
     mount();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 1, name: 'Good morning, Ana' })).toBeInTheDocument();
     expect(screen.getByText('Tuesday, 13 October · 1 due today')).toBeInTheDocument();
+  });
+
+  it('"n due today" comes from its own count, not the 8 rows the Due card shows', () => {
+    h.q.due = ok(Array.from({ length: 8 }, (_, i) => ({ id: `od${i}`, title: `Overdue ${i}`, type: 'note', due_at: `2026-10-0${i + 1}T10:00:00Z` })));
+    h.q.dueToday = ok(2);
+    mount();
+    expect(within(card('Due')).getAllByText('Overdue')).toHaveLength(8);
+    expect(screen.getByText('Tuesday, 13 October · 2 due today')).toBeInTheDocument();
   });
 
   it('greets without a name when the profile has none', () => {

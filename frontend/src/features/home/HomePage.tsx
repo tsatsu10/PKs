@@ -1,9 +1,9 @@
 import { useAuth } from '../../context/AuthContext';
 import Page from '../../components/ui/Page';
 import { useDashboardStats, useResumeObject } from '../../data/dashboard';
-import { useDueSoon } from '../../data/dueSoon';
+import { useDueSoon, useDueTodayCount } from '../../data/dueSoon';
 import { browserTimeZone } from '../../lib/timezone';
-import { dayKey, daysBetween, greetingFor, hourIn, longDate, shortDate } from './homeDates';
+import { dayKey, greetingFor, hourIn, longDate, shortDate } from '../../lib/homeDates';
 import ActivityCard from './widgets/ActivityCard';
 import type { CardQueryState } from './widgets/CardQuery';
 import ContinueCard from './widgets/ContinueCard';
@@ -33,6 +33,7 @@ export default function HomePage() {
   const stats = useDashboardStats(!!userId);
   const resume = useResumeObject(userId) as unknown as CardQueryState<{ id: string; title: string } | null>;
   const due = useDueSoon(userId) as unknown as CardQueryState<DueSoonRow[]>;
+  const dueToday = useDueTodayCount(userId, tz);
   const firstRun = (stats.data as { total?: number } | undefined)?.total === 0;
 
   if (firstRun) {
@@ -44,7 +45,6 @@ export default function HomePage() {
     );
   }
 
-  const dueToday = (due.data ?? []).filter((o) => daysBetween(today, dayKey(new Date(o.due_at), tz)) === 0).length;
   const greeting = greetingFor(hourIn(now, tz));
 
   return (
@@ -54,7 +54,7 @@ export default function HomePage() {
       className="home"
       actions={<GettingStarted variant="compact" />}
     >
-      <p className="home-subline">{`${longDate(now, tz)} · ${dueToday} due today`}</p>
+      <p className="home-subline">{`${longDate(now, tz)}${dueToday.data === undefined ? '' : ` · ${dueToday.data} due today`}`}</p>
       <div className="home-widgets">
         <TodayCard userId={userId} today={today} dateLabel={shortDate(now, tz)} />
         <ContinueCard query={resume} />

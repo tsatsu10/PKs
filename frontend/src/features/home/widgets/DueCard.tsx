@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import Badge from '../../../components/ui/Badge';
 import Card from '../../../components/ui/Card';
 import type { DueSoonRow } from '../../../data/dueSoon';
-import { dueStatus } from '../homeDates';
+import { dueStatus } from '../../../lib/homeDates';
 import CardQuery, { type CardQueryState } from './CardQuery';
 
 /** Due: overdue and upcoming objects, soonest first. */
