@@ -1,0 +1,148 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { screen, fireEvent, cleanup, act, within } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { renderWithClient } from '../../test/queryTestUtils';
+import { stubMatchMedia } from '../../test/matchMedia';
+import { ToastProvider } from '../../components/ui/Toaster';
+
+// CI has no .env: the real client throws at import, so the data layer gets the chainable fake.
+const sb = vi.hoisted(() => ({ current: null }));
+vi.mock('../../lib/supabase', async () => {
+  const { mockSupabase } = await import('../../test/supabaseMock');
+  sb.current = mockSupabase();
+  return { supabase: sb.current.client };
+});
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1', email: 'me@example.com' }, logout: () => {} }) }));
+vi.mock('../../data/usePrefetchObject', () => ({ usePrefetchObject: () => () => ({}) }));
+// jsdom has no IntersectionObserver (the list rows observe their visibility).
+vi.stubGlobal('IntersectionObserver', class { observe() {} unobserve() {} disconnect() {} });
+
+import AllObjectsPage from './AllObjectsPage';
+import { SAVED_FILTERS_KEY } from './lib/dashboardUtils';
+
+const now = new Date().toISOString();
+const OBJECTS = [
+  { id: 'o1', user_id: 'u1', title: 'Alpha note', type: 'note', status: 'active', updated_at: now, created_at: now, current_version: 1 },
+  { id: 'o2', user_id: 'u1', title: 'Beta decision', type: 'decision', status: 'draft', updated_at: now, created_at: now, current_version: 2, due_at: now },
+];
+
+function Where() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="where">{`${pathname}${search}`}</output>;
+}
+
+const mount = (path = '/objects') => renderWithClient(
+  <ToastProvider>
+    <MemoryRouter initialEntries={[path]}>
+      <AllObjectsPage />
+      <Where />
+    </MemoryRouter>
+  </ToastProvider>,
+);
+const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+const where = () => screen.getByTestId('where').textContent;
+const searchCalls = () => sb.current.rpc.mock.calls.filter(([name]) => name.startsWith('search_knowledge_objects'));
+
+beforeEach(() => {
+  localStorage.clear();
+  Element.prototype.scrollIntoView = () => {};
+  stubMatchMedia(() => false);
+  sb.current.rpc.mockReset();
+  sb.current.rpc.mockImplementation((name) =>
+    Promise.resolve({ data: name === 'count_knowledge_objects' ? 2 : name.startsWith('search_') ? OBJECTS : null, error: null }));
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('AllObjectsPage', () => {
+  it('is headed "All objects" with the object count', async () => {
+    mount();
+    expect(await screen.findByRole('heading', { level: 1, name: 'All objects' })).toBeInTheDocument();
+    expect(await screen.findByText('2 objects')).toBeInTheDocument();
+  });
+
+  it('key 3 shows the table, key 2 the gallery', async () => {
+    mount();
+    await screen.findAllByText('Alpha note');
+    fireEvent.keyDown(document, { key: '3' });
+    const table = await screen.findByRole('table');
+    const [check, ...headers] = within(table).getAllByRole('columnheader');
+    expect(within(check).getByRole('checkbox', { name: 'Select all on this page' })).toBeInTheDocument();
+    expect(headers.map((th) => th.textContent)).toEqual(['Title', 'Type', 'Status', 'Due', 'Updated']);
+    expect(screen.getByRole('radio', { name: 'Table' })).toHaveAttribute('aria-checked', 'true');
+
+    fireEvent.keyDown(document, { key: '2' });
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getByRole('radio', { name: 'Gallery' })).toHaveAttribute('aria-checked', 'true');
+    const gallery = screen.getByRole('list', { name: 'Knowledge objects' });
+    expect((await within(gallery).findAllByRole('listitem'))[0].tagName).toBe('ARTICLE');
+  });
+
+  it('"Due soon" is a pressed chip after a click, and the URL says due=soon', async () => {
+    mount();
+    await screen.findAllByText('Alpha note');
+    const chip = screen.getByRole('button', { name: 'Due soon' });
+    expect(chip).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(chip);
+    expect(screen.getByRole('button', { name: 'Due soon' })).toHaveAttribute('aria-pressed', 'true');
+    expect(where()).toContain('due=soon');
+  });
+
+  it('removing the active chip "Type: Note" updates the URL', async () => {
+    mount('/objects?type=note');
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove filter Type: Note' }));
+    expect(where()).not.toContain('type=note');
+    expect(screen.queryByRole('button', { name: 'Remove filter Type: Note' })).toBeNull();
+  });
+
+  it('?view=<id> applies that saved view\'s filters', async () => {
+    localStorage.setItem(SAVED_FILTERS_KEY, JSON.stringify([{ id: 'v1', name: 'Decisions', filters: { typeFilter: 'decision' } }]));
+    mount('/objects?view=v1');
+    expect(await screen.findByRole('button', { name: 'Remove filter Type: Decision' })).toBeInTheDocument();
+    await settle();
+    expect(searchCalls().at(-1)[1]).toMatchObject({ type_filter: 'decision' });
+  });
+
+  it('selecting 2 rows shows the bar "2 selected"', async () => {
+    mount();
+    await screen.findAllByText('Alpha note');
+    fireEvent.keyDown(document, { key: '3' });
+    await screen.findByRole('table');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Alpha note' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Beta decision' }));
+    expect(screen.getByRole('toolbar', { name: /Bulk actions/ })).toHaveTextContent('2 selected');
+  });
+
+  it('View → Compact sets the table density class', async () => {
+    mount();
+    await screen.findAllByText('Alpha note');
+    fireEvent.keyDown(document, { key: '3' });
+    const table = await screen.findByRole('table');
+    expect(table).not.toHaveClass('objects-table--compact');
+    fireEvent.click(screen.getByRole('button', { name: 'View' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Compact/ }));
+    expect(screen.getByRole('table')).toHaveClass('objects-table--compact');
+  });
+
+  it('"Export" opens the existing export dialog', async () => {
+    mount();
+    await screen.findAllByText('Alpha note');
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+    expect(await screen.findByRole('dialog', { name: 'Export filtered results' })).toBeInTheDocument();
+  });
+
+  it('"Save view…" stores the current filters as a saved view', async () => {
+    mount('/objects?type=note');
+    await screen.findByRole('button', { name: 'Remove filter Type: Note' });
+    fireEvent.click(screen.getByRole('button', { name: 'View' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Save view…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Save view' });
+    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Notes only' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    const saved = JSON.parse(localStorage.getItem(SAVED_FILTERS_KEY));
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({ name: 'Notes only', filters: { typeFilter: 'note' } });
+  });
+});

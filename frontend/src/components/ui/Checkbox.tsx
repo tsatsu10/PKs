@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react';
-import './Spinner.css'; // .ui-visually-hidden
 import './Checkbox.css';
 
 export interface CheckboxProps {

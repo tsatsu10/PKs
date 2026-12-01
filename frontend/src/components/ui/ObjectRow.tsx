@@ -12,7 +12,6 @@ export interface ObjectRowObject {
   updated_at: string;
   is_pinned?: boolean;
   link_count?: number;
-  shared?: boolean;
 }
 
 export interface ObjectRowProps {
@@ -50,7 +49,7 @@ export default function ObjectRow({ object, meta, selected = false, href, titleC
         <span className="ui-object-row-title" title={object.title}>{titleContent ?? object.title}</span>
         <span className="ui-object-row-meta">{text}</span>
       </span>
-      {object.is_pinned && <Pin size={14} aria-label="Pinned" className="ui-object-row-icon" />}
+      {object.is_pinned && <Pin size={14} role="img" aria-label="Pinned" className="ui-object-row-icon" />}
       {!!object.link_count && (
         <span className="ui-object-row-links">
           <Link2 size={14} aria-hidden="true" />

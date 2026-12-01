@@ -13,7 +13,7 @@ vi.mock('../features/shell/AppShell', async () => {
   return { default: () => <Outlet /> };
 });
 const stub = (name: string) => ({ default: () => <h1>{name}</h1> });
-vi.mock('../pages/Dashboard', () => stub('Dashboard'));
+vi.mock('../features/objects/AllObjectsPage', () => stub('All objects'));
 vi.mock('../pages/ObjectNew', () => stub('New object'));
 vi.mock('../pages/QuickCapture', () => stub('Quick capture'));
 vi.mock('../features/object/ObjectPage', () => stub('Object'));
@@ -70,13 +70,19 @@ describe('legacy redirects', () => {
 describe('home route', () => {
   it('sends dashboard filter links to /objects with the same query', async () => {
     renderAt('/?updated=7d&q=a');
-    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'All objects' })).toBeInTheDocument();
     expect(screen.getByTestId('where')).toHaveTextContent('/objects?updated=7d&q=a');
   });
 
-  it('stays on / without filters', async () => {
+  it.each(['view=v1', 'layout=table', 'domain=d1', 'tag=t1'])('sends /?%s to /objects', async (query) => {
+    renderAt(`/?${query}`);
+    expect(await screen.findByRole('heading', { name: 'All objects' })).toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent(`/objects?${query}`);
+  });
+
+  it('renders All objects on / until Home lands (Task 10)', async () => {
     renderAt('/');
-    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'All objects' })).toBeInTheDocument();
     expect(screen.getByTestId('where').textContent).toBe('/');
   });
 });
@@ -95,7 +101,7 @@ describe('new routes', () => {
     ['/settings', 'Settings'],
     ['/today', 'Journal'],
     ['/snippets', 'Paste bin'],
-    ['/objects', 'Dashboard'],
+    ['/objects', 'All objects'],
     ['/objects/new', 'New object'],
     ['/objects/abc', 'Object'],
   ])('%s renders %s', async (path, heading) => {

@@ -14,8 +14,7 @@
  * pks-dashboard-density, pks-dashboard-view, pks-onboarding-dismissed.
  */
 import { clearAllDrafts, DRAFT_OWNER_KEY } from './draftStorage';
-import { RUN_PROMPT_STORAGE_KEY } from '../constants';
-import { SAVED_FILTERS_KEY } from '../features/dashboard/lib/dashboardUtils';
+import { RUN_PROMPT_STORAGE_KEY, SAVED_FILTERS_KEY } from '../constants';
 
 /** Keys left in localStorage by deleted features (Pulse targets, main-menu deck). */
 export const ORPHANED_LOCAL_STORAGE_KEYS = ['pks-pulse-targets', 'pks-main-menu-deck'];

@@ -1,0 +1,161 @@
+.object-card-wrapper {
+  position: relative;
+  min-width: 0;
+  height: 100%;
+}
+
+/* The title link's ::after stretches over this box, so the whole card opens the object (A7). */
+.object-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid var(--pks-border-divider);
+  border-radius: var(--pks-radius-lg);
+  background: var(--pks-surface-card);
+  transition: border-color var(--pks-motion-fast) ease;
+}
+
+.object-card:hover,
+.object-card--selected { border-color: var(--pks-accent-primary); }
+
+.object-card-cover {
+  flex: 0 0 150px;
+  background-position: center;
+  background-size: cover;
+}
+
+.object-card-wrapper--compact .object-card-cover { flex-basis: 102px; }
+.object-card-cover[data-tone="0"] { background-image: linear-gradient(135deg, var(--pks-color-indigo-800), var(--pks-color-indigo-500)); }
+.object-card-cover[data-tone="1"] { background-image: linear-gradient(135deg, var(--pks-color-green-700), var(--pks-color-green-500)); }
+.object-card-cover[data-tone="2"] { background-image: linear-gradient(135deg, var(--pks-color-pink-700), var(--pks-color-pink-400)); }
+.object-card-cover[data-tone="3"] { background-image: linear-gradient(135deg, var(--pks-color-amber-700), var(--pks-color-amber-400)); }
+
+/* Above the stretched link. */
+.object-card-checkbox {
+  position: absolute;
+  z-index: 1;
+  top: var(--pks-space-3);
+  right: var(--pks-space-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--pks-size-min-target);
+  min-height: var(--pks-size-min-target);
+  border-radius: var(--pks-radius-sm);
+  background: var(--pks-surface-card);
+  cursor: pointer;
+}
+
+.object-card-checkbox input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--pks-accent-primary);
+  cursor: pointer;
+}
+
+/* Hidden until hover only where hover exists; always shown on touch (M8). */
+@media (hover: hover) {
+  .object-card-checkbox {
+    opacity: 0;
+    transition: opacity var(--pks-motion-fast) ease;
+  }
+
+  .object-card:hover .object-card-checkbox,
+  .object-card:focus-within .object-card-checkbox,
+  .object-card--selected .object-card-checkbox,
+  .object-card-checkbox.is-visible { opacity: 1; }
+}
+
+@media (pointer: coarse), (max-width: 768px) {
+  .object-card-checkbox {
+    min-width: var(--pks-size-touch-target);
+    min-height: var(--pks-size-touch-target);
+  }
+}
+
+.object-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--pks-space-3);
+  min-height: 0;
+  padding: var(--pks-space-5);
+}
+
+.object-card-type {
+  display: flex;
+  align-items: center;
+  gap: var(--pks-space-3);
+  min-width: 0;
+  color: var(--pks-text-muted);
+  font-size: var(--pks-text-size-xs);
+}
+
+.object-card-type-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.object-card-title {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pks-space-2);
+  margin: 0;
+  color: var(--pks-text-primary);
+  font-size: var(--pks-text-size-body-lg);
+  font-weight: var(--pks-text-weight-bold);
+  line-height: 1.3;
+}
+
+.object-card-pin {
+  flex-shrink: 0;
+  margin-top: var(--pks-space-1);
+  color: var(--pks-accent-link);
+}
+
+.object-card-link {
+  display: -webkit-box;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.object-card-link::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: '';
+}
+
+.object-card-link:focus-visible {
+  outline: 2px solid var(--pks-focus-ring);
+  outline-offset: 2px;
+}
+
+.object-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pks-space-3);
+  margin-top: auto;
+  color: var(--pks-text-muted);
+  font-size: var(--pks-text-size-sm);
+}
+
+@media (max-width: 768px) {
+  .object-card-cover { flex-basis: 92px; }
+  .object-card-body { gap: var(--pks-space-2); padding: var(--pks-space-4); }
+  .object-card-title { font-size: var(--pks-text-size-body); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .object-card,
+  .object-card-checkbox { transition: none; }
+}

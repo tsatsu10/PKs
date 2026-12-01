@@ -11,8 +11,7 @@ import {
   DRAFT_OWNER_KEY,
   DATA_OWNER_KEY,
 } from './userStorage';
-import { SAVED_FILTERS_KEY } from '../features/dashboard/lib/dashboardUtils';
-import { RUN_PROMPT_STORAGE_KEY } from '../constants';
+import { RUN_PROMPT_STORAGE_KEY, SAVED_FILTERS_KEY } from '../constants';
 import { setDraft, getDraft, DRAFT_KEYS } from './draftStorage';
 
 const DEVICE_KEYS = ['pks-theme', 'pks-sidebar-collapsed', 'pks-dashboard-density', 'pks-dashboard-view', 'pks-onboarding-dismissed'];

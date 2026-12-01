@@ -1,0 +1,142 @@
+.all-objects-main {
+  position: relative;
+  min-width: 0;
+}
+
+.all-objects .ui-page-header { margin-bottom: var(--pks-space-2); }
+
+/* Skip link (accessibility) */
+.all-objects-skip-link {
+  position: absolute;
+  top: -100px;
+  left: var(--pks-space-3);
+  z-index: 1000;
+  padding: var(--pks-space-3) var(--pks-space-5);
+  border-radius: var(--pks-radius-md);
+  background: var(--pks-accent-primary-strong);
+  color: var(--pks-text-on-accent);
+  font-weight: var(--pks-text-weight-medium);
+  text-decoration: none;
+}
+
+.all-objects-skip-link:focus {
+  top: var(--pks-space-3);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--pks-focus-ring);
+}
+
+.all-objects-subhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pks-space-4);
+  margin-bottom: var(--pks-space-5);
+}
+
+.all-objects-count {
+  margin: 0;
+  color: var(--pks-text-secondary);
+  font-size: var(--pks-text-size-body);
+}
+
+.objects-filter-row { margin-bottom: var(--pks-space-6); }
+
+.objects-filter-popover {
+  width: 560px;
+  max-width: min(560px, 92vw);
+}
+
+.objects-filter-popover .filter-panel {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.objects-save-view,
+.dashboard-modal-fields {
+  display: grid;
+  gap: var(--pks-space-4);
+  margin-bottom: var(--pks-space-5);
+}
+
+.objects-save-view-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--pks-space-3);
+}
+
+/* Getting started */
+.all-objects-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--pks-space-4);
+  margin-bottom: var(--pks-space-5);
+  padding: var(--pks-space-5) var(--pks-space-6);
+  border: 1px solid var(--pks-border-divider);
+  border-radius: var(--pks-radius-lg);
+  background: var(--pks-surface-card);
+}
+
+.all-objects-banner-title {
+  width: 100%;
+  margin: 0;
+  color: var(--pks-text-primary);
+  font-size: var(--pks-text-size-body-lg);
+  font-weight: var(--pks-text-weight-semibold);
+}
+
+.all-objects-banner-steps {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding-left: var(--pks-space-6);
+  color: var(--pks-text-secondary);
+  line-height: 1.6;
+}
+
+.all-objects-banner-steps a,
+.all-objects-banner-link {
+  color: var(--pks-accent-link);
+  text-decoration: none;
+}
+
+.all-objects-banner-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.all-objects-banner-steps a:hover,
+.all-objects-banner-link:hover { text-decoration: underline; }
+
+.all-objects-error {
+  margin-bottom: var(--pks-space-5);
+  padding: var(--pks-space-4) var(--pks-space-5);
+  border: 1px solid var(--pks-status-danger);
+  border-radius: var(--pks-radius-md);
+  background: var(--pks-status-danger-surface);
+  color: var(--pks-status-danger);
+}
+
+/* Gallery rows: the virtualizer sizes each row as a card plus the 16 gap below it. */
+.object-card-grid-row-wrap {
+  box-sizing: border-box;
+  padding-bottom: 16px;
+}
+
+.object-card-grid-row {
+  display: grid;
+  gap: 16px;
+  height: 100%;
+}
+
+@media (max-width: 768px) {
+  .all-objects .ui-page-actions { width: 100%; }
+  .object-card-grid-row { gap: 10px; }
+}

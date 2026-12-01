@@ -2,7 +2,6 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import type { LucideIcon } from 'lucide-react';
 import { ariaKeyshortcuts } from '../../lib/keyboardMap';
 import Kbd from './Kbd';
-import './Spinner.css'; // .ui-visually-hidden
 import './NavItem.css';
 
 export interface NavItemProps {

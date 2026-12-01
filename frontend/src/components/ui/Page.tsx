@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import './Page.css';
-import './Spinner.css'; // .ui-visually-hidden
 
 export interface PageProps {
   title: string;

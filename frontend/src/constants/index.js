@@ -75,6 +75,9 @@ export const AUDIT_ACTION_LIST = [
 /** SessionStorage key for "use prompt on object" flow from Prompt Bank */
 export const RUN_PROMPT_STORAGE_KEY = 'pks_run_prompt_template';
 
+/** localStorage: the user's saved views on All objects (per user; cleared on logout). */
+export const SAVED_FILTERS_KEY = 'pks-saved-filters';
+
 /** Run prompt providers (must match PROVIDERS in supabase/functions/run-prompt). */
 // The first entry is the server default (empty selection in Run prompt).
 export const AI_PROVIDERS = [
