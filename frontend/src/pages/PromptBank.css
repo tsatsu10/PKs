@@ -36,7 +36,7 @@
 
 .prompt-bank-sidebar {
   position: sticky;
-  top: 1rem;
+  top: calc(var(--pks-sticky-top) + 1rem);
 }
 
 .prompt-bank-tag-filters {

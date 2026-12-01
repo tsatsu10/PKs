@@ -47,7 +47,7 @@
   border-radius: 12px;
   padding: 1rem;
   position: sticky;
-  top: 1rem;
+  top: calc(var(--pks-sticky-top) + 1rem);
 }
 
 .paste-bin-muted {

@@ -2,7 +2,6 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useWindowListVirtualizer } from '../lib/useWindowListVirtualizer';
 import { useAuth } from '../context/AuthContext';
-import Breadcrumbs from '../components/Breadcrumbs';
 import DashboardFilterPanel from '../components/DashboardFilterPanel';
 import TypeMark from '../components/TypeMark';
 import QueryError from '../components/QueryError';
@@ -80,7 +79,6 @@ export default function Search() {
   return (
     <Page title="Search objects" width="narrow" className="search-page">
       <header className="search-header">
-        <Breadcrumbs items={[{ label: 'Search', to: '/search' }]} />
         <p className="search-desc">Search across titles, summary, content, and tags.</p>
         <form onSubmit={handleSubmit} className="search-form">
           <input

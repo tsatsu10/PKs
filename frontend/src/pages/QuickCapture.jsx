@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import Breadcrumbs from '../components/Breadcrumbs';
 import { useAuth } from '../context/AuthContext';
 import { getErrorMessage } from '../lib/errors';
 import { logAudit } from '../lib/audit';
@@ -81,7 +80,6 @@ export default function QuickCapture() {
 
   return (
     <Page title="Quick capture" width="narrow">
-      <Breadcrumbs items={[{ label: 'Dashboard', to: '/' }, { label: 'Quick capture' }]} />
       <p className="quick-capture-desc">Minimal capture: title + content. You can add details later.</p>
       <form onSubmit={handleSubmit} className="object-form object-form-quick">
         {error && <div className="object-form-error" role="alert">{error}</div>}

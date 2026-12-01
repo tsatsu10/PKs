@@ -1,6 +1,5 @@
 import { useState, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import Breadcrumbs from '../components/Breadcrumbs';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { useNotifyError } from '../lib/useNotifyError';
@@ -299,7 +298,6 @@ export default function Templates() {
 
   return (
     <Page title="Templates" actions={<Button variant="primary" onClick={() => guard(openNew)}><Plus size={16} aria-hidden="true" />New template</Button>}>
-      <Breadcrumbs items={[{ label: 'Dashboard', to: '/' }, { label: 'Templates' }]} />
       <p className="templates-hero-desc">
         Guided forms for creating knowledge objects. Pick a template when creating a new object to
         get a structured form.

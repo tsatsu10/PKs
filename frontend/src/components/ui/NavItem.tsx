@@ -37,8 +37,9 @@ export default function NavItem({ to, label, icon: Icon, shortcut, count, countL
       {!collapsed && shortcut && <span className="ui-nav-shortcut" aria-hidden="true"><Kbd keys={shortcut} /></span>}
       {hasCount && (
         <>
+          {/* The name keeps the real number; the pill caps at 99+. */}
           <span className="ui-visually-hidden">{`, ${count}${countLabel ? ` ${countLabel}` : ''}`}</span>
-          <span className="ui-nav-count" aria-hidden="true">{count}</span>
+          <span className="ui-nav-count" aria-hidden="true">{count > 99 ? '99+' : count}</span>
         </>
       )}
     </>

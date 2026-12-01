@@ -4,12 +4,6 @@
   margin-bottom: 1.5rem;
 }
 
-.search-header .breadcrumbs a,
-.search-header .breadcrumbs span {
-  color: var(--pks-text-muted);
-  font-size: 0.875rem;
-}
-
 .search-desc {
   font-size: 0.9375rem;
   color: var(--pks-text-muted);

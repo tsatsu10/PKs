@@ -43,4 +43,15 @@ describe('NavItem', () => {
     wrap(<NavItem to="/other" label="Other" icon={Bell} isActive={(p) => p === '/alerts'} />);
     expect(screen.getByRole('link', { name: 'Other' })).toHaveAttribute('aria-current', 'page');
   });
+
+  it('caps the visible count at 99+ and keeps the real number in the name', () => {
+    const { container } = wrap(<NavItem to="/alerts" label="Alerts" icon={Bell} count={1234} countLabel="unread" />);
+    expect(container.querySelector('.ui-nav-count')).toHaveTextContent('99+');
+    expect(screen.getByRole('link', { name: 'Alerts, 1234 unread' })).toBeTruthy();
+  });
+
+  it('shows 99 as is', () => {
+    const { container } = wrap(<NavItem to="/alerts" label="Alerts" icon={Bell} count={99} />);
+    expect(container.querySelector('.ui-nav-count')).toHaveTextContent(/^99$/);
+  });
 });

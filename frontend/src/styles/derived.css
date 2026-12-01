@@ -18,6 +18,8 @@
   --pks-layout-settings-nav: 220px;
   --pks-layout-mobile-gutter: 16px;
   --pks-layout-mobile-text-gutter: 20px;
+  /* Where sticky page parts stop: under the desktop top bar, at the top on mobile. */
+  --pks-sticky-top: 0px;
 
   /* Motion. */
   --pks-motion-fast: 90ms;
@@ -38,6 +40,10 @@
   --pks-shadow-float: 0 10px 28px color-mix(in srgb, var(--pks-color-slate-900) 12%, transparent);
   --pks-shadow-popover: 0 8px 24px color-mix(in srgb, var(--pks-color-slate-900) 12%, transparent);
   --pks-scrim: color-mix(in srgb, var(--pks-color-slate-900) 35%, transparent);
+}
+
+@media (min-width: 769px) {
+  :root { --pks-sticky-top: var(--pks-layout-topbar); }
 }
 
 @media (prefers-reduced-motion: reduce) {

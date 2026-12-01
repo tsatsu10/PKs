@@ -30,3 +30,12 @@ describe('Kbd alt', () => {
     expect(screen.queryByText('alt')).not.toBeInTheDocument();
   });
 });
+
+describe('Kbd shift', () => {
+  it('shows shift as ⇧', () => {
+    stubMatchMedia(() => false);
+    render(<Kbd keys={['mod', 'shift', 'Q']} />);
+    expect(screen.getByText('⇧')).toBeInTheDocument();
+    expect(screen.queryByText('shift')).not.toBeInTheDocument();
+  });
+});

@@ -1,7 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import Breadcrumbs from '../components/Breadcrumbs';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ui/Toaster';
 import { supabase } from '../lib/supabase';
@@ -229,7 +228,6 @@ export default function PromptBank() {
 
   return (
     <Page title="Prompt Bank" actions={<Button variant="primary" onClick={() => guard(openNew)}><Plus size={16} aria-hidden="true" />Save new prompt</Button>}>
-      <Breadcrumbs items={[{ label: 'Dashboard', to: '/' }, { label: 'Prompt Bank' }]} />
       <p className="prompt-bank-desc">
         Your library of prompts from different situations and use cases. Save them here, copy when you need them, or run one on a knowledge object.
       </p>

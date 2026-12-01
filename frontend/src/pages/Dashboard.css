@@ -96,7 +96,7 @@
   .dashboard-sidebar {
     display: block;
     position: sticky;
-    top: 1.5rem;
+    top: calc(var(--pks-sticky-top) + 1.5rem);
   }
 }
 

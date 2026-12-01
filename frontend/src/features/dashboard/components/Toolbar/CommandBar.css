@@ -1,6 +1,6 @@
 .command-bar {
   position: sticky;
-  top: 0;
+  top: var(--pks-sticky-top);
   z-index: 20;
   display: flex;
   flex-wrap: wrap;

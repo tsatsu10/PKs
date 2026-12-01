@@ -5,7 +5,6 @@ import { supabase } from '../lib/supabase';
 import { FILES_BUCKET, getStoragePath } from '../lib/storage';
 import { useToast } from '../components/ui/Toaster';
 import { useNotifyError } from '../lib/useNotifyError';
-import Breadcrumbs from '../components/Breadcrumbs';
 import TypeMark from '../components/TypeMark';
 import QueryError from '../components/QueryError';
 import LoadMore from '../components/LoadMore';
@@ -75,7 +74,6 @@ export default function Trash() {
   return (
     <Page title="Trash" width="narrow" className="trash-page">
       <header className="trash-header">
-        <Breadcrumbs items={[{ label: 'Trash', to: '/trash' }]} />
         <p className="trash-desc">Soft-deleted objects. Restore or permanently delete.</p>
       </header>
 

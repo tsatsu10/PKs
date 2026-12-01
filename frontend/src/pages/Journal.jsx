@@ -4,8 +4,8 @@ import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { useNotifyError } from '../lib/useNotifyError';
 import { useToast } from '../components/ui/Toaster';
-import Breadcrumbs from '../components/Breadcrumbs';
 import QueryError from '../components/QueryError';
+import { useSetCrumb } from '../features/shell/CrumbContext';
 import { useJournalMonth, useJournalDay, invalidateJournal } from '../data/journal';
 import './Journal.css';
 import Button from '../components/ui/Button';
@@ -53,6 +53,8 @@ export default function Journal() {
   const loadingDates = monthQ.isPending;
 
   const dayQ = useJournalDay(user?.id ?? null, view === 'entry' ? selectedDate : null);
+  // The top bar reads "Today / <date>" while a day is open.
+  useSetCrumb(view === 'entry' ? selectedDate : null);
   const loadingEntry = dayQ.isPending;
 
   // Seed the editable copy only when the date changes or the first successful load for that
@@ -127,7 +129,6 @@ export default function Journal() {
     return (
       <Page title="Journal" className="journal-page">
         <header className="journal-header">
-          <Breadcrumbs items={[{ label: 'Dashboard', to: '/' }, { label: 'Journal' }, { label: selectedDate ?? '' }]} />
           <div className="journal-header-actions">
             <Button className="journal-back-btn" onClick={backToCalendar}>
               ‹ Back to calendar
@@ -167,7 +168,6 @@ export default function Journal() {
   return (
     <Page title="Journal" className="journal-page">
       <header className="journal-header">
-        <Breadcrumbs items={[{ label: 'Dashboard', to: '/' }, { label: 'Journal' }]} />
         {!loadingDates && entryDates.size > 0 && (
           <span className="journal-header-meta">{entryDates.size} {entryDates.size === 1 ? 'entry' : 'entries'} this month</span>
         )}

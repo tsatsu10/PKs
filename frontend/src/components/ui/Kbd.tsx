@@ -1,7 +1,7 @@
 import { useMediaQuery } from '@mantine/hooks';
 import { altKey, modKey } from '../../lib/keyboardMap';
 
-const PLATFORM_KEYS: Record<string, string> = { mod: modKey, alt: altKey };
+const PLATFORM_KEYS: Record<string, string> = { mod: modKey, alt: altKey, shift: '⇧' };
 import './Kbd.css';
 
 export interface KbdProps {

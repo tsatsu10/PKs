@@ -1,9 +1,5 @@
 /* Settings page — aligned with app design system (index.css tokens, Dashboard rhythm) */
 
-.settings-header {
-  margin-bottom: var(--pks-space-7);
-}
-
 .settings-theme-toggle {
   display: flex;
   gap: var(--pks-space-3);

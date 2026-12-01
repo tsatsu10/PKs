@@ -1,7 +1,6 @@
 import { useState } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
-import Breadcrumbs from '../components/Breadcrumbs';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { SkeletonList } from '../components/Skeleton';
@@ -69,7 +68,6 @@ export default function Notifications() {
   return (
     <Page title="Notifications" width="narrow" className="notifications-page">
       <header className="notifications-header">
-        <Breadcrumbs items={[{ label: 'Dashboard', to: '/' }, { label: 'Notifications' }]} />
         <div className="notifications-toolbar">
           <select className="ui-select" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter notifications">
             <option value="all">All</option>

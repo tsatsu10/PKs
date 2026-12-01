@@ -2,10 +2,10 @@ import type { ReactNode } from 'react';
 import { useMediaQuery } from '@mantine/hooks';
 import { MOBILE_QUERY } from '../../breakpoints';
 import { MoreHorizontal, Pin } from 'lucide-react';
-import Breadcrumbs from '../../components/Breadcrumbs';
 import Button from '../../components/ui/Button';
 import IconButton from '../../components/ui/IconButton';
 import Popover from '../../components/ui/Popover';
+import { useSetCrumb } from '../shell/CrumbContext';
 import type { useObjectActions } from './hooks/useObjectActions';
 import type { ObjectRow } from './types';
 
@@ -24,12 +24,14 @@ type Props = {
 };
 
 /**
- * Breadcrumbs, the link-search slot and the action buttons. Editing happens in place (no Edit/Save).
+ * The link-search slot and the action buttons; the title goes to the top bar's crumbs.
+ * Editing happens in place (no Edit/Save).
  * At 768px and below (the app's mobile layout) the actions sit behind one "More actions" button, so the header stays one row (M6).
  */
 export default function Header({ object, isOwner, canEdit, canLink, linkSearch, actions, onToggleExport, onToggleShare, inert = false }: Props) {
   const { togglePin, pinning, duplicate, duplicating, remove, deleting, saveVersion, savingVersion } = actions;
   const narrow = useMediaQuery(MOBILE_QUERY, false, { getInitialValueInEffect: false });
+  useSetCrumb(object.title);
 
   const buttons = (after: () => void = () => {}) => {
     const run = (fn: () => void) => () => { fn(); after(); };
@@ -58,9 +60,6 @@ export default function Header({ object, isOwner, canEdit, canLink, linkSearch, 
 
   return (
     <header className={`object-detail-header${narrow ? '' : ' object-detail-header--sticky'}`} inert={inert}>
-      <div className="object-detail-header-left">
-        <Breadcrumbs items={[{ label: 'Dashboard', to: '/' }, { label: object.title || 'Object' }]} />
-      </div>
       {canLink && linkSearch}
       {narrow ? (
         <Popover label="More actions" align="end" trigger={(p) => <IconButton label="More actions" icon={MoreHorizontal} variant="secondary" {...p} />}>

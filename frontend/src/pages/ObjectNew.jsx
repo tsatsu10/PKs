@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
-import Breadcrumbs from '../components/Breadcrumbs';
 import { useAuth } from '../context/AuthContext';
 import { getErrorMessage } from '../lib/errors';
 import { logAudit } from '../lib/audit';
@@ -282,7 +281,6 @@ export default function ObjectNew() {
         {error && <div className="object-form-error" role="alert">{error}</div>}
 
         <header className="notion-form-header">
-          <Breadcrumbs items={[{ label: 'Dashboard', to: '/' }, { label: 'New' }]} />
           <div className="notion-form-toolbar">
             <Field label="Template">
               {(f) => (

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import Breadcrumbs from '../components/Breadcrumbs';
 import { useAuth } from '../context/AuthContext';
 import { AUDIT_ACTION_LIST } from '../constants';
 import { SkeletonList } from '../components/Skeleton';
@@ -27,7 +26,6 @@ export default function AuditLogs() {
   return (
     <Page title="Audit logs" width="narrow" className="audit-logs-page">
       <header className="audit-logs-header">
-        <Breadcrumbs items={[{ label: 'Dashboard', to: '/' }, { label: 'Audit logs' }]} />
         <p className="audit-logs-desc">History of key actions on your knowledge objects.</p>
         <div className="audit-logs-filters">
           <label className="ui-field">
