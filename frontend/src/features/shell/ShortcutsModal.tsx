@@ -19,6 +19,7 @@ export default function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
       title="Keyboard shortcuts"
       description="Press ? any time (not while typing). Esc to close."
       size="lg"
+      scrollableBody
     >
       <div className="app-shortcuts">
         {groups.map((group) => (

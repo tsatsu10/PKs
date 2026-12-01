@@ -48,6 +48,14 @@ describe('ShortcutsModal', () => {
     expect(runPrompt.querySelectorAll('kbd')).toHaveLength(3);
   });
 
+  it('has a scroll body a keyboard user can reach: focusable and named (axe scrollable-region-focusable, mobile)', () => {
+    stubMatchMedia((q) => q.includes('max-width'));
+    render(<ShortcutsModal open onClose={() => {}} />, { container: root });
+    const body = document.querySelector('.ui-dialog-body') as HTMLElement;
+    expect(body).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('region', { name: 'Keyboard shortcuts' })).toBe(body);
+  });
+
   it('closes on Escape', () => {
     const onClose = vi.fn();
     render(<ShortcutsModal open onClose={onClose} />, { container: root });

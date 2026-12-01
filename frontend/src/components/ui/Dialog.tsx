@@ -24,6 +24,8 @@ export interface DialogProps {
   icon?: ReactNode;
   initialFocusRef?: RefObject<HTMLElement | null>;
   footer?: ReactNode;
+  /** The body scrolls and holds nothing focusable: make it a labelled, focusable region so a keyboard user can scroll it. Leave off for forms. */
+  scrollableBody?: boolean;
   className?: string;
   children?: ReactNode;
 }
@@ -44,6 +46,7 @@ export default function Dialog({
   icon,
   initialFocusRef,
   footer,
+  scrollableBody = false,
   className,
   children,
 }: DialogProps) {
@@ -108,7 +111,11 @@ export default function Dialog({
               <IconButton label="Close" icon={X} onClick={() => onClose('close-button')} />
             </div>
           )}
-          <div ref={bodyRef} className="ui-dialog-body">{children}</div>
+          <div
+            ref={bodyRef}
+            className="ui-dialog-body"
+            {...(scrollableBody && { role: 'region', tabIndex: 0, 'aria-labelledby': titleId })}
+          >{children}</div>
           {footer && <div className="ui-dialog-footer">{footer}</div>}
         </div>
       </div>

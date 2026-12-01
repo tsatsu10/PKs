@@ -114,3 +114,15 @@ describe('Sheet', () => {
     expect(dialog).toHaveAttribute('data-detent', 'medium');
   });
 });
+
+describe('Sheet scrollableBody', () => {
+  it('makes the body a focusable region named by the title, only when asked', () => {
+    render(<Sheet open onClose={() => {}} title="Keys" scrollableBody>text</Sheet>, { container: root });
+    const body = document.querySelector('.ui-dialog-body') as HTMLElement;
+    expect(body).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('region', { name: 'Keys' })).toBe(body);
+    cleanup();
+    render(<Sheet open onClose={() => {}} title="Keys">text</Sheet>, { container: root });
+    expect(document.querySelector('.ui-dialog-body')).not.toHaveAttribute('tabindex');
+  });
+});

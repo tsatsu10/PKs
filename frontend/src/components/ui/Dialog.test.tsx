@@ -264,3 +264,10 @@ describe('Dialog with hidden content', () => {
     expect(document.activeElement).not.toBe(hidden);
   });
 });
+
+describe('Dialog scrollableBody', () => {
+  it('is off by default, so form bodies add no tab stop', () => {
+    render(<Dialog open onClose={() => {}} title="Form"><input aria-label="Name" /></Dialog>);
+    expect(document.querySelector('.ui-dialog-body')).not.toHaveAttribute('tabindex');
+  });
+});

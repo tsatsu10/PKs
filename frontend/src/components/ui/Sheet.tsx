@@ -27,6 +27,8 @@ export interface SheetProps {
   trailing?: ReactNode;
   /** false: no grabber, so the sheet keeps its detent and closes only by Escape, the scrim or the body's own control. */
   grabber?: boolean;
+  /** See DialogProps.scrollableBody. */
+  scrollableBody?: boolean;
   children?: ReactNode;
 }
 
@@ -49,6 +51,7 @@ export default function Sheet({
   leading,
   trailing,
   grabber = true,
+  scrollableBody = false,
   children,
 }: SheetProps) {
   const titleId = useId();
@@ -145,7 +148,13 @@ export default function Sheet({
               <IconButton label="Close" icon={X} onClick={() => onClose('close-button')} />
             </div>
           )}
-          <div ref={bodyRef} className="ui-dialog-body">{children}</div>
+          <div
+            ref={bodyRef}
+            className="ui-dialog-body"
+            {...(scrollableBody && { role: 'region', tabIndex: 0, 'aria-labelledby': titleId })}
+          >
+            {children}
+          </div>
         </div>
       </div>
     </ModalDepthContext.Provider>,
