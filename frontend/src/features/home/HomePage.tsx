@@ -1,5 +1,6 @@
 import { useAuth } from '../../context/AuthContext';
 import Page from '../../components/ui/Page';
+import { SkeletonList } from '../../components/Skeleton';
 import { useDashboardStats, useResumeObject } from '../../data/dashboard';
 import { useDueSoon, useDueTodayCount } from '../../data/dueSoon';
 import { browserTimeZone } from '../../lib/timezone';
@@ -35,6 +36,19 @@ export default function HomePage() {
   const due = useDueSoon(userId) as unknown as CardQueryState<DueSoonRow[]>;
   const dueToday = useDueTodayCount(userId, tz);
   const firstRun = (stats.data as { total?: number } | undefined)?.total === 0;
+  // Until the count is known, Home can't tell first run from the normal layout: a placeholder
+  // instead of one flashing into the other. Offline with nothing cached falls through to the cards.
+  const statsLoading = stats.data === undefined && stats.isPending && stats.fetchStatus === 'fetching';
+
+  if (statsLoading) {
+    return (
+      <Page title="Home" titleHidden width="wide" className="home">
+        <div role="status" aria-label="Loading Home">
+          <SkeletonList lines={4} />
+        </div>
+      </Page>
+    );
+  }
 
   if (firstRun) {
     return (

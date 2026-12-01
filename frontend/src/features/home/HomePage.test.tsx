@@ -12,6 +12,7 @@ vi.mock('../../lib/supabase', () => ({ supabase: {} }));
 type Q = { data: unknown; error: unknown; isPending: boolean; fetchStatus: 'idle' | 'fetching' | 'paused'; refetch: () => void };
 const ok = (data: unknown): Q => ({ data, error: null, isPending: false, fetchStatus: 'idle', refetch: () => {} });
 const pausedNoCache = (): Q => ({ data: undefined, error: null, isPending: true, fetchStatus: 'paused', refetch: () => {} });
+const loadingQ = (): Q => ({ data: undefined, error: null, isPending: true, fetchStatus: 'fetching', refetch: () => {} });
 
 const h = vi.hoisted(() => ({
   user: null as null | { id: string; displayName: string; timezone: string },
@@ -208,6 +209,39 @@ describe('HomePage', () => {
     unmount();
     mount();
     expect(screen.queryByRole('region', { name: 'Getting started' })).toBeNull();
+  });
+
+  it('while the object count loads, shows a placeholder: no first-run hero, no empty widgets, no "0 of 3"', () => {
+    h.q.stats = loadingQ();
+    h.q.page = loadingQ();
+    h.q.domains = loadingQ();
+    const { rerender } = mount();
+    expect(screen.getByRole('status', { name: 'Loading Home' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.queryByText('Capture your first thought')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Recent' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Due' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Getting started' })).toBeNull();
+    expect(screen.queryByText(/0 of 3/)).toBeNull();
+
+    // The count arrives as 0: the first-run hero, but the checklist waits for domains.
+    h.q.stats = ok({ total: 0 });
+    rerender(
+      <QueryClientProvider client={createTestQueryClient()}>
+        <MemoryRouter><HomePage /></MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByRole('status', { name: 'Loading Home' })).toBeNull();
+    expect(screen.getByText('Capture your first thought')).toBeInTheDocument();
+    expect(screen.queryByText(/0 of 3/)).toBeNull();
+  });
+
+  it('offline with no cached count, Home still renders its cards (no endless placeholder)', () => {
+    onlineManager.setOnline(false);
+    h.q.stats = pausedNoCache();
+    mount();
+    expect(screen.queryByRole('status', { name: 'Loading Home' })).toBeNull();
+    expect(card('Recent')).toBeInTheDocument();
   });
 
   it('has no serious or critical axe issues, with data and on first run', async () => {

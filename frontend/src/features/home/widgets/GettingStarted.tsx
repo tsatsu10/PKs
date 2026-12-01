@@ -7,7 +7,7 @@ import ProgressBar from '../../../components/ui/ProgressBar';
 import { useOnboardingProgress } from '../../../lib/onboardingProgress';
 import { useCapture } from '../../capture/CaptureContext';
 
-/** Device preference: the checklist was hidden (also read by All objects' Getting started). */
+/** Device preference: the checklist was hidden. */
 const DISMISSED_KEY = 'pks-onboarding-dismissed';
 
 const readDismissed = () => {
@@ -23,14 +23,15 @@ const STEPS: Step[] = [
 
 /**
  * Getting started: Capture, Organise, Run a prompt. Compact in Home's header (board 02), tall beside
- * the first-run hero (board 11). Hidden once dismissed or when every step is done.
+ * the first-run hero (board 11). Hidden once dismissed, until its data loads, and when every step is done.
  */
 export default function GettingStarted({ variant }: { variant: 'compact' | 'tall' }) {
   const progress = useOnboardingProgress();
   const { openCapture } = useCapture();
   const [dismissed, setDismissed] = useState(readDismissed);
   const done = STEPS.filter((s) => progress[s.id]).length;
-  if (dismissed || done === STEPS.length) return null;
+  // Not before the steps are known: no "0 of 3" while the count and domains load.
+  if (dismissed || !progress.ready || done === STEPS.length) return null;
 
   const dismiss = () => {
     try { localStorage.setItem(DISMISSED_KEY, 'true'); } catch { /* ignore */ }

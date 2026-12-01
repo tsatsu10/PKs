@@ -10,6 +10,8 @@ import { ONBOARDING_PROMPT_KEY } from '../constants';
  */
 export type OnboardingStep = 'prompt';
 export type OnboardingProgress = { capture: boolean; organise: boolean; prompt: boolean };
+/** `ready` is false until the object count and the domains have loaded (the steps aren't known yet). */
+export type OnboardingState = OnboardingProgress & { ready: boolean };
 
 const CHANGE_EVENT = 'pks-onboarding-change';
 
@@ -34,11 +36,12 @@ export function markOnboarding(step: OnboardingStep): void {
 }
 
 /** capture: any object exists; organise: any domain exists; prompt: a prompt has been run. */
-export function useOnboardingProgress(): OnboardingProgress {
+export function useOnboardingProgress(): OnboardingState {
   const { user } = useAuth() as { user: { id: string } | null };
   const stats = useDashboardStats(!!user);
   const domains = useDomains(user?.id ?? null);
   const prompt = useSyncExternalStore(subscribe, readPromptFlag, () => false);
   const total = Number((stats.data as { total?: unknown } | undefined)?.total ?? 0);
-  return { capture: total > 0, organise: (domains.data?.length ?? 0) > 0, prompt };
+  const ready = stats.data !== undefined && domains.data !== undefined;
+  return { capture: total > 0, organise: (domains.data?.length ?? 0) > 0, prompt, ready };
 }
