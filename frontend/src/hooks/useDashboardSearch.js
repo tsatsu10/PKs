@@ -23,6 +23,19 @@ export function createEmptyFiltersOverride() {
   };
 }
 
+/** The eight filter fields (no query), all empty. */
+export const NO_FILTERS = Object.freeze({
+  typeFilter: '', statusFilter: '', domainFilter: '', tagFilter: '', dateFrom: '', dateTo: '', dueFrom: '', dueTo: '',
+});
+
+/** The filter fields behind resolved RPC filters (from `resolveSearchRpcFilters`). */
+function filtersOfResolved(f) {
+  return {
+    typeFilter: f.typeF ?? '', statusFilter: f.statusF ?? '', domainFilter: f.domF ?? '', tagFilter: f.tagF ?? '',
+    dateFrom: f.dateFromF ?? '', dateTo: f.dateToF ?? '', dueFrom: f.dueFromF ?? '', dueTo: f.dueToF ?? '',
+  };
+}
+
 function pickFilter(key, filtersOverride, stateValue) {
   if (filtersOverride != null && key in filtersOverride) {
     const v = filtersOverride[key];
@@ -92,6 +105,11 @@ export function useDashboardSearch({ userId }) {
   // Filters of the last search that actually ran; paging and export reuse these, so
   // unapplied edits in the filter panel don't leak into page 2 or "export all matching".
   const [appliedRpcPayload, setAppliedRpcPayload] = useState(null);
+  // The filter fields behind appliedRpcPayload. The filter panel edits the fields above as a
+  // draft; chips, "has filters" and saved views follow these. The ref is current at once, so a
+  // caller can read what it just applied in the same event.
+  const [appliedFilters, setAppliedFilters] = useState(NO_FILTERS);
+  const appliedFiltersRef = useRef(NO_FILTERS);
   const [offset, setOffset] = useState(0);
   const [actionError, setError] = useState('');
 
@@ -154,15 +172,29 @@ export function useDashboardSearch({ userId }) {
   const runSearch = useCallback(
     (nextOffset = 0, queryOverride = null, filtersOverride = null) => {
       if (!userId) return;
-      const hasOverride = queryOverride != null || filtersOverride != null;
-      const payload = buildRpcPayload(
-        resolveSearchRpcFilters(filtersOverride, filterStateRef.current, queryOverride)
-      );
-      setAppliedRpcPayload((prev) => (nextOffset === 0 || hasOverride || !prev ? payload : prev));
+      const resolved = resolveSearchRpcFilters(filtersOverride, filterStateRef.current, queryOverride);
+      const filters = filtersOfResolved(resolved);
+      appliedFiltersRef.current = filters;
+      setAppliedFilters(filters);
+      setAppliedRpcPayload(buildRpcPayload(resolved));
       setOffset(nextOffset);
       setError('');
     },
     [userId]
+  );
+
+  /** Another page of the search that already ran: the panel's unapplied edits stay out of it. */
+  const showPageAt = useCallback(
+    (nextOffset) => {
+      if (!userId) return;
+      if (!appliedRpcPayload) {
+        runSearch(nextOffset);
+        return;
+      }
+      setOffset(nextOffset);
+      setError('');
+    },
+    [userId, appliedRpcPayload, runSearch]
   );
 
   const setObjects = useCallback(
@@ -178,12 +210,12 @@ export function useDashboardSearch({ userId }) {
       const p = Math.max(1, Math.floor(targetPage));
       if (totalCount != null) {
         const maxPage = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
-        runSearch((Math.min(p, maxPage) - 1) * PAGE_SIZE);
+        showPageAt((Math.min(p, maxPage) - 1) * PAGE_SIZE);
         return;
       }
-      runSearch((p - 1) * PAGE_SIZE);
+      showPageAt((p - 1) * PAGE_SIZE);
     },
-    [runSearch, totalCount]
+    [showPageAt, totalCount]
   );
 
   const clearFilters = useCallback(() => {
@@ -200,17 +232,9 @@ export function useDashboardSearch({ userId }) {
     runSearch(0, '', empty);
   }, [runSearch]);
 
-  const hasActiveFilters = Boolean(
-    searchQuery.trim()
-    || typeFilter
-    || statusFilter
-    || domainFilter
-    || tagFilter
-    || dateFrom
-    || dateTo
-    || dueFrom
-    || dueTo
-  );
+  // The search that ran (not the panel's draft) has a query or a filter.
+  const hasActiveFilters = Boolean(appliedRpcPayload?.search_query)
+    || Object.values(appliedFilters).some(Boolean);
 
   return {
     objects,
@@ -253,6 +277,8 @@ export function useDashboardSearch({ userId }) {
     createEmptyFiltersOverride,
     filterState,
     appliedRpcPayload,
+    appliedFilters,
+    appliedFiltersRef,
     retry: () => pageQ.refetch(),
     listError: pageQ.error,
   };

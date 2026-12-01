@@ -1,11 +1,9 @@
-import { Link } from 'react-router-dom';
 import { SkeletonList } from '../../components/Skeleton';
 import QueryError from '../../components/QueryError';
 import DashboardPagination from '../../components/DashboardPagination';
 import Page from '../../components/ui/Page';
 import Button from '../../components/ui/Button';
 import SegmentedControl from '../../components/ui/SegmentedControl';
-import { useCapture } from '../capture/CaptureContext';
 import { useDashboardPage } from './hooks/useDashboardPage';
 import { LinkedObjectsProvider } from './context/LinkedObjectsContext';
 import CommandBar from './components/Toolbar/CommandBar';
@@ -43,11 +41,10 @@ export default function AllObjectsPage() {
     searchInputRef, totalCount, totalPages, pageSize, hasActiveFilters, clearFilters, handlePageChange,
     viewMode, setViewMode, listDensity, setListDensity, savedViews, saveCurrentView, deleteSavedView,
     selectedIds, selectionMode, toggleSelect, selectAllOnPage, clearSelection, listScrollRef, listVirtualizer,
-    listScrollMargin, cardColumns, streamItems, showOnboarding, dismissOnboarding,
+    listScrollMargin, cardColumns, streamItems,
     setShowExportModal, setExportScope, setBulkModal, setBulkTagId, setBulkDomainId, setBulkStatus, setBulkType,
     domains, tags,
   } = page;
-  const { openCapture } = useCapture();
   const openExport = (scope) => { setExportScope(scope); setShowExportModal(true); };
   const pagination = (
     <DashboardPagination
@@ -124,7 +121,7 @@ export default function AllObjectsPage() {
         </>
       )}
     >
-      <div className="all-objects-main" aria-busy={loading}>
+      <div className={`all-objects-main${selectedIds.size > 0 ? ' all-objects-main--bulk' : ''}`} aria-busy={loading}>
         <div className="ui-visually-hidden" aria-live="polite" aria-atomic="true">
           {selectedIds.size > 0 ? `${plural(selectedIds.size)} selected` : ''}
         </div>
@@ -136,18 +133,6 @@ export default function AllObjectsPage() {
         </div>
 
         <ObjectsFilterRow page={page} />
-
-        {showOnboarding && (
-          <section className="all-objects-banner" aria-label="Getting started">
-            <h2 className="all-objects-banner-title">Getting started</h2>
-            <ol className="all-objects-banner-steps">
-              <li><Link to="/objects/new">Create your first object</Link> — a note or reference.</li>
-              <li>Use <strong>+ Filter</strong> to add a domain or tag without leaving this page.</li>
-              <li><button type="button" className="all-objects-banner-link" onClick={openCapture}>Try Quick capture</button> to capture a thought in seconds.</li>
-            </ol>
-            <Button size="sm" onClick={dismissOnboarding}>Got it</Button>
-          </section>
-        )}
 
         {listError ? (
           <QueryError what="your objects" error={listError} onRetry={retryList} />

@@ -115,6 +115,31 @@ describe('AllObjectsPage', () => {
     expect(screen.getByRole('toolbar', { name: /Bulk actions/ })).toHaveTextContent('2 selected');
   });
 
+  it('table rows carry no aria-selected (a plain <table>); the row checkbox says selected', async () => {
+    mount();
+    await screen.findAllByText('Alpha note');
+    fireEvent.keyDown(document, { key: '3' });
+    const table = await screen.findByRole('table');
+    const box = screen.getByRole('checkbox', { name: 'Select Alpha note' });
+    fireEvent.click(box);
+    expect(box).toBeChecked();
+    const row = box.closest('tr');
+    within(table).getAllByRole('row').forEach((tr) => expect(tr).not.toHaveAttribute('aria-selected'));
+    expect(row).toHaveAttribute('data-selected', 'true');
+  });
+
+  it('while the bulk bar shows, the page content gets room below it, so the bar never covers the pagination', async () => {
+    mount();
+    await screen.findAllByText('Alpha note');
+    const main = document.querySelector('.all-objects-main');
+    expect(main).not.toHaveClass('all-objects-main--bulk');
+    fireEvent.keyDown(document, { key: '3' });
+    await screen.findByRole('table');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Alpha note' }));
+    expect(screen.getByRole('toolbar', { name: /Bulk actions/ })).toBeInTheDocument();
+    expect(main).toHaveClass('all-objects-main--bulk');
+  });
+
   it('View → Compact sets the table density class', async () => {
     mount();
     await screen.findAllByText('Alpha note');
@@ -144,6 +169,94 @@ describe('AllObjectsPage', () => {
     const saved = JSON.parse(localStorage.getItem(SAVED_FILTERS_KEY));
     expect(saved).toHaveLength(1);
     expect(saved[0]).toMatchObject({ name: 'Notes only', filters: { typeFilter: 'note' } });
+  });
+
+  it('has no "Getting started" banner (Home has the onboarding checklist)', async () => {
+    mount();
+    await screen.findAllByText('Alpha note');
+    expect(screen.queryByRole('region', { name: 'Getting started' })).toBeNull();
+    expect(screen.queryByText('Getting started')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Got it' })).toBeNull();
+  });
+
+  describe('unapplied filter-panel edits', () => {
+    const openPanel = () => fireEvent.click(screen.getByRole('button', { name: '+ Filter' }));
+    const pickType = (value) => fireEvent.change(
+      within(screen.getByRole('dialog', { name: 'Filters' })).getByLabelText('Type'),
+      { target: { value } },
+    );
+    const escape = () => fireEvent.keyDown(screen.getByRole('dialog', { name: 'Filters' }), { key: 'Escape' });
+
+    it('a cancelled edit (Esc) shows no chip and never reaches a search, even after paging or typing', async () => {
+      sb.current.rpc.mockImplementation((name) =>
+        Promise.resolve({ data: name === 'count_knowledge_objects' ? 40 : name.startsWith('search_') ? OBJECTS : null, error: null }));
+      mount();
+      await screen.findAllByText('Alpha note');
+      await settle();
+      openPanel();
+      pickType('note');
+      escape();
+      expect(screen.queryByRole('dialog', { name: 'Filters' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Remove filter Type: Note' })).toBeNull();
+      expect(where()).not.toContain('type=');
+
+      fireEvent.click(screen.getAllByRole('button', { name: 'Page 2' })[0]);
+      await settle();
+      fireEvent.click(screen.getAllByRole('button', { name: 'Page 1' })[0]);
+      await settle();
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Search knowledge objects' }), { target: { value: 'alpha' } });
+      await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+
+      expect(searchCalls().some(([, args]) => args.search_query === 'alpha')).toBe(true);
+      searchCalls().forEach(([, args]) => expect(args.type_filter).toBeNull());
+      expect(screen.queryByRole('button', { name: 'Remove filter Type: Note' })).toBeNull();
+
+      // Reopened, the panel shows the applied filters, not the abandoned draft.
+      openPanel();
+      expect(within(screen.getByRole('dialog', { name: 'Filters' })).getByLabelText('Type')).toHaveValue('');
+    });
+
+    it('"Save view…" saves the applied filters, not a draft that was never applied', async () => {
+      mount('/objects?status=active');
+      await screen.findByRole('button', { name: 'Remove filter Status: Active' });
+      openPanel();
+      pickType('note');
+      fireEvent.click(screen.getByRole('button', { name: 'View' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Save view…' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Save view' });
+      fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Active' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+      const saved = JSON.parse(localStorage.getItem(SAVED_FILTERS_KEY));
+      expect(saved[0].filters).toMatchObject({ statusFilter: 'active', typeFilter: '' });
+    });
+
+    it('on a phone, closing the Sheet without Apply drops the draft', async () => {
+      stubMatchMedia((q) => q.includes('max-width: 768px'));
+      mount();
+      await screen.findAllByText('Alpha note');
+      openPanel();
+      pickType('note');
+      fireEvent.keyDown(screen.getByRole('dialog', { name: 'Filters' }), { key: 'Escape' });
+      await settle();
+      expect(screen.queryByRole('button', { name: 'Remove filter Type: Note' })).toBeNull();
+      openPanel();
+      expect(within(screen.getByRole('dialog', { name: 'Filters' })).getByLabelText('Type')).toHaveValue('');
+    });
+
+    it('Apply still applies the panel: chip, URL and search follow it', async () => {
+      mount();
+      await screen.findAllByText('Alpha note');
+      openPanel();
+      pickType('note');
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'Filters' })).getByRole('button', { name: 'Apply' }));
+      expect(screen.queryByRole('dialog', { name: 'Filters' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Remove filter Type: Note' })).toBeInTheDocument();
+      expect(where()).toContain('type=note');
+      await settle();
+      expect(searchCalls().at(-1)[1]).toMatchObject({ type_filter: 'note' });
+      openPanel();
+      expect(within(screen.getByRole('dialog', { name: 'Filters' })).getByLabelText('Type')).toHaveValue('note');
+    });
   });
 
   it('object links never carry ?runPrompt=, even with the old run-prompt key in sessionStorage', async () => {

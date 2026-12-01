@@ -17,7 +17,7 @@ const Row = memo(function Row({ obj, index, to, selected, onToggleSelect }) {
   const prefetch = usePrefetchObject();
   const due = obj.due_at ? dueState(obj.due_at) : null;
   return (
-    <tr data-object-index={index} aria-selected={selected}>
+    <tr data-object-index={index} data-selected={selected || undefined}>
       <td className="objects-table-check">
         <Checkbox checked={selected} onChange={() => onToggleSelect(obj.id)} label={`Select ${obj.title}`} labelHidden />
       </td>

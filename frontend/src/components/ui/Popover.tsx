@@ -15,6 +15,8 @@ export interface PopoverProps {
   /** Added to the panel, e.g. for a panel wider than the default. */
   className?: string;
   children: ReactNode | ((close: () => void) => ReactNode);
+  /** Called each time the panel closes, however it closed. */
+  onClose?: () => void;
 }
 
 /**
@@ -22,12 +24,19 @@ export interface PopoverProps {
  * trigger), on a pointerdown outside, and when focus leaves it. Escape is handled by a native
  * listener, and marked handled so an enclosing Dialog doesn't close too.
  */
-export default function Popover({ trigger, label, align = 'start', className, children }: PopoverProps) {
+export default function Popover({ trigger, label, align = 'start', className, children, onClose }: PopoverProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; });
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open) onCloseRef.current?.();
+    wasOpen.current = open;
+  }, [open]);
 
   useEffect(() => {
     const panel = panelRef.current;

@@ -32,7 +32,7 @@ export function useDashboardPage() {
     objects, loading, setError, searchQuery, setSearchQuery, typeFilter, setTypeFilter, statusFilter,
     setStatusFilter, domainFilter, setDomainFilter, tagFilter, setTagFilter, dateFrom, setDateFrom,
     dateTo, setDateTo, dueFrom, setDueFrom, dueTo, setDueTo, runSearch, domains, tags, page, goToPage,
-    appliedRpcPayload, retry,
+    appliedRpcPayload, appliedFilters, appliedFiltersRef, retry,
   } = search;
   const [, setSearchParams] = useSearchParams();
   const location = useLocation();
@@ -78,16 +78,15 @@ export function useDashboardPage() {
     return () => ro.disconnect();
   }, [viewMode, loading, objects.length]);
 
-  const [showOnboarding, setShowOnboarding] = useState(() => {
-    try { return localStorage.getItem('pks-onboarding-dismissed') !== 'true'; } catch { return false; }
-  });
-
   // The URL this page last wrote: its own mirror writes are not "navigation" and are not re-applied.
   const ownSearchRef = useRef(null);
 
-  /** Set some filters, run the search, and mirror the result to the URL. */
+  /**
+   * Set some filters on top of the applied ones (never the panel's unapplied draft), run the
+   * search, and mirror the result to the URL. The panel's Apply passes its draft as the patch.
+   */
   const applyFilters = useCallback((patch) => {
-    const next = { searchQuery, typeFilter, statusFilter, domainFilter, tagFilter, dateFrom, dateTo, dueFrom, dueTo, ...patch };
+    const next = { searchQuery, ...appliedFiltersRef.current, ...patch };
     setSearchQuery(next.searchQuery);
     setTypeFilter(next.typeFilter);
     setStatusFilter(next.statusFilter);
@@ -102,8 +101,7 @@ export function useDashboardPage() {
     ownSearchRef.current = searchOf(params);
     setSearchParams(params, { replace: true });
   }, [
-    searchQuery, typeFilter, statusFilter, domainFilter, tagFilter, dateFrom, dateTo, dueFrom, dueTo,
-    setSearchQuery, setTypeFilter, setStatusFilter, setDomainFilter, setTagFilter, setDateFrom, setDateTo,
+    searchQuery, appliedFiltersRef, setSearchQuery, setTypeFilter, setStatusFilter, setDomainFilter, setTagFilter, setDateFrom, setDateTo,
     setDueFrom, setDueTo, runSearch, setSearchParams,
   ]);
 
@@ -131,11 +129,30 @@ export function useDashboardPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- URL-driven filter sync only
   }, [user?.id, location.search]);
 
+  /** The panel's Apply: its draft becomes the applied filters. */
+  const applyFilterPanel = () => applyFilters({
+    typeFilter, statusFilter, domainFilter, tagFilter, dateFrom, dateTo, dueFrom, dueTo,
+  });
+
+  /** The panel closed without Apply: its draft goes back to the applied filters. */
+  const discardFilterEdits = useCallback(() => {
+    const f = appliedFiltersRef.current;
+    setTypeFilter(f.typeFilter);
+    setStatusFilter(f.statusFilter);
+    setDomainFilter(f.domainFilter);
+    setTagFilter(f.tagFilter);
+    setDateFrom(f.dateFrom);
+    setDateTo(f.dateTo);
+    setDueFrom(f.dueFrom);
+    setDueTo(f.dueTo);
+  }, [
+    appliedFiltersRef, setTypeFilter, setStatusFilter, setDomainFilter, setTagFilter, setDateFrom, setDateTo,
+    setDueFrom, setDueTo,
+  ]);
+
   const filterChips = useMemo(
-    () => buildFilterChips({
-      typeFilter, statusFilter, domainFilter, tagFilter, dateFrom, dateTo, dueFrom, dueTo, domains, tags, applyFilters,
-    }),
-    [typeFilter, statusFilter, domainFilter, tagFilter, dateFrom, dateTo, dueFrom, dueTo, domains, tags, applyFilters]
+    () => buildFilterChips({ ...appliedFilters, domains, tags, applyFilters }),
+    [appliedFilters, domains, tags, applyFilters]
   );
 
   const clearBulkSelection = bulk.clearSelection;
@@ -174,24 +191,19 @@ export function useDashboardPage() {
       searchDebounceInitialRef.current = false;
       return;
     }
-    const t = setTimeout(() => runSearch(0), SEARCH_DEBOUNCE_MS);
+    // The typed query with the applied filters: a draft in the filter panel stays out.
+    const t = setTimeout(() => runSearch(0, searchQuery, { ...appliedFiltersRef.current, searchQuery }), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [searchQuery, user?.id, runSearch]);
+  }, [searchQuery, user?.id, runSearch, appliedFiltersRef]);
 
   function handleSearchSubmit(e) {
     e.preventDefault();
     applyFilters({});
   }
 
-  const dismissOnboarding = () => {
-    try { localStorage.setItem('pks-onboarding-dismissed', 'true'); } catch (_e) { void _e; }
-    setShowOnboarding(false);
-  };
-
   function saveCurrentView(name) {
-    const view = saveView(name.trim() || 'Saved view', {
-      searchQuery, typeFilter, statusFilter, domainFilter, tagFilter, dateFrom, dateTo, dueFrom, dueTo,
-    });
+    // The applied filters, not an edit still open in the filter panel.
+    const view = saveView(name.trim() || 'Saved view', { searchQuery, ...appliedFiltersRef.current });
     addToast('success', `Saved "${view.name}"`);
   }
 
@@ -208,6 +220,8 @@ export function useDashboardPage() {
     retryList: retry,
     user,
     applyFilters,
+    applyFilterPanel,
+    discardFilterEdits,
     viewMode,
     setViewMode,
     listDensity,
@@ -224,8 +238,6 @@ export function useDashboardPage() {
     filterChips,
     handlePageChange,
     handleSearchSubmit,
-    showOnboarding,
-    dismissOnboarding,
     ...bulk,
   };
 }

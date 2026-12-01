@@ -23,14 +23,16 @@ function AddFilterChip(props) {
  */
 export default function ObjectsFilterRow({ page }) {
   const {
-    filterChips, applyFilters, clearFilters, domains, tags, createDomainInline, createTagInline,
-    typeFilter, setTypeFilter, statusFilter, setStatusFilter, domainFilter, setDomainFilter, tagFilter, setTagFilter,
+    filterChips, applyFilters, applyFilterPanel, discardFilterEdits, clearFilters, appliedFilters, domains, tags,
+    createDomainInline, createTagInline, typeFilter, setTypeFilter, statusFilter, setStatusFilter, domainFilter, setDomainFilter, tagFilter, setTagFilter,
     dateFrom, setDateFrom, dateTo, setDateTo, dueFrom, setDueFrom, dueTo, setDueTo,
   } = page;
   const mobile = useIsMobile();
   const [sheetOpen, setSheetOpen] = useState(false);
-  const dueSoon = isDueSoon({ dueFrom, dueTo });
-  const updated7d = isUpdated7d({ dateFrom, dateTo });
+  // The quick chips show the applied filters, not an edit still open in the panel.
+  const dueSoon = isDueSoon(appliedFilters);
+  const updated7d = isUpdated7d(appliedFilters);
+  const appliedDomain = appliedFilters.domainFilter;
 
   const panel = (close) => (
     <DashboardFilterPanel
@@ -44,7 +46,7 @@ export default function ObjectsFilterRow({ page }) {
       dueTo={dueTo} setDueTo={setDueTo}
       domains={domains} tags={tags}
       onCreateDomain={createDomainInline} onCreateTag={createTagInline}
-      onApply={() => { applyFilters({}); close(); }}
+      onApply={() => { applyFilterPanel(); close(); }}
       onClear={() => { clearFilters(); close(); }}
     />
   );
@@ -55,12 +57,12 @@ export default function ObjectsFilterRow({ page }) {
         {mobile ? (
           <>
             <AddFilterChip aria-haspopup="dialog" aria-expanded={sheetOpen} onClick={() => setSheetOpen(true)} />
-            <Sheet open={sheetOpen} onClose={() => setSheetOpen(false)} title="Filters" detent="large">
-              {panel(() => setSheetOpen(false))}
+            <Sheet open={sheetOpen} onClose={() => { setSheetOpen(false); discardFilterEdits(); }} title="Filters" detent="large">
+              {panel(() => { setSheetOpen(false); discardFilterEdits(); })}
             </Sheet>
           </>
         ) : (
-          <Popover label="Filters" className="objects-filter-popover" trigger={(p) => <AddFilterChip {...p} />}>
+          <Popover label="Filters" className="objects-filter-popover" onClose={discardFilterEdits} trigger={(p) => <AddFilterChip {...p} />}>
             {(close) => panel(close)}
           </Popover>
         )}
@@ -81,9 +83,9 @@ export default function ObjectsFilterRow({ page }) {
         {domains.slice(0, 8).map((d) => (
           <Chip
             key={d.id}
-            tone={domainFilter === d.id ? 'selected' : 'neutral'}
-            pressed={domainFilter === d.id}
-            onClick={() => applyFilters({ domainFilter: domainFilter === d.id ? '' : d.id })}
+            tone={appliedDomain === d.id ? 'selected' : 'neutral'}
+            pressed={appliedDomain === d.id}
+            onClick={() => applyFilters({ domainFilter: appliedDomain === d.id ? '' : d.id })}
           >
             {d.name}
           </Chip>

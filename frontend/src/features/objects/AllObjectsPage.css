@@ -3,6 +3,9 @@
   min-width: 0;
 }
 
+/* Room under the content for the floating bulk bar (24 + 52 tall, BulkActionRibbon.css) and a 16 gap. */
+.all-objects-main--bulk { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+
 .all-objects .ui-page-header { margin-bottom: var(--pks-space-2); }
 
 /* Skip link (accessibility) */
@@ -67,54 +70,6 @@
   gap: var(--pks-space-3);
 }
 
-/* Getting started */
-.all-objects-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--pks-space-4);
-  margin-bottom: var(--pks-space-5);
-  padding: var(--pks-space-5) var(--pks-space-6);
-  border: 1px solid var(--pks-border-divider);
-  border-radius: var(--pks-radius-lg);
-  background: var(--pks-surface-card);
-}
-
-.all-objects-banner-title {
-  width: 100%;
-  margin: 0;
-  color: var(--pks-text-primary);
-  font-size: var(--pks-text-size-body-lg);
-  font-weight: var(--pks-text-weight-semibold);
-}
-
-.all-objects-banner-steps {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  padding-left: var(--pks-space-6);
-  color: var(--pks-text-secondary);
-  line-height: 1.6;
-}
-
-.all-objects-banner-steps a,
-.all-objects-banner-link {
-  color: var(--pks-accent-link);
-  text-decoration: none;
-}
-
-.all-objects-banner-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  cursor: pointer;
-}
-
-.all-objects-banner-steps a:hover,
-.all-objects-banner-link:hover { text-decoration: underline; }
-
 .all-objects-error {
   margin-bottom: var(--pks-space-5);
   padding: var(--pks-space-4) var(--pks-space-5);
@@ -139,4 +94,6 @@
 @media (max-width: 768px) {
   .all-objects .ui-page-actions { width: 100%; }
   .object-card-grid-row { gap: 10px; }
+  /* The phone bar (M48) is about 112 tall, 12 above the bottom nav the layout already pads for. */
+  .all-objects-main--bulk { padding-bottom: 124px; }
 }
