@@ -5,6 +5,7 @@ import { useIsMobile } from '../../breakpoints';
 import { isTypingTarget } from '../../lib/keyboard';
 import IconButton from '../../components/ui/IconButton';
 import { CaptureProvider } from '../capture/CaptureContext';
+import SidebarPinnedViews from '../objects/SidebarPinnedViews';
 import { CrumbProvider } from './CrumbContext';
 import { PaletteProvider, usePalette } from './PaletteContext';
 import ShortcutsModal from './ShortcutsModal';
@@ -144,7 +145,12 @@ function AppFrame({ children }) {
         <span className="app-layout-sidebar-close">
           <IconButton label="Close menu" icon={X} onClick={closeMobileMenu} />
         </span>
-        <Sidebar collapsed={iconOnly} onToggleCollapsed={() => setCollapsed((c) => !c)} onOpenShortcuts={openShortcuts} />
+        <Sidebar
+          collapsed={iconOnly}
+          onToggleCollapsed={() => setCollapsed((c) => !c)}
+          onOpenShortcuts={openShortcuts}
+          pinnedViews={<SidebarPinnedViews collapsed={iconOnly} />}
+        />
       </aside>
       <div
         className={`app-layout-backdrop ${mobileMenuOpen ? 'app-layout-backdrop-visible' : ''}`}

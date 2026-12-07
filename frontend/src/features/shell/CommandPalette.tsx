@@ -139,6 +139,9 @@ export default function CommandPalette({ initialQuery = '', onClose }: CommandPa
   const settled = !searching || (debounced === term && !searchQ.isPending && !searchQ.isPlaceholderData);
   const noResults = trimmed !== '' && settled && (commandsOnly ? items.length === 0 : groups.length === 1);
 
+  // Objects were never searched offline, so "no matches" would be untrue.
+  const offlineTyped = !online && !commandsOnly;
+
   // The active option follows its item when results land or reorder; it falls back to the first
   // only when that item is gone. Typing a new query starts again from the first.
   const found = activeId === null ? -1 : items.findIndex((i) => i.id === activeId);
@@ -219,8 +222,14 @@ export default function CommandPalette({ initialQuery = '', onClose }: CommandPa
         {noResults && (
           <div className="app-palette-empty">
             <SearchX size={24} aria-hidden="true" />
-            <p className="app-palette-empty-title">No matches for “{commandsOnly ? term : trimmed}”</p>
-            <p className="app-palette-muted">Check the spelling, or try fewer words.</p>
+            {offlineTyped ? (
+              <p className="app-palette-empty-title">Search needs a connection. Showing commands only.</p>
+            ) : (
+              <>
+                <p className="app-palette-empty-title">No matches for “{commandsOnly ? term : trimmed}”</p>
+                <p className="app-palette-muted">Check the spelling, or try fewer words.</p>
+              </>
+            )}
           </div>
         )}
         <div id={listId} role="listbox" aria-label="Results">

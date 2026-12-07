@@ -242,6 +242,18 @@ describe('CommandPalette', () => {
     expect(screen.queryByRole('option', { name: /Search everything/ })).toBeNull();
   });
 
+  it('offline: a query that matches no command says search needs a connection, not "No matches"', async () => {
+    onlineManager.setOnline(false);
+    mount('/settings');
+    const input = openPalette();
+    type(input, 'zzzz');
+    await new Promise((r) => setTimeout(r, 200));
+    expect(screen.getByText('Search needs a connection. Showing commands only.')).toBeInTheDocument();
+    expect(screen.queryByText(/No matches for/)).toBeNull();
+    expect(screen.getByRole('option', { name: /Create / })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Filter All objects by / })).toBeInTheDocument();
+  });
+
   it('closing it refocuses the opener', async () => {
     mount('/settings');
     const trigger = screen.getByRole('button', { name: 'Search or run a command…' });

@@ -1,4 +1,5 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Fragment, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Check, ChevronLeft, ChevronRight, Keyboard, LogOut, Monitor, Moon, Plus, Sun, User } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -11,13 +12,14 @@ import { NAV_GROUPS, type NavItem as NavConfigItem } from '../../constants/navig
 import { NAV_ICONS } from '../../constants/icons';
 import { ariaKeyshortcuts } from '../../lib/keyboardMap';
 import { useCapture } from '../capture/CaptureContext';
-import '../../components/ui/Spinner.css'; // .ui-visually-hidden
 
 export interface SidebarProps {
   /** Icon only (56 px). Labels stay as accessible names. */
   collapsed?: boolean;
   onToggleCollapsed: () => void;
   onOpenShortcuts: () => void;
+  /** The "Pinned views" group, between the primary items and Library (AppLayout passes SidebarPinnedViews). */
+  pinnedViews?: ReactNode;
 }
 
 const CAPTURE_KEYS = ['mod', 'shift', 'Q'];
@@ -33,6 +35,12 @@ const THEMES: { id: ThemeChoice; label: string; icon: typeof Sun }[] = [
 ];
 
 function SidebarLink({ item, collapsed }: { item: NavConfigItem; collapsed: boolean }) {
+  const { search } = useLocation();
+  // On a pinned view (/objects?view=…) the view's own item is current, not All objects.
+  const onView = new URLSearchParams(search).has('view');
+  const isActive = item.id === 'settings'
+    ? isSettingsActive
+    : item.id === 'objects' ? (p: string) => (p === '/objects' || p.startsWith('/objects/')) && !onView : undefined;
   return (
     <li>
       <NavItem
@@ -42,18 +50,17 @@ function SidebarLink({ item, collapsed }: { item: NavConfigItem; collapsed: bool
         shortcut={item.shortcut}
         collapsed={collapsed}
         end={item.to === '/'}
-        isActive={item.id === 'settings' ? isSettingsActive : undefined}
+        isActive={isActive}
       />
     </li>
   );
 }
 
 /**
- * The app sidebar: logo, Capture, the primary items, the Library group, and the account menu.
- * Pinned views (Task 9) will sit between the two groups. The mobile drawer reuses it until the
- * mobile shell (Task 19).
+ * The app sidebar: logo, Capture, the primary items, pinned views, the Library group, and the
+ * account menu. The mobile drawer reuses it until the mobile shell (Task 19).
  */
-export default function Sidebar({ collapsed = false, onToggleCollapsed, onOpenShortcuts }: SidebarProps) {
+export default function Sidebar({ collapsed = false, onToggleCollapsed, onOpenShortcuts, pinnedViews }: SidebarProps) {
   const navigate = useNavigate();
   const { openCapture } = useCapture();
   const { user, logout } = useAuth() as { user: { email?: string; displayName?: string } | null; logout: () => void };
@@ -88,12 +95,15 @@ export default function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSh
       </Button>
       <nav className="app-sidebar-nav" aria-label="Main navigation">
         {NAV_GROUPS.map((group) => (
-          <div key={group.id} className="app-sidebar-group">
-            {group.label && <h2 className={textClass('app-sidebar-heading')}>{group.label}</h2>}
-            <ul className="app-sidebar-list">
-              {group.items.map((item) => <SidebarLink key={item.id} item={item} collapsed={collapsed} />)}
-            </ul>
-          </div>
+          <Fragment key={group.id}>
+            {group.id === 'library' && pinnedViews}
+            <div className="app-sidebar-group">
+              {group.label && <h2 className={textClass('app-sidebar-heading')}>{group.label}</h2>}
+              <ul className="app-sidebar-list">
+                {group.items.map((item) => <SidebarLink key={item.id} item={item} collapsed={collapsed} />)}
+              </ul>
+            </div>
+          </Fragment>
         ))}
       </nav>
       <div className="app-sidebar-footer">

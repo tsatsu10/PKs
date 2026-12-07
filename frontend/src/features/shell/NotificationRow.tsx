@@ -2,8 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Bell, FilePlus, Sparkles, type LucideIcon } from 'lucide-react';
 import type { NotificationRow as Notification } from '../../data/notifications';
-import { formatRelativeTime } from '../dashboard/lib/relativeTime';
-import '../../components/ui/Spinner.css'; // .ui-visually-hidden
+import { formatRelativeTime } from '../../lib/relativeTime';
 import './NotificationCenter.css';
 
 const ICONS: Record<string, LucideIcon> = { object_created: FilePlus, prompt_completed: Sparkles };

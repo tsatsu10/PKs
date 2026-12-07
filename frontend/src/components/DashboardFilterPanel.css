@@ -1,0 +1,17 @@
+.filter-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  align-items: end;
+  gap: var(--pks-space-4);
+  margin-bottom: var(--pks-space-5);
+  padding: var(--pks-space-5);
+  border: 1px solid var(--pks-border-divider);
+  border-radius: var(--pks-radius-xl);
+  background: var(--pks-surface-card);
+}
+
+.filter-panel-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--pks-space-3);
+}

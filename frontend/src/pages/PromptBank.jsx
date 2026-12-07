@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
@@ -7,24 +7,64 @@ import { supabase } from '../lib/supabase';
 import { useNotifyError } from '../lib/useNotifyError';
 import QueryError from '../components/QueryError';
 import { usePromptsList, invalidatePrompts } from '../data/prompts';
-import { OBJECT_TYPES, RUN_PROMPT_STORAGE_KEY } from '../constants';
+import { useSearchResults } from '../data/objects';
+import { emptyPayload } from '../data/payloads';
+import { OBJECT_TYPES, formatObjectTypeLabel } from '../constants';
 import { ClipboardList, MessageSquare, Plus, Trash2 } from 'lucide-react';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
 import Chip from '../components/ui/Chip';
+import Combobox from '../components/ui/Combobox';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import EmptyState from '../components/ui/EmptyState';
 import Field from '../components/ui/Field';
 import IconButton from '../components/ui/IconButton';
 import Input, { Textarea } from '../components/ui/Input';
 import Page from '../components/ui/Page';
+import Popover from '../components/ui/Popover';
 import Spinner from '../components/ui/Spinner';
 import './PromptBank.css';
+
+const SEARCH_DEBOUNCE_MS = 200;
+
+/**
+ * "Use on…": pick an object (searched as you type, limited to the prompt's types) and open it with
+ * this prompt ready to run (`?runPrompt=`, handled by the object page's useRunPrompt).
+ */
+function UseOnPicker({ template }) {
+  const navigate = useNavigate();
+  const [query, setQuery] = useState('');
+  const [debounced, setDebounced] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(query.trim()), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [query]);
+  const types = useMemo(() => template.applies_to_types ?? [], [template.applies_to_types]);
+  const payload = useMemo(() => ({
+    ...emptyPayload(),
+    search_query: debounced || null,
+    type_filter: types.length === 1 ? types[0] : null,
+  }), [debounced, types]);
+  const resultsQ = useSearchResults(payload, { keepPrevious: true });
+  const options = useMemo(() => (resultsQ.data?.pages ?? []).flat()
+    .filter((o) => !types.length || types.includes(o.type))
+    .map((o) => ({ value: o.id, label: o.title || 'Untitled', hint: formatObjectTypeLabel(o.type) })), [resultsQ.data, types]);
+  return (
+    <Combobox
+      label="Object"
+      options={options}
+      filter={false}
+      onQueryChange={setQuery}
+      placeholder="Search objects…"
+      emptyText={resultsQ.isPending ? 'Searching…' : 'No matching objects'}
+      onSelect={(id) => navigate(`/objects/${id}?runPrompt=${template.id}`)}
+    />
+  );
+}
 
 export default function PromptBank() {
   const { user } = useAuth();
   const { addToast } = useToast();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const notifyError = useNotifyError();
   const listQ = usePromptsList(user?.id ?? null);
@@ -127,19 +167,6 @@ export default function PromptBank() {
       addToast('success', 'Prompt copied to clipboard');
     } catch {
       addToast('error', 'Could not copy');
-    }
-  }
-
-  function handleUseOnObject(t) {
-    try {
-      sessionStorage.setItem(
-        RUN_PROMPT_STORAGE_KEY,
-        JSON.stringify({ id: t.id, name: t.name })
-      );
-      navigate('/');
-      addToast('success', `Open an object and use "Run prompt" to run "${t.name}"`);
-    } catch {
-      addToast('error', 'Could not set prompt');
     }
   }
 
@@ -282,7 +309,13 @@ export default function PromptBank() {
                     )}
                     <div className="prompt-bank-card-actions">
                       <Button size="sm" variant="ghost" onClick={() => handleCopyPrompt(t)}>Copy prompt</Button>
-                      <Button size="sm" variant="ghost" onClick={() => handleUseOnObject(t)}>Use on object</Button>
+                      <Popover
+                        label={`Use “${t.name}” on…`}
+                        className="prompt-bank-use-on"
+                        trigger={(p) => <Button size="sm" variant="ghost" {...p}>Use on…</Button>}
+                      >
+                        <UseOnPicker template={t} />
+                      </Popover>
                       <IconButton label={`Delete ${t.name}`} icon={Trash2} iconSize={16} onClick={() => setDeleteConfirmId(t.id)} />
                     </div>
                   </li>
@@ -361,7 +394,7 @@ export default function PromptBank() {
           ) : (
             <EmptyState
               icon={ClipboardList}
-              title={templates.length === 0 ? 'Save a prompt to get started.' : 'Select a prompt to edit, or use Copy / Use on object from the list.'}
+              title={templates.length === 0 ? 'Save a prompt to get started.' : 'Select a prompt to edit, or use Copy prompt / Use on… from the list.'}
             />
           )}
         </div>

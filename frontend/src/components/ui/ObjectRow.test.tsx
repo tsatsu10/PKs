@@ -26,6 +26,11 @@ describe('ObjectRow', () => {
     expect(screen.getByRole('link')).toHaveAttribute('aria-current', 'true');
   });
 
+  it('names the pin icon as an image', () => {
+    wrap(<ObjectRow object={{ ...base, is_pinned: true }} href="/o/1" />);
+    expect(screen.getByRole('img', { name: 'Pinned' })).toBeTruthy();
+  });
+
   it('without href is plain content, and titleContent replaces the title text', () => {
     wrap(<ObjectRow object={base} size="sm" titleContent={<mark>Hel</mark>} />);
     expect(screen.queryByRole('link')).toBeNull();

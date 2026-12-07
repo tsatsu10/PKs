@@ -1,7 +1,0 @@
-.dashboard-empty-chips {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--pks-space-3);
-  margin-top: var(--pks-space-4);
-}

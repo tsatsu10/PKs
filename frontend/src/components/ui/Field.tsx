@@ -1,5 +1,4 @@
 import { useId, type ReactNode } from 'react';
-import './Spinner.css'; // .ui-visually-hidden
 import './Field.css';
 
 export interface FieldIds {

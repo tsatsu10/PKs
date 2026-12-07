@@ -55,7 +55,7 @@ describe('eslint guardrails', { timeout: 30_000 }, () => {
   })
 
   it('stops components from importing features', async () => {
-    const code = "import x from '../features/dashboard/lib/keyboardMap'; export default x;"
+    const code = "import x from '../features/objects/lib/filterParams'; export default x;"
     expect(await lintText(code, 'src/components/Z.jsx')).toContain('no-restricted-imports')
     expect(await lintText(code, 'src/pages/Z.jsx')).not.toContain('no-restricted-imports')
   })
@@ -104,10 +104,10 @@ describe('css guardrails', { timeout: 60_000 }, () => {
   it('shows selection without hover on touch', () => {
     // M8: a selection checkbox may hide until hover only where hover exists.
     const files = [
-      'src/features/dashboard/components/DashboardObjectCard.css',
-      'src/features/dashboard/components/Views/StreamView.css',
-      'src/features/dashboard/components/Views/TableView.css',
-      'src/pages/Dashboard.css',
+      'src/features/objects/components/DashboardObjectCard.css',
+      'src/features/objects/components/Views/StreamView.css',
+      'src/features/objects/components/ObjectsTable.css',
+      'src/features/objects/AllObjectsPage.css',
     ]
     const bad: string[] = []
     for (const rel of files) {

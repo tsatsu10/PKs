@@ -10,7 +10,8 @@ import { resolveRunSelection, modelForProvider, isServerSelection } from '../../
 import { getErrorMessage } from '../../../lib/errors';
 import { useNotifyError } from '../../../lib/useNotifyError';
 import { useToast } from '../../../components/ui/Toaster';
-import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES, RUN_PROMPT_STORAGE_KEY, DEFAULT_AI_MODEL } from '../../../constants';
+import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES, DEFAULT_AI_MODEL } from '../../../constants';
+import { markOnboarding } from '../../../lib/onboardingProgress';
 import { useAiProviders } from '../../../data/settings';
 import { invalidateObjectLists } from '../../../data/objects';
 import type { ObjectRow, PromptTemplate, PromptRun, ListSetter, SetError } from '../types';
@@ -96,9 +97,6 @@ export function useRunPrompt({ object, userId, promptTemplates, setPromptRuns, s
     if (!template || !appliesTo(template, object.type)) return;
     setRunTemplateId(runPromptFromUrl);
     setShowRunPanel(true);
-    try {
-      sessionStorage.removeItem(RUN_PROMPT_STORAGE_KEY);
-    } catch (_e) { void _e; }
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       next.delete('runPrompt');
@@ -198,6 +196,7 @@ export function useRunPrompt({ object, userId, promptTemplates, setPromptRuns, s
       const outputText = data?.output ?? '';
       setRunOutput(outputText);
       setLastRun(data?.run ?? null);
+      markOnboarding('prompt');
       if (data?.run) {
         setPromptRuns((prev) => [{ id: data.run.id, prompt_template_id: runTemplateId || null, status: 'completed', output: outputText, created_at: data.run.created_at }, ...prev]);
       }

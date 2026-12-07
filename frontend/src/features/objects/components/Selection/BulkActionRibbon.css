@@ -1,0 +1,80 @@
+.bulk-action-ribbon {
+  position: fixed;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: var(--pks-space-4);
+  min-width: min(520px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  min-height: 52px;
+  box-sizing: border-box;
+  padding: 0 var(--pks-space-3) 0 var(--pks-space-5);
+  border: 1px solid var(--pks-border-subtle);
+  border-radius: var(--pks-radius-lg);
+  background: var(--pks-surface-sheet);
+  box-shadow: var(--pks-shadow-float);
+  transform: translateX(-50%);
+}
+
+.bulk-action-ribbon-count {
+  margin-right: var(--pks-space-3);
+  color: var(--pks-text-primary);
+  font-weight: var(--pks-text-weight-bold);
+  white-space: nowrap;
+}
+
+.bulk-action-ribbon-actions {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: var(--pks-space-1);
+  min-width: 0;
+}
+
+.bulk-action-ribbon-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--pks-space-3);
+  border: 0;
+  border-radius: var(--pks-radius-md);
+  background: none;
+  color: var(--pks-text-primary);
+  font: inherit;
+  font-size: var(--pks-text-size-body);
+  font-weight: var(--pks-text-weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.bulk-action-ribbon-action:hover { background: var(--pks-surface-raised); }
+.bulk-action-ribbon-action svg { display: none; }
+.bulk-action-ribbon-action--danger { margin-left: auto; color: var(--pks-status-danger); }
+
+/* M48: icon over label, 60 tall, above the bottom nav. */
+@media (max-width: 768px) {
+  .bulk-action-ribbon {
+    bottom: calc(12px + var(--mobile-nav-offset));
+    flex-wrap: wrap;
+    gap: var(--pks-space-2);
+    padding: var(--pks-space-3);
+    border-radius: var(--pks-radius-xl);
+  }
+
+  .bulk-action-ribbon-count { flex: 1; }
+  .bulk-action-ribbon-actions { order: 3; flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; }
+
+  .bulk-action-ribbon-action {
+    flex: 1 0 66px;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--pks-space-1);
+    min-height: 60px;
+    font-size: var(--pks-text-size-sm);
+  }
+
+  .bulk-action-ribbon-action svg { display: block; }
+  .bulk-action-ribbon-action--danger { margin-left: 0; }
+}

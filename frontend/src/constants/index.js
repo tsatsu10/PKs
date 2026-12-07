@@ -72,8 +72,11 @@ export const AUDIT_ACTION_LIST = [
   'export_run',
 ];
 
-/** SessionStorage key for "use prompt on object" flow from Prompt Bank */
-export const RUN_PROMPT_STORAGE_KEY = 'pks_run_prompt_template';
+/** localStorage: set once the user has run a prompt (Home's Getting started; per user). */
+export const ONBOARDING_PROMPT_KEY = 'pks-onboarding-prompt';
+
+/** localStorage: the user's saved views on All objects (per user; cleared on logout). */
+export const SAVED_FILTERS_KEY = 'pks-saved-filters';
 
 /** Run prompt providers (must match PROVIDERS in supabase/functions/run-prompt). */
 // The first entry is the server default (empty selection in Run prompt).
