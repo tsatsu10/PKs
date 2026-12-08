@@ -141,7 +141,7 @@ export default function ProfileSection() {
       <Card className="settings-card">
         <div className="settings-profile-head">
           <Avatar name={accountName(user)} email={user?.email} size={64} />
-          <p className="settings-profile-name">{user?.displayName || user?.email}</p>
+          <p className="settings-profile-name">{accountName(user)}</p>
         </div>
         {profileError && <div className="ui-page-error" role="alert">{profileError}</div>}
         <form onSubmit={saveProfile}>

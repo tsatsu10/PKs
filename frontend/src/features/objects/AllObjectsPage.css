@@ -80,5 +80,12 @@
   .all-objects-selected + .ui-button { color: var(--pks-accent-link); }
 }
 
-/* A long press selects (M48): no link callout on top. */
-[data-object-index] { -webkit-touch-callout: none; }
+/* Touch, pressing or selecting (M48): a long press picks rows, not text or a link callout. */
+@media (pointer: coarse) {
+  .all-objects-pressing [data-object-index],
+  .all-objects-main--bulk [data-object-index] {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}

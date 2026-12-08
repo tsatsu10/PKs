@@ -303,9 +303,12 @@ describe('AllObjectsPage', () => {
       expect(where()).toBe('/objects');
       expect(screen.getByText('2 selected', { selector: '.all-objects-selected' })).toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      // Cancel goes away with the selection: focus lands on the page heading, not <body>.
+      const cancel = screen.getByRole('button', { name: 'Cancel' });
+      cancel.focus();
+      fireEvent.click(cancel);
       expect(screen.queryByRole('toolbar', { name: /Bulk actions/ })).toBeNull();
-      expect(screen.getByRole('heading', { level: 1, name: 'All objects' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1, name: 'All objects' })).toHaveFocus();
       expect(screen.getByTestId('capture-bar')).toHaveTextContent('shown');
     });
 
@@ -331,6 +334,20 @@ describe('AllObjectsPage', () => {
       fireEvent.pointerDown(link, { pointerType: 'mouse', clientX: 20, clientY: 20 });
       await hold(520);
       expect(screen.queryByRole('toolbar', { name: /Bulk actions/ })).toBeNull();
+      fireEvent.pointerUp(link, { pointerType: 'mouse' });
+      fireEvent.click(link, { detail: 1 });
+      expect(where()).toBe('/objects/o1');
+    });
+
+    it('while selecting, Enter on a row (a click with detail 0) still opens it', async () => {
+      mountPhone();
+      const link = await rowLink('Alpha note');
+      fireEvent.pointerDown(link, { pointerType: 'touch', clientX: 20, clientY: 20 });
+      await hold(520);
+      fireEvent.pointerUp(link, { pointerType: 'touch' });
+      expect(screen.getByText('1 selected', { selector: '.all-objects-selected' })).toBeInTheDocument();
+      fireEvent.click(await rowLink('Beta decision'), { detail: 0 });
+      expect(where()).toBe('/objects/o2');
     });
   });
 

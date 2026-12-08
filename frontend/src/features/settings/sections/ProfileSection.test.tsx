@@ -42,6 +42,12 @@ describe('ProfileSection', () => {
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue(LONG_NAME);
   });
 
+  it("with no display name, the name is the email's local part, as on every avatar (accountName)", () => {
+    auth.user = { ...auth.user, displayName: '  ' };
+    renderSection();
+    expect(screen.getByText('ana', { selector: '.settings-profile-name' })).toBeInTheDocument();
+  });
+
   it('the email is read-only and says when it is confirmed', () => {
     renderSection();
     const email = screen.getByRole('textbox', { name: 'Email' });

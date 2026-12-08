@@ -171,6 +171,12 @@ describe('Templates', () => {
       expect(scrollIntoView.mock.contexts[0]).toBe(detail);
     });
 
+    it('the detail is focusable by script only (tabIndex -1 from the markup, before any focus request)', async () => {
+      renderPage();
+      openFirst();
+      expect(screen.getByRole('region', { name: 'Meeting note' })).toHaveAttribute('tabindex', '-1');
+    });
+
     it('on mobile, New template moves to the editor too', async () => {
       stubMatchMedia(() => true);
       const scrollIntoView = vi.fn();

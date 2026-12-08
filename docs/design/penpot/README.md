@@ -92,7 +92,7 @@ Nav config marks tabs with `mobileTab`, so later phases can swap Inbox and Ask i
 
 | Board | Status | Where / note |
 |---|---|---|
-| M01 Sign in | ✓ | `/login` (T18 fit, T21 pass) |
+| M01 Sign in | ✓ | `/login` (T18 fit, T21 code pass; screens check pending) |
 | M02 Home | ✓ | `/` with tab bar, capture bar, avatar → You (T19) |
 | M03 Search | ✓ | the Search circle opens the palette (T19); `/search` stays |
 | M04 Object page | ✓ | top bar, toolbar (T20) |
@@ -101,7 +101,7 @@ Nav config marks tabs with `mobileTab`, so later phases can swap Inbox and Ask i
 | M07 Inbox | deferred | phase 3 / 4 |
 | M08 Inbox sort sheet | deferred | phase 3 / 4 (swipe actions with it) |
 | M09 Ask | deferred | phase 4 |
-| M10 Today | ✓ | `/today` (T18, T21 pass) |
+| M10 Today | ✓ | `/today` (T18, T21 code pass; screens check pending) |
 | M11 You | ✓ | `/you` (T19) |
 | M12 Create account | ✓ | fit check (T18) |
 | M13 Email confirmation | ✓ | fit check (T18) |
@@ -116,27 +116,27 @@ Nav config marks tabs with `mobileTab`, so later phases can swap Inbox and Ask i
 | M22 Share sheet | ✓ | T20 |
 | M23 Edit conflict | ✓ | conflict banner (T14, T20) |
 | M24 Files & export | ✓ | More → Files sheet (T20) |
-| M25 Snippets | ✓ | `/snippets` (T18, T21 pass); language chips deferred (phase 3) |
-| M26 Saved view, list | ✓ | `/objects` List (T9, T21 pass) |
+| M25 Snippets | ✓ | `/snippets` (T18, T21 code pass; screens check pending); language chips deferred (phase 3) |
+| M26 Saved view, list | ✓ | `/objects` List (T9, T21 code pass; screens check pending) |
 | M27 Saved view, board | deferred | phase 5 |
 | M28 Saved view, calendar | deferred | phase 5 |
-| M29 Saved view, gallery | ✓ | `/objects` Gallery (T9, T21 pass) |
+| M29 Saved view, gallery | ✓ | `/objects` Gallery (T9, T21 code pass; screens check pending) |
 | M30 Review | deferred | phase 5 |
 | M31 Graph | deferred | phase 2 |
-| M32 Prompts | ✓ | `/prompts` (T18, T21 pass) |
-| M33 Trash | ✓ | `/trash` (T18, T21 pass); Empty trash deferred (phase 0c) |
-| M34 Domains & tags | ✓ | `/settings/domains-tags` (T16, T21 pass) |
+| M32 Prompts | ✓ | `/prompts` (T18, T21 code pass; screens check pending) |
+| M33 Trash | ✓ | `/trash` (T18, T21 code pass; screens check pending); Empty trash deferred (phase 0c) |
+| M34 Domains & tags | ✓ | `/settings/domains-tags` (T16, T21 code pass; screens check pending) |
 | M35 Shared with me | deferred | phase 6 |
 | M36 Object types | deferred | phase 1 / 5 |
-| M37 Profile | ✓ | `/settings/profile` (T16, T21 pass) |
-| M38 AI & usage | ✓ | `/settings/ai` (T16, T21 pass); usage meters deferred (phase 4) |
-| M39 Appearance | ✓ | `/settings/appearance` (T16, T21 pass) |
+| M37 Profile | ✓ | `/settings/profile` (T16, T21 code pass; screens check pending) |
+| M38 AI & usage | ✓ | `/settings/ai` (T16, T21 code pass; screens check pending); usage meters deferred (phase 4) |
+| M39 Appearance | ✓ | `/settings/appearance` (T16, T21 code pass; screens check pending) |
 | M40 Notifications & capture settings | deferred | phase 3 |
-| M41 Import wizard | ✓ | `/settings/data/import` (T17, T21 pass) |
-| M42 Integrations | ✓ | `/settings/integrations` (T17, T21 pass) |
-| M43 Activity log | ✓ | `/settings/activity` (T17, T21 pass) |
+| M41 Import wizard | ✓ | `/settings/data/import` (T17, T21 code pass; screens check pending) |
+| M42 Integrations | ✓ | `/settings/integrations` (T17, T21 code pass; screens check pending) |
+| M43 Activity log | ✓ | `/settings/activity` (T17, T21 code pass; screens check pending) |
 | M44 Connected apps | deferred | phase 1 / 6 |
-| M45 App states | ✓ | global (T8, T21 pass) |
+| M45 App states | ✓ | global (T8, T21 code pass; screens check pending) |
 | M46 Comments & co-editing | deferred | phase 6 |
 | M47 Canvas | deferred | phase 6 |
 | M48 Bulk select | ✓ | mapped to `/objects` (T21): a 500 ms press on a row selects it; "N selected · Cancel"; the bulk bar replaces the capture bar |

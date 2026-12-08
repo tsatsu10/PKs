@@ -3,18 +3,20 @@ import { useEffect, useRef } from 'react';
 const HOLD_MS = 500;
 /** Further than this, the finger is scrolling, not pressing. */
 const MOVE_PX = 10;
+/** On the element around the rows while a press is pending: no text selection or link callout. */
+const PRESSING = 'all-objects-pressing';
 
 const rowOf = (target) => target.closest?.('[data-object-index]') ?? null;
 
 /**
  * Selection by touch (M48), for the handlers of the element around the rows (each row carries
  * data-object-index, its place in `objects`, in all three layouts):
- * - a 500 ms press on a row selects it, which starts selection mode; moving, lifting or a
- *   cancelled pointer (the browser scrolling) before then leaves it a tap;
+ * - a 500 ms press on a row selects it, which starts selection mode; moving, lifting, a
+ *   cancelled pointer (the browser scrolling) or a second finger before then leaves it a tap;
  * - the click that ends the press is swallowed, so the row doesn't open;
  * - while selecting, a tap on a row adds or removes it instead of opening it.
  * A mouse keeps its clicks and text selection, and keyboard users keep the row checkboxes and
- * the list keys: none of this applies to them.
+ * the list keys: a click with detail 0 (Enter, a screen reader) is never taken.
  */
 export function useLongPressSelect({ objects, selectedIds, toggleSelect }) {
   const press = useRef(null);
@@ -22,39 +24,54 @@ export function useLongPressSelect({ objects, selectedIds, toggleSelect }) {
   const touch = useRef(false);
 
   const cancel = () => {
-    if (press.current) clearTimeout(press.current.timer);
+    if (!press.current) return;
+    clearTimeout(press.current.timer);
+    press.current.el.classList.remove(PRESSING);
     press.current = null;
   };
   useEffect(() => cancel, []);
 
   const onPointerDown = (e) => {
-    cancel();
     fired.current = false;
+    if (press.current) {
+      cancel();
+      return;
+    }
     touch.current = e.pointerType !== 'mouse';
     const obj = touch.current ? objects[Number(rowOf(e.target)?.dataset.objectIndex)] : null;
     if (!obj) return;
+    const el = e.currentTarget;
     const timer = setTimeout(() => {
-      press.current = null;
+      cancel();
       fired.current = true;
       if (!selectedIds.has(obj.id)) toggleSelect(obj.id);
     }, HOLD_MS);
-    press.current = { timer, x: e.clientX, y: e.clientY };
+    el.classList.add(PRESSING);
+    press.current = { timer, el, id: e.pointerId, x: e.clientX, y: e.clientY };
   };
 
   const onPointerMove = (e) => {
     const p = press.current;
-    if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > MOVE_PX) cancel();
+    if (p && p.id === e.pointerId && Math.hypot(e.clientX - p.x, e.clientY - p.y) > MOVE_PX) cancel();
+  };
+
+  // Only the pressing pointer ends the press.
+  const onPointerEnd = (e) => {
+    if (press.current?.id === e.pointerId) cancel();
   };
 
   const onClickCapture = (e) => {
+    // detail 0: a click from the keyboard or a screen reader, which opens the row as before.
+    const fromPointer = e.detail > 0;
     if (fired.current) {
       fired.current = false;
-      e.preventDefault();
-      e.stopPropagation();
-      return;
+      if (fromPointer) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
     }
-    // detail 0: a click from the keyboard, which opens the row as before.
-    if (selectedIds.size === 0 || !touch.current || e.detail === 0 || e.target.closest('input, label')) return;
+    if (selectedIds.size === 0 || !touch.current || !fromPointer || e.target.closest('input, label')) return;
     const obj = objects[Number(rowOf(e.target)?.dataset.objectIndex)];
     if (!obj) return;
     e.preventDefault();
@@ -67,5 +84,5 @@ export function useLongPressSelect({ objects, selectedIds, toggleSelect }) {
     if (press.current || fired.current) e.preventDefault();
   };
 
-  return { onPointerDown, onPointerMove, onPointerUp: cancel, onPointerCancel: cancel, onClickCapture, onContextMenu };
+  return { onPointerDown, onPointerMove, onPointerUp: onPointerEnd, onPointerCancel: onPointerEnd, onClickCapture, onContextMenu };
 }

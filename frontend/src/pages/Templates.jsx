@@ -65,7 +65,6 @@ export default function Templates() {
       const detail = nameRef.current?.closest('.templates-detail');
       if (!detail) return;
       detail.scrollIntoView?.({ block: 'start' });
-      detail.tabIndex = -1;
       detail.focus();
     });
   }, [focusRequest]);
@@ -363,6 +362,7 @@ export default function Templates() {
             as="section"
             titleLevel={2}
             className="templates-detail"
+            tabIndex={-1}
             title={current?.name ?? 'New template'}
             actions={current && (
               <>

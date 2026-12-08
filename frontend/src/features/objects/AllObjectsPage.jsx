@@ -54,6 +54,11 @@ export default function AllObjectsPage() {
   const selecting = selectedIds.size > 0;
   const mobileSelecting = useIsMobile() && selecting;
   useReplaceCaptureBar(selecting);
+  // Cancel goes away with the selection: focus moves to the page heading (it stays mounted) first.
+  const cancelSelection = (e) => {
+    e.currentTarget.closest('.ui-page')?.querySelector('h1')?.focus();
+    clearSelection();
+  };
   const pagination = (
     <DashboardPagination
       page={page.page}
@@ -114,7 +119,7 @@ export default function AllObjectsPage() {
       actions={mobileSelecting ? (
         <>
           <p className="all-objects-selected">{selectedIds.size} selected</p>
-          <Button variant="ghost" onClick={clearSelection}>Cancel</Button>
+          <Button variant="ghost" onClick={cancelSelection}>Cancel</Button>
         </>
       ) : (
         <>
