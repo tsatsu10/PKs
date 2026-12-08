@@ -72,9 +72,10 @@ export abstract class QueueCore {
   hasUnsentEdits = () => this.hasUnsent();
   baseRevision = () => this.base;
 
-  protected setState(status: SaveStatus, message: string | null = null) {
+  /** `retryAt` only comes with a backoff timer; any other state change drops it. */
+  protected setState(status: SaveStatus, message: string | null = null, retryAt?: number) {
     if (this.fade) { clearTimeout(this.fade); this.fade = null; }
-    this.state = { status, message };
+    this.state = retryAt === undefined ? { status, message } : { status, message, retryAt };
     this.listeners.forEach((l) => l());
   }
 
@@ -217,7 +218,7 @@ export abstract class QueueCore {
   private retryLater() {
     const delay = RETRY_DELAYS_MS[Math.min(this.retryCount, RETRY_DELAYS_MS.length - 1)];
     this.retryCount += 1;
-    this.setState('retrying');
+    this.setState('retrying', null, Date.now() + delay);
     this.stopRetry();
     this.retryTimer = setTimeout(() => { this.retryTimer = null; this.send(); }, delay);
   }

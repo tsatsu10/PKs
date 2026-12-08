@@ -1,8 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { stubMatchMedia } from '../../test/matchMedia';
-import Header from './Header';
+import Header, { HeaderActions } from './Header';
 import LinkSearch from './LinkSearch';
 import Links from './Links';
 import Taxonomy from './Taxonomy';
@@ -21,34 +20,18 @@ const actions = {
 } as never;
 const ACTION_NAMES = ['Pin', 'Export', 'Duplicate', 'Share', 'Save version', 'Delete'];
 
-function renderHeader() {
-  const onToggleExport = vi.fn();
-  render(
-    <MemoryRouter>
-      <Header object={TEST_OBJECT} isOwner canEdit canLink={false} linkSearch={null} actions={actions} onToggleExport={onToggleExport} onToggleShare={vi.fn()} />
-    </MemoryRouter>,
-  );
-  return { onToggleExport };
-}
-
-describe('Header (M6)', () => {
-  it('shows every action as a button on wide screens', () => {
-    stubMatchMedia(() => false);
-    renderHeader();
-    for (const name of ACTION_NAMES) expect(screen.getByRole('button', { name })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
+describe('Header and its action row', () => {
+  it('the header holds a 40 px type mark and the save state', () => {
+    const { container } = render(<Header object={TEST_OBJECT} status={<span role="status">✓ Saved</span>} />);
+    expect(container.querySelector('.type-mark')).toHaveClass('type-mark--40');
+    expect(screen.getByRole('status')).toHaveTextContent('✓ Saved');
   });
 
-  it('collapses header actions into a menu on narrow screens', () => {
-    stubMatchMedia((q) => q.includes('max-width: 768px'));
-    const { onToggleExport } = renderHeader();
-    const more = screen.getByRole('button', { name: 'More actions' });
-    expect(more).toHaveAttribute('aria-expanded', 'false');
-    for (const name of ACTION_NAMES) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
-    fireEvent.click(more);
-    const panel = screen.getByRole('dialog', { name: 'More actions' });
-    for (const name of ACTION_NAMES) expect(within(panel).getByRole('button', { name })).toBeInTheDocument();
-    fireEvent.click(within(panel).getByRole('button', { name: 'Export' }));
+  it('the action row shows every action as a button', () => {
+    const onToggleExport = vi.fn();
+    render(<HeaderActions object={TEST_OBJECT} isOwner canEdit actions={actions} onToggleExport={onToggleExport} onToggleShare={vi.fn()} />);
+    for (const name of ACTION_NAMES) expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
     expect(onToggleExport).toHaveBeenCalledTimes(1);
   });
 });

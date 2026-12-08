@@ -23,12 +23,14 @@ function CoverImage({ src }: { src: string }) {
   );
 }
 
-/** The read view: title, cover, source, summary, the owner's Synthesize slot, and the content. */
-export default function ReadOnlyBody({ object, synthesize }: { object: ObjectRow; synthesize?: ReactNode }) {
+type Props = { object: ObjectRow; synthesize?: ReactNode; chips?: ReactNode };
+
+/** The read view: title, cover, source, summary, the meta chips, the owner's Synthesize slot, and the content. */
+export default function ReadOnlyBody({ object, synthesize, chips }: Props) {
   const isBookmark = object.type === 'bookmark';
   return (
     <>
-      <h1 className="detail-title">{object.title}</h1>
+      <h1 className="object-title">{object.title}</h1>
       {object.cover_url && <CoverImage src={object.cover_url} />}
       {object.source && (
         <div className={isBookmark ? 'detail-bookmark-url' : 'detail-reference-wrap'}>
@@ -47,7 +49,8 @@ export default function ReadOnlyBody({ object, synthesize }: { object: ObjectRow
           </p>
         </div>
       )}
-      {object.summary && <p className="detail-summary">{object.summary}</p>}
+      {object.summary && <p className="object-summary">{object.summary}</p>}
+      {chips}
       {synthesize}
       <ContentView key={`${object.id}:${object.revision}`} json={object.content_json} markdown={object.content} />
     </>

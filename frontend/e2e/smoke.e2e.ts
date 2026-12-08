@@ -47,8 +47,9 @@ test('autosave: typing saves without a button', async ({ page }) => {
   await openObject(page, id);
   await expect(page.getByRole('button', { name: /^(Edit|Save)$/ })).toHaveCount(0);
   await typeAtEnd(page, text);
-  await expect(page.locator('.save-indicator')).toHaveText('Saved ✓', { timeout: SERVER_TIMEOUT_MS });
-  expect(await serverContentText(id)).toContain(text);
+  // "✓ Saved" is also the resting state before the edit is queued, so wait for the server first.
+  await expect.poll(() => serverContentText(id), { timeout: SERVER_TIMEOUT_MS }).toContain(text);
+  await expect(page.locator('.save-indicator')).toHaveText('✓ Saved');
 });
 
 test('search finds an object by a word in its title', async ({ page }) => {

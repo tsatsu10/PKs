@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, act, within } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Routes, Route, Link, useParams } from 'react-router-dom';
 import { forwardRef, useImperativeHandle } from 'react';
 import { clear } from 'idb-keyval';
 import { createTestQueryClient } from '../../test/queryTestUtils';
 import { ToastProvider } from '../../components/ui/Toaster';
+import { stubMatchMedia } from '../../test/matchMedia';
 
 type Call = { table: string; ops: Array<[string, unknown[]]> };
 type Result = { data: unknown; error: unknown };
@@ -18,7 +19,7 @@ vi.mock('../../lib/supabase', async () => {
 });
 
 const auth = vi.hoisted(() => ({ currentUser: 'owner' }));
-vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: auth.currentUser } }) }));
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: auth.currentUser, timezone: 'Africa/Accra' } }) }));
 
 const ed = vi.hoisted(() => ({ focusEnd: null as unknown as ReturnType<typeof import('vitest').vi.fn> }));
 vi.mock('./Editor', () => ({
@@ -98,11 +99,11 @@ function PageAtId() {
   return <ObjectPage key={id} />;
 }
 
-function renderPage(client = createTestQueryClient()) {
+function renderPage(client = createTestQueryClient(), path = '/objects/o1') {
   return render(
     <QueryClientProvider client={client}>
       <ToastProvider>
-        <MemoryRouter initialEntries={['/objects/o1']}>
+        <MemoryRouter initialEntries={[path]}>
           <Link to="/objects/o2">go to o2</Link>
           <Routes>
             <Route path="/objects/:id" element={<PageAtId />} />
@@ -136,13 +137,14 @@ beforeEach(async () => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   disposeAllSaveQueues();
 });
 
 // The first test also pays for jsdom warm-up (about 1 s alone); under a fully parallel `npm test`
 // it once ran past the 5 s default. Rendering commits only ~5 times, so this is load, not a loop.
 describe('ObjectPage', { timeout: 15_000 }, () => {
-  it('owner opens straight into editing: no Edit/Save/Cancel, a Title box, and the owner actions', async () => {
+  it('owner opens straight into editing: no Edit/Save/Cancel, a Title box in the h1, the owner actions, "✓ Saved"', async () => {
     renderPage();
     expect(await titleBox()).toHaveValue('First');
     for (const name of ['Pin', 'Duplicate', 'Share', 'Delete', 'Save version']) {
@@ -152,6 +154,47 @@ describe('ObjectPage', { timeout: 15_000 }, () => {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     }
     expect(screen.getByRole('searchbox', { name: 'Search objects to link' })).toBeInTheDocument();
+    // One h1, holding the title; the save state; the side panel opens on Connections.
+    const [h1, ...rest] = screen.getAllByRole('heading', { level: 1 });
+    expect(rest).toHaveLength(0);
+    expect(within(h1).getByRole('textbox', { name: 'Title' })).toBe(await titleBox());
+    expect(h1).toHaveAccessibleName('First');
+    expect(document.querySelector('.save-indicator')).toHaveTextContent('✓ Saved');
+    expect(screen.getByRole('tab', { name: 'Connections', selected: true })).toBeInTheDocument();
+  });
+
+  it('?panel=history opens History; a tab or "+ Add" (Properties) moves it', async () => {
+    renderPage(createTestQueryClient(), '/objects/o1?panel=history');
+    // Inactive tab panels are hidden, so finding Restore proves History is the open tab.
+    expect(await screen.findByRole('button', { name: 'Restore' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Files' }));
+    expect(screen.getByRole('tab', { name: 'Files' })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(screen.getByRole('button', { name: '+ Add' }));
+    expect(screen.getByRole('combobox', { name: 'Status' })).toBeVisible();
+  });
+
+  it('key points stay editable for the owner, under the summary, and save', async () => {
+    renderPage();
+    const points = await screen.findByRole('textbox', { name: 'Key points' });
+    expect(screen.getByRole('textbox', { name: 'Summary' }).compareDocumentPosition(points) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fakeTimers();
+    fireEvent.change(points, { target: { value: 'one\ntwo' } });
+    await act(() => vi.advanceTimersByTimeAsync(800));
+    expect(updates()[0].ops).toContainEqual(['update', [expect.objectContaining({ key_points: ['one', 'two'] })]]);
+  });
+
+  it('below 1280 px the side panel is a drawer, opened by "Details" or "+ Add"', async () => {
+    stubMatchMedia((q) => q === '(max-width: 1279px)');
+    renderPage();
+    await titleBox();
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    const drawer = () => screen.findByRole('dialog', { name: 'Details' });
+    expect(within(await drawer()).getByRole('tab', { name: 'Connections', selected: true })).toBeInTheDocument();
+    expect(within(await drawer()).getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+    fireEvent.click(within(await drawer()).getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Add' }));
+    expect(within(await drawer()).getByRole('tab', { name: 'Properties', selected: true })).toBeInTheDocument();
   });
 
   it('a failed create shows a Retry bar and the editor stays usable', async () => {
@@ -211,11 +254,13 @@ describe('ObjectPage', { timeout: 15_000 }, () => {
     expect(screen.queryByRole('link', { name: 'Nine' })).not.toBeInTheDocument();
   });
 
-  it('viewer gets the read view: a heading, no Title box, no edit controls', async () => {
+  it('viewer gets the read view: one h1, "View only", no Title box, no edit controls', async () => {
     auth.currentUser = 'v';
     myShare = { id: 's', role: 'viewer' };
     renderPage();
     await heading('First');
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(document.querySelector('.save-indicator')).toHaveTextContent('View only');
     await waitFor(() => expect(sb.current!.calls.some((c) => c.table === 'share_permissions')).toBe(true));
     expect(screen.queryByRole('textbox', { name: 'Title' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save version' })).not.toBeInTheDocument();
@@ -233,7 +278,7 @@ describe('ObjectPage', { timeout: 15_000 }, () => {
     expect(call.ops).toContainEqual(['update', [{ title: 'New', slug: expect.stringMatching(/^new-/) }]]);
     expect(call.ops).toContainEqual(['eq', ['revision', 3]]);
     vi.useRealTimers(); // findBy polls with real timers
-    expect(await screen.findByText('Saved ✓')).toBeInTheDocument();
+    expect(await screen.findByText('✓ Saved')).toBeInTheDocument();
   });
 
   it('a save that hits a newer revision shows the conflict bar', async () => {
@@ -272,7 +317,7 @@ describe('ObjectPage', { timeout: 15_000 }, () => {
       }
       return undefined;
     };
-    renderPage();
+    renderPage(createTestQueryClient(), '/objects/o1?panel=history');
     await titleBox();
     fireEvent.click(await screen.findByRole('button', { name: 'Restore' }));
     await screen.findByText('Restored to v1');
@@ -307,7 +352,7 @@ describe('ObjectPage', { timeout: 15_000 }, () => {
     await screen.findByRole('textbox', { name: 'Content' });
     fireEvent.click(title);
     expect(ed.focusEnd).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByLabelText('Object content'));
+    fireEvent.click(document.querySelector('.object-editor')!);
     expect(ed.focusEnd).toHaveBeenCalledTimes(1);
     // The editor's frame below its last block counts as empty space too.
     fireEvent.click(screen.getByTestId('editor-frame'));
@@ -320,8 +365,8 @@ describe('ObjectPage', { timeout: 15_000 }, () => {
     renderPage();
     await titleBox();
     fireEvent.click(screen.getByRole('button', { name: 'Export' }));
-    const buttons = screen.getAllByRole('button', { name: 'Export' });
-    fireEvent.click(buttons[buttons.length - 1]);
+    const panel = screen.getByRole('heading', { name: 'Export object' }).closest('section')!;
+    fireEvent.click(within(panel).getByRole('button', { name: 'Export' }));
     await waitFor(() => expect(dl.downloadBlob).toHaveBeenCalledTimes(1));
     const [blob, name] = dl.downloadBlob.mock.calls[0] as unknown as [Blob, string];
     expect(blob).toBeInstanceOf(Blob);

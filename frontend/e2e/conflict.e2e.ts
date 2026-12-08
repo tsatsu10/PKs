@@ -52,7 +52,7 @@ test('conflict: Keep mine saves my text and keeps theirs in history', async ({ p
   await expect.poll(() => serverContentText(id), { timeout: SERVER_TIMEOUT_MS }).toContain(textB);
   // B's editor never had A's line, so "mine" replaces it.
   expect(await serverContentText(id)).not.toContain(textA);
-  await expect(saveIndicator(b)).not.toHaveText(/Not saved/);
+  await expect(saveIndicator(b)).toHaveText('✓ Saved');
 
   const kept = (await serverVersions(id)).find((v) => v.change_reason === KEEP_MINE_REASON);
   expect(kept, 'their version is in history').toBeTruthy();
@@ -60,6 +60,8 @@ test('conflict: Keep mine saves my text and keeps theirs in history', async ({ p
 
   await b.reload();
   await expect(editorSurface(b)).toContainText(textB);
+  // Version history is in the side panel's History tab; inactive tabs are hidden.
+  await b.getByRole('tab', { name: 'History' }).click();
   await expect(b.locator('#version-history li').first()).toBeVisible();
   await b.context().close();
 });
@@ -86,6 +88,8 @@ test('conflict: Load theirs shows their text and keeps mine in history', async (
   await b.reload();
   await expect(editorSurface(b)).toContainText(textA);
   await expect(editorSurface(b)).not.toContainText(textB);
+  // Version history is in the side panel's History tab; inactive tabs are hidden.
+  await b.getByRole('tab', { name: 'History' }).click();
   await expect(b.locator('#version-history li').first()).toBeVisible();
   await b.context().close();
 });
