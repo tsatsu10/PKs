@@ -48,3 +48,21 @@ export function useDueTodayCount(userId: string | null, timeZone: string) {
     enabled: !!userId,
   });
 }
+
+/**
+ * Live objects due in [fromIso, toIso), soonest first: one day's due list (Today's side card),
+ * whatever is overdue. A day's bounds come from `dayStart` in the profile timezone.
+ */
+export function useDueOn(userId: string | null, fromIso: string, toIso: string) {
+  return useQuery({
+    queryKey: qk.objects.dueOn(fromIso, toIso),
+    queryFn: async () => (unwrap(await db.from('knowledge_objects')
+      .select('id, title, type, due_at')
+      .eq('user_id', userId as string)
+      .eq('is_deleted', false)
+      .gte('due_at', fromIso)
+      .lt('due_at', toIso)
+      .order('due_at', { ascending: true })) ?? []) as DueSoonRow[],
+    enabled: !!userId,
+  });
+}

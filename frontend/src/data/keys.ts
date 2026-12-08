@@ -21,6 +21,7 @@ export const qk = {
     trailheads: () => ['objects', 'trailheads'] as const,
     dueSoon: () => ['objects', 'dueSoon'] as const,
     dueTodayCount: (day: string) => ['objects', 'dueTodayCount', day] as const,
+    dueOn: (from: string, to: string) => ['objects', 'dueOn', from, to] as const,
     linkCandidates: (excludeId: string) => ['objects', 'linkCandidates', excludeId] as const,
   },
   object: {

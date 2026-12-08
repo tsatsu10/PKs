@@ -100,6 +100,14 @@ export default function PasteBin() {
       .catch(() => addToast('error', 'Copy failed'));
   }
 
+  /** Open another snippet; its fields stay empty (and Save and Copy off) until it loads. */
+  function selectPaste(id) {
+    if (id === selectedId) return;
+    setSelectedId(id);
+    setTitle('');
+    setContent('');
+  }
+
   function handleNew() {
     setSelectedId(null);
     setTitle('');
@@ -108,6 +116,8 @@ export default function PasteBin() {
   }
 
   if (!user) return null;
+
+  const loaded = !selectedId || item?.id === selectedId;
 
   const n = pastes.length;
   const count = `${n}${query.hasNextPage ? '+' : ''} ${n === 1 && !query.hasNextPage ? 'snippet' : 'snippets'}`;
@@ -144,7 +154,7 @@ export default function PasteBin() {
                       type="button"
                       className="snippets-row"
                       aria-current={selectedId === p.id ? 'true' : undefined}
-                      onClick={() => setSelectedId(p.id)}
+                      onClick={() => selectPaste(p.id)}
                     >
                       <span className="snippets-row-title" title={p.title || undefined}>{p.title || 'Untitled'}</span>
                       <span className="snippets-muted">{formatRelativeTime(p.updated_at ?? p.created_at)}</span>
@@ -167,8 +177,9 @@ export default function PasteBin() {
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Untitled snippet"
               aria-label="Snippet title"
+              readOnly={!loaded}
             />
-            <Button onClick={handleCopy} disabled={!content.trim()}>
+            <Button onClick={handleCopy} disabled={!loaded || !content.trim()}>
               <Copy size={16} aria-hidden="true" />Copy
             </Button>
           </div>
@@ -180,10 +191,11 @@ export default function PasteBin() {
             spellCheck="false"
             rows={14}
             aria-label="Snippet content"
+            readOnly={!loaded}
           />
           <div className="snippets-actions">
             {selectedId && <Button variant="danger" onClick={() => setConfirmDelete(true)}>Delete</Button>}
-            <Button variant="primary" onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
+            <Button variant="primary" onClick={handleSave} disabled={saving || !loaded}>{saving ? 'Saving…' : 'Save'}</Button>
           </div>
         </section>
       </div>

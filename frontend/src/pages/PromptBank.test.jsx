@@ -83,6 +83,16 @@ describe('PromptBank', () => {
     expect(screen.getByRole('button', { name: /^Action items/ })).toBeInTheDocument();
   });
 
+  it('a second click on the active category chip clears the filter', () => {
+    renderPage();
+    const writing = () => within(screen.getByRole('group', { name: 'Filter by category' })).getByRole('button', { name: 'writing' });
+    fireEvent.click(writing());
+    expect(screen.queryByRole('button', { name: /^Action items/ })).not.toBeInTheDocument();
+    fireEvent.click(writing());
+    expect(writing()).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: /^Action items/ })).toBeInTheDocument();
+  });
+
   it('opens a card in the editor dialog and runs actions from their own buttons', () => {
     renderPage();
     const row = screen.getByRole('button', { name: /^Executive summary/ }).closest('li');

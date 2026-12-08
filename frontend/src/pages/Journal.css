@@ -70,6 +70,8 @@
 .today-side-list li { display: flex; gap: var(--pks-space-3); justify-content: space-between; }
 .today-side-list a { overflow: hidden; color: var(--pks-text-primary); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
 .today-side-list a:hover { text-decoration: underline; }
+.today-side-more { margin-top: var(--pks-space-3); }
+.today-side-more a { color: var(--pks-accent-link); }
 .today-side-time { color: var(--pks-status-warning); font-size: var(--pks-text-size-meta); }
 
 @media (max-width: 768px) {

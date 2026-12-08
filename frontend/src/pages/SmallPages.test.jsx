@@ -26,10 +26,10 @@ vi.mock('../data/objects', () => ({
   }),
 }));
 
-const pastes = vi.hoisted(() => ({ rows: [] }));
+const pastes = vi.hoisted(() => ({ rows: [], loading: new Set() }));
 vi.mock('../data/pasteBin', () => ({
   usePasteList: () => ({ rows: pastes.rows, query: { isPending: false, error: null, refetch: () => {}, hasNextPage: false }, removeRow: () => {} }),
-  usePasteItem: (id) => ({ data: pastes.rows.find((p) => p.id === id) ?? null }),
+  usePasteItem: (id) => (pastes.loading.has(id) ? { data: undefined } : { data: pastes.rows.find((p) => p.id === id) ?? null }),
   invalidatePasteBin: () => {},
 }));
 
@@ -83,7 +83,19 @@ describe('PasteBin (A15, Snippets)', () => {
       { id: 'p2', title: 'Snippet two', content: 'b', updated_at: '2026-11-02T00:00:00Z' },
     ];
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => { vi.unstubAllGlobals(); pastes.loading.clear(); });
+
+  it('clears the editor when switching snippets and keeps Save and Copy off until the new one loads', () => {
+    pastes.loading.add('p2');
+    wrap(<PasteBin />);
+    fireEvent.click(screen.getByRole('button', { name: /Snippet one/ }));
+    expect(screen.getByLabelText('Snippet content')).toHaveValue('select 1;');
+    fireEvent.click(screen.getByRole('button', { name: /Snippet two/ }));
+    expect(screen.getByLabelText('Snippet title')).toHaveValue('');
+    expect(screen.getByLabelText('Snippet content')).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeDisabled();
+  });
 
   it('marks the selected snippet as current', () => {
     wrap(<PasteBin />);

@@ -53,7 +53,8 @@ export default function Journal() {
   const [baseline, setBaseline] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [pendingDay, setPendingDay] = useState(null);
+  /** What to do once the user agrees to drop unsaved text. */
+  const [pendingAction, setPendingAction] = useState(null);
   const headingId = useId();
 
   const stripQ = useJournalMonth(userId, stripStart, addDays(stripStart, STRIP_DAYS - 1));
@@ -85,19 +86,27 @@ export default function Journal() {
     if (day < stripStart || day > addDays(stripStart, STRIP_DAYS - 1)) setStripStart(addDays(day, -STRIP_LEAD));
   }
 
+  /** Run `action` now, or after the user agrees to drop unsaved text. */
+  const guard = (action) => {
+    if (content !== baseline) setPendingAction(() => action);
+    else action();
+  };
+
   function selectDay(day) {
-    if (day === selected) {
-      setView('days');
-      return;
-    }
-    if (content !== baseline) setPendingDay(day);
-    else openDay(day);
+    if (day === selected) setView('days');
+    else guard(() => openDay(day));
   }
 
   function goToday() {
-    setStripStart(addDays(today, -STRIP_LEAD));
-    setMonth(monthOf(today));
-    selectDay(today);
+    const go = () => {
+      if (today !== selected) openDay(today);
+      setView('days');
+      setStripStart(addDays(today, -STRIP_LEAD));
+      setMonth(monthOf(today));
+    };
+    // Staying on today's entry loses nothing: no need to ask.
+    if (today === selected) go();
+    else guard(go);
   }
 
   function changeView(next) {
@@ -190,14 +199,14 @@ export default function Journal() {
       </div>
 
       <ConfirmDialog
-        open={pendingDay !== null}
+        open={pendingAction !== null}
         danger
         title="Discard your changes?"
         message="Your entry for this day hasn't been saved."
         confirmLabel="Discard"
         cancelLabel="Keep editing"
-        onConfirm={() => { const day = pendingDay; setPendingDay(null); openDay(day); }}
-        onCancel={() => setPendingDay(null)}
+        onConfirm={() => { const action = pendingAction; setPendingAction(null); action?.(); }}
+        onCancel={() => setPendingAction(null)}
       />
     </Page>
   );

@@ -31,7 +31,7 @@ import ObjectNew from './ObjectNew';
 
 const now = new Date().toISOString();
 const OBJECTS = [
-  { id: 'o1', title: 'Axe smoke target', type: 'note', status: 'active', updated_at: now, created_at: now, current_version: 1, summary: 'A snippet', tags: [], domains: [] },
+  { id: 'o1', title: 'Axe smoke target', type: 'note', status: 'active', updated_at: now, created_at: now, due_at: now, current_version: 1, summary: 'A snippet', tags: [], domains: [] },
 ];
 const NOTES = [
   { id: 'n1', type: 'object_created', title: 'Quick capture', body: 'New thought', read_at: null, related_type: 'knowledge_object', related_id: 'o1', created_at: now },
@@ -76,7 +76,7 @@ describe('routes pass the e2e axe rules in jsdom', () => {
     mount('/today', <Journal />);
     await settle();
     expect(await screen.findByRole('textbox', { name: 'Journal entry' })).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'Axe smoke target' })).toBeInTheDocument();
+    expect(await screen.findAllByRole('link', { name: 'Axe smoke target' })).toHaveLength(2); // due today and changed today
     expect(await axeWcagViolations(document.body)).toEqual([]);
   });
 

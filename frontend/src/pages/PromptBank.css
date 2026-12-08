@@ -67,5 +67,8 @@
   .prompts-card { min-height: 0; padding: var(--pks-space-5); }
   .prompts-search { flex-basis: 100%; }
   .prompts-chips { flex-wrap: nowrap; overflow-x: auto; }
+  /* Taller hit area, same look (as on the object page's chips). */
+  .prompts-categories { padding-block: 9px; }
+  .prompts-categories .ui-chip-button { min-height: var(--pks-size-touch-target); margin-block: -9px; }
   .prompts-types label { min-height: var(--pks-size-touch-target); }
 }

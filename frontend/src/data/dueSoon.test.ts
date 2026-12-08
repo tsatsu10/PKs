@@ -9,7 +9,7 @@ vi.mock('../lib/supabase', async () => {
   return { supabase: sb.current.client };
 });
 
-import { useDueSoon, useDueTodayCount } from './dueSoon';
+import { useDueOn, useDueSoon, useDueTodayCount } from './dueSoon';
 
 afterEach(() => { vi.useRealTimers(); });
 
@@ -66,5 +66,32 @@ describe('useDueTodayCount', () => {
     const call = sb.current!.calls.filter((c) => c.table === 'knowledge_objects').at(-1)!;
     expect(call.ops).toContainEqual(['gte', ['due_at', '2026-09-26T12:00:00.000Z']]); // midnight NZST (+12)
     expect(call.ops).toContainEqual(['lt', ['due_at', '2026-09-27T11:00:00.000Z']]); // midnight NZDT (+13)
+  });
+});
+
+describe('useDueOn', () => {
+  it('reads live objects due within the given bounds, soonest first, with no row cap', async () => {
+    const rows = [{ id: 'o1', title: 'A', type: 'note', due_at: '2026-10-13T17:00:00Z' }];
+    sb.current!.respond = () => ({ data: rows, error: null });
+    const client = createTestQueryClient();
+    const from = '2026-10-12T11:00:00.000Z';
+    const to = '2026-10-13T11:00:00.000Z';
+    const { result } = renderHook(() => useDueOn('u1', from, to), { wrapper: wrapperFor(client) });
+    await waitFor(() => expect(result.current.data).toEqual(rows));
+
+    const call = sb.current!.calls.filter((c) => c.table === 'knowledge_objects').at(-1)!;
+    expect(call.ops).toContainEqual(['eq', ['user_id', 'u1']]);
+    expect(call.ops).toContainEqual(['eq', ['is_deleted', false]]);
+    expect(call.ops).toContainEqual(['gte', ['due_at', from]]);
+    expect(call.ops).toContainEqual(['lt', ['due_at', to]]);
+    expect(call.ops).toContainEqual(['order', ['due_at', { ascending: true }]]);
+    expect(call.ops.some(([op]) => op === 'limit')).toBe(false);
+    expect(client.getQueryCache().find({ queryKey: ['objects', 'dueOn', from, to] })).toBeTruthy();
+  });
+
+  it('does not run without a user', () => {
+    const before = sb.current!.calls.length;
+    renderHook(() => useDueOn(null, 'a', 'b'), { wrapper: wrapperFor(createTestQueryClient()) });
+    expect(sb.current!.calls.length).toBe(before);
   });
 });

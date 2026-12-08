@@ -189,7 +189,7 @@ export default function PromptBank() {
     else action();
   };
   const categoryChip = (value, label) => (
-    <Chip key={label} tone={tagFilter === value ? 'selected' : 'neutral'} pressed={tagFilter === value} onClick={() => setTagFilter(value)}>
+    <Chip key={label} tone={tagFilter === value ? 'selected' : 'neutral'} pressed={tagFilter === value} onClick={() => setTagFilter(tagFilter === value ? '' : value)}>
       {label}
     </Chip>
   );
@@ -206,7 +206,7 @@ export default function PromptBank() {
             {(f) => <Input id={f.id} type="search" placeholder="Search prompts…" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />}
           </Field>
           {allTags.length > 0 && (
-            <div className="prompts-chips" role="group" aria-label="Filter by category">
+            <div className="prompts-chips prompts-categories" role="group" aria-label="Filter by category">
               {categoryChip('', 'All')}
               {allTags.map((tag) => categoryChip(tag, tag))}
             </div>
