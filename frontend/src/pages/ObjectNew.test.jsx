@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { stubMatchMedia } from '../test/matchMedia';
-import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor, within } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { createTestQueryClient } from '../test/queryTestUtils';
@@ -29,6 +29,7 @@ import { getDraft, DRAFT_KEYS, DRAFT_OWNER_KEY } from '../lib/draftStorage';
 import { qk } from '../data/keys';
 
 const OK = { data: [], error: null };
+const now = new Date().toISOString();
 const isObjectInsert = (call) => call.table === 'knowledge_objects' && call.ops.some(([m]) => m === 'insert');
 
 function renderNew(client = createTestQueryClient(), path = '/objects/new') {
@@ -153,20 +154,39 @@ describe('ObjectNew form (A6, M10, A11)', () => {
     expect(screen.getAllByRole('link', { name: 'Cancel' })).toHaveLength(1);
   });
 
-  it('puts the submit bar after the properties on narrow screens', () => {
-    narrow();
-    renderNew();
-    const submit = screen.getByRole('button', { name: 'Create' });
-    const lastProperty = screen.getByLabelText('Source');
-    expect(lastProperty.compareDocumentPosition(submit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it('keeps submit in the header on wide screens', () => {
+  it('uses the object layout: title and body in the editor column, a Properties tab, Create in the panel action row', () => {
     stubMatchMedia(() => false);
     renderNew();
-    const submit = screen.getByRole('button', { name: 'Create' });
     const title = screen.getByRole('textbox', { name: 'Title' });
-    expect(submit.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(title).toHaveClass('notion-title-input');
+    expect(screen.getByRole('heading', { level: 1 })).toContainElement(title);
+    expect(screen.getByLabelText('Body')).toBeInTheDocument();
+    const side = screen.getByRole('complementary', { name: 'Properties' });
+    expect(within(side).getByRole('tab', { name: 'Properties' })).toHaveAttribute('aria-selected', 'true');
+    const panel = within(side).getByRole('tabpanel', { name: 'Properties' });
+    for (const label of ['Type', 'Template', 'Status', 'Source']) expect(within(panel).getByLabelText(label)).toBeInTheDocument();
+    const create = within(side).getByRole('button', { name: 'Create' });
+    expect(create).toHaveClass('ui-button--primary');
+    expect(create).toHaveAttribute('type', 'submit');
+    expect(create.compareDocumentPosition(within(side).getByRole('tablist')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('?template= selects the template and shows its fields in the editor column', async () => {
+    const schema = { titleField: 'name', fields: [{ key: 'name', label: 'Meeting', type: 'text', required: true }, { key: 'agenda', label: 'Agenda', type: 'textarea' }] };
+    sb.current.respond = (call) => (call.table === 'templates'
+      ? { data: [{ id: 'tpl1', name: 'Meeting notes', description: null, schema, created_at: now, updated_at: now }], error: null }
+      : OK);
+    renderNew(undefined, '/objects/new?template=tpl1');
+    expect(await screen.findByLabelText('Meeting (required)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Template')).toHaveValue('tpl1');
+    expect(screen.getByLabelText('Agenda').tagName).toBe('TEXTAREA');
+    expect(screen.queryByRole('textbox', { name: 'Title' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Meeting (required)'), { target: { value: 'Standup' } });
+    fireEvent.change(screen.getByLabelText('Agenda'), { target: { value: 'Plans' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    const sent = sb.current.calls.find(isObjectInsert).ops.find(([m]) => m === 'insert')[1][0];
+    expect(sent).toMatchObject({ title: 'Standup', content: 'Agenda:\nPlans' });
   });
 
   it("asks for a bookmark URL right under the title", () => {

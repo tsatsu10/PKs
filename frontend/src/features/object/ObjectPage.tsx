@@ -1,5 +1,6 @@
 import Button from '../../components/ui/Button';
 import AdaptiveDialog from '../../components/ui/AdaptiveDialog';
+import Banner from '../../components/ui/Banner';
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { PanelRight } from 'lucide-react';
@@ -48,7 +49,7 @@ const EMPTY_AREA = '.object-body, .blocknote-editor-wrapper, .bn-container';
 /** The object page (`/objects/:id`). The route remounts it per id, so no state carries over. */
 export default function ObjectPage() {
   const { id } = useParams();
-  const { user } = useAuth() as { user: { id: string } | null };
+  const { user } = useAuth() as { user: { id: string; email?: string } | null };
   const userId = user?.id ?? undefined;
   const page = useObjectPage({ id, userId });
   const {
@@ -85,7 +86,7 @@ export default function ObjectPage() {
     if (queue && serverRevision !== undefined) queue.adoptServerRevision(serverRevision);
   }, [queue, serverRevision]);
 
-  // Fields and the editor seed once per object and per reload (Load theirs, restore): the server
+  // Fields and the editor seed once per object and per reload (Take theirs, restore): the server
   // row with any unsent edits on top. Background refetches never replace what is being typed.
   const seedKey = `${id}:${save.seed}`;
   const [seeded, setSeeded] = useState<{ key: string; value: ObjectRow } | null>(null);
@@ -110,7 +111,8 @@ export default function ObjectPage() {
   const shares = useShares({ object, userId, setError });
   const run = useRunPrompt({ object, userId, promptTemplates, setPromptRuns, setError });
   const exportState = useObjectExport({ object, userId, objectDomains, objectTags, outgoingLinks, incomingLinks, setError });
-  const [showSharePanel, setShowSharePanel] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const runPromptRef = useRef<HTMLButtonElement>(null);
 
   // The side panel: docked at 1280 px and up, a drawer below. Its tab lives in ?panel=.
   const { drawer, open: drawerOpen, setOpen: setDrawerOpen, openPanel } = useDetailsDrawer();
@@ -211,15 +213,18 @@ export default function ObjectPage() {
             object={object}
             isOwner={isOwner}
             actions={actions}
-            // Share opens in the editor column: leave the drawer so it can be seen.
-            onShare={() => { setDrawerOpen(false); setShowSharePanel((v) => !v); if (!showSharePanel) shares.load(); }}
+            onShare={() => { setShareOpen(true); void shares.load(); }}
             onRunPrompt={run.openRunPanel}
+            runPromptRef={runPromptRef}
             onExport={(format) => { void exportState.run({ format }); }}
             onMoreExport={() => exportState.setShow(true)}
             onOpenPanel={openPanel}
           />
         )}
         tabs={PANELS.map((p) => ({ ...p, panel: bodies[p.id] }))}
+        mode={run.showRunPanel ? (
+          <RunPromptPanel object={object} run={run} promptTemplates={promptTemplates} error={error} returnFocusRef={runPromptRef} />
+        ) : undefined}
       />
     </div>
   );
@@ -242,18 +247,14 @@ export default function ObjectPage() {
         {error && <div className="ui-page-error" role="alert">{error}</div>}
         {create.status === 'failed' && (
           // The editor stays usable: its edits wait in the save queue until the object exists.
-          <div className="conflict-bar" role="alert">
-            <p className="conflict-bar-text">Couldn&apos;t create this object: {getErrorMessage(create.error)}</p>
-            <div className="conflict-bar-actions">
-              <Button variant="primary" size="sm" onClick={create.retry}>Retry</Button>
-            </div>
-          </div>
+          <Banner tone="warning" className="conflict-bar" action={<Button variant="primary" size="sm" onClick={create.retry}>Retry</Button>}>
+            Couldn&apos;t create this object: {getErrorMessage(create.error)}
+          </Banner>
         )}
-        {canEdit && queue && save.state.status === 'conflict' && <ConflictBar queue={queue} />}
+        {canEdit && queue && save.state.status === 'conflict' && <ConflictBar queue={queue} onViewHistory={() => openPanel('history')} />}
         {canEdit && (save.restored || legacy) && (
           <p className="object-restored-notice" role="status">Restored unsaved changes</p>
         )}
-        {showSharePanel && isOwner && <SharePanel shares={shares} onClose={() => setShowSharePanel(false)} />}
 
         {!canEdit ? (
           <ReadOnlyBody object={object} chips={chips} />
@@ -282,9 +283,11 @@ export default function ObjectPage() {
       </div>
 
       {drawer ? (
+        // The AI mode opens the drawer (Ctrl+Shift+R, ?runPrompt=); closing the drawer closes it,
+        // asking first when there is output to lose. On phones the drawer is a large sheet.
         <AdaptiveDialog
-          open={drawerOpen}
-          onClose={() => setDrawerOpen(false)}
+          open={drawerOpen || run.showRunPanel}
+          onClose={() => { setDrawerOpen(false); if (run.showRunPanel) run.requestCloseRunPanel(); }}
           title="Details"
           variant="drawer"
           detent="large"
@@ -297,7 +300,16 @@ export default function ObjectPage() {
       )}
 
       <ExportPanel exportState={exportState} />
-      {run.showRunPanel && <RunPromptPanel object={object} run={run} promptTemplates={promptTemplates} error={error} />}
+      {isOwner && (
+        <SharePanel
+          open={shareOpen}
+          onClose={() => setShareOpen(false)}
+          shares={shares}
+          title={object.title.trim() || 'Untitled'}
+          ownerEmail={user?.email}
+          error={error}
+        />
+      )}
     </div>
   );
 }

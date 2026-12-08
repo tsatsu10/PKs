@@ -198,14 +198,13 @@ describe('ObjectPage', { timeout: 15_000 }, () => {
   });
 
   it('a failed create shows a Retry bar and the editor stays usable', async () => {
-    const retry = vi.fn();
-    cs.failed = { error: { message: 'Failed to fetch' }, retry };
+    cs.failed = { error: { message: 'Failed to fetch' }, retry: vi.fn() };
     renderPage();
     expect(await titleBox()).toBeEnabled();
     const bar = screen.getAllByRole('alert').find((el) => el.textContent?.includes("Couldn't create this object"))!;
     expect(bar).toHaveTextContent("Couldn't create this object: Couldn't reach the server.");
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(retry).toHaveBeenCalledTimes(1);
+    expect(cs.failed.retry).toHaveBeenCalledTimes(1);
   });
 
   it('while a create is unfinished, object actions and side panels are inert; the editor is not', async () => {
@@ -295,8 +294,10 @@ describe('ObjectPage', { timeout: 15_000 }, () => {
     fireEvent.change(title, { target: { value: 'New' } });
     await act(() => vi.advanceTimersByTimeAsync(800));
     vi.useRealTimers();
-    expect(await screen.findByText('This changed elsewhere.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Keep mine' })).toBeInTheDocument();
+    expect(await screen.findByText('This object changed somewhere else. Nothing has been overwritten.')).toBeInTheDocument();
+    Element.prototype.scrollIntoView = vi.fn(); // jsdom has none; "View their version" scrolls to the list
+    fireEvent.click(screen.getByRole('button', { name: 'View their version' }));
+    expect(screen.getByRole('tab', { name: 'History', selected: true })).toBeInTheDocument();
   });
 
   it('a legacy session draft is adopted', async () => {

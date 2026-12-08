@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Copy, Ellipsis, History as HistoryIcon, Paperclip, Pin, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import IconButton from '../../components/ui/IconButton';
@@ -43,6 +43,8 @@ type ActionsProps = {
   onShare: () => void;
   /** Opens the run-prompt panel (also Ctrl+Shift+R, handled by useRunPrompt). */
   onRunPrompt: () => void;
+  /** "Run prompt" itself: the AI panel gives focus back to it when it closes. */
+  runPromptRef?: Ref<HTMLButtonElement>;
   /** Exports at once in this format, with the current include choices. */
   onExport: (format: ExportFormat) => void;
   /** "More export options…": the format, template and include choices. */
@@ -59,7 +61,7 @@ const RUN_PROMPT_KEYS = ['mod', 'shift', 'R'];
  * The side panel's action row (boards 03, 18): Pin, Share, Run prompt, the Export menu and the ⋯
  * menu. Pin, Share, Run prompt, Duplicate and Move to Trash are the owner's.
  */
-export function HeaderActions({ object, isOwner, actions, onShare, onRunPrompt, onExport, onMoreExport, onOpenPanel }: ActionsProps) {
+export function HeaderActions({ object, isOwner, actions, onShare, onRunPrompt, runPromptRef, onExport, onMoreExport, onOpenPanel }: ActionsProps) {
   const { togglePin, pinning, duplicate, duplicating, remove, deleting } = actions;
   const exportItems: MenuItem[] = [
     ...EXPORT_FORMATS.map(([format, label]) => ({ id: format, label, onSelect: () => onExport(format) })),
@@ -87,7 +89,7 @@ export function HeaderActions({ object, isOwner, actions, onShare, onRunPrompt, 
       )}
       {isOwner && <Button onClick={onShare}>Share</Button>}
       {isOwner && (
-        <Button variant="primary" onClick={onRunPrompt} aria-keyshortcuts={ariaKeyshortcuts(RUN_PROMPT_KEYS)}>
+        <Button ref={runPromptRef} variant="primary" onClick={onRunPrompt} aria-keyshortcuts={ariaKeyshortcuts(RUN_PROMPT_KEYS)}>
           <Sparkles size={16} aria-hidden="true" />
           Run prompt
         </Button>

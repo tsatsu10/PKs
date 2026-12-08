@@ -8,8 +8,8 @@ import { ToastProvider } from '../components/ui/Toaster';
 import type { mockSupabase } from '../test/supabaseMock';
 import { axeWcagViolations } from '../test/axe';
 
-// The e2e axe routes /objects, /today and /notifications, inside the real shell, in jsdom (serious and
-// critical only; contrast and layout stay with Playwright).
+// The e2e axe routes /objects, /today and /notifications, plus /objects/new (with the real BlockNote
+// editor), inside the real shell, in jsdom (serious and critical only; contrast and layout stay with Playwright).
 const sb = vi.hoisted(() => ({ current: null as null | ReturnType<typeof mockSupabase> }));
 vi.mock('../lib/supabase', async () => {
   const { mockSupabase } = await import('../test/supabaseMock');
@@ -27,6 +27,7 @@ import AppLayout from '../features/shell/AppLayout';
 import AllObjectsPage from '../features/objects/AllObjectsPage';
 import Notifications from './Notifications';
 import Journal from './Journal';
+import ObjectNew from './ObjectNew';
 
 const now = new Date().toISOString();
 const OBJECTS = [
@@ -76,6 +77,14 @@ describe('routes pass the e2e axe rules in jsdom', () => {
     expect(await screen.findByLabelText(/^Calendar for /)).toBeInTheDocument();
     expect(await axeWcagViolations(document.body)).toEqual([]);
   });
+
+  it('/objects/new', async () => {
+    mount('/objects/new', <ObjectNew />);
+    await settle();
+    // The real BlockNote editor: its contenteditable textbox carries the name.
+    expect(await screen.findByRole('textbox', { name: 'Content' })).toBeInTheDocument();
+    expect(await axeWcagViolations(document.body)).toEqual([]);
+  }, 15_000);
 
   it('/notifications', async () => {
     mount('/notifications', <Notifications />);

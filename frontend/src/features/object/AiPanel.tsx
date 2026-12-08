@@ -1,49 +1,81 @@
-import { useEffect } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, type RefObject } from 'react';
+import { Link } from 'react-router-dom';
+import { Sparkles, X } from 'lucide-react';
+import Badge from '../../components/ui/Badge';
+import Banner from '../../components/ui/Banner';
 import Button from '../../components/ui/Button';
+import Checkbox from '../../components/ui/Checkbox';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
-import Dialog from '../../components/ui/Dialog';
 import Field from '../../components/ui/Field';
+import IconButton from '../../components/ui/IconButton';
+import SegmentedControl from '../../components/ui/SegmentedControl';
 import Select from '../../components/ui/Select';
+import { Textarea } from '../../components/ui/Input';
 import { AI_PROVIDERS, aiProviderLabel } from '../../constants';
 import { resolveRunSelection, modelsForProvider, modelForProvider, serverSelection, isServerSelection } from '../../lib/aiProviders';
 import type { useRunPrompt } from './hooks/useRunPrompt';
 import type { ObjectRow, PromptTemplate } from './types';
-import { Textarea } from '../../components/ui/Input';
 
 type Run = ReturnType<typeof useRunPrompt>;
 
-/** The owner's "Synthesize" call to action in the read view: pick a template, open the run panel. */
-export function SynthesizeCta({ run }: { run: Run }) {
+const SOURCES = [{ value: 'bank', label: 'Prompt Bank' }, { value: 'custom', label: 'Custom prompt' }];
+
+/**
+ * The Synthesize call to action: pick a Prompt Bank template to run on this object. It was a
+ * strip in the read view; it now lives in the AI panel, where Run sends it.
+ */
+function SynthesizeCta({ run, promptTemplates }: { run: Run; promptTemplates: PromptTemplate[] }) {
+  const { runTemplateId, setRunTemplateId, runPromptEditFromBank, setRunPromptEditFromBank, setRunPromptText, applicableTemplates } = run;
   return (
-    <div className="detail-synthesize-cta">
-      <span className="detail-synthesize-label">Synthesize</span>
-      {run.applicableTemplates.length > 0 && (
-        <select value={run.runTemplateId} onChange={(e) => run.setRunTemplateId(e.target.value)} className="detail-synthesize-select">
-          <option value="">Select prompt template</option>
-          {run.applicableTemplates.map((t) => (
-            <option key={t.id} value={t.id}>{t.name}</option>
-          ))}
-        </select>
+    <div className="object-ai-row">
+      <Field label="Template">
+        {(ids) => (
+          <Select id={ids.id} value={runTemplateId} onChange={(e) => setRunTemplateId(e.target.value)}>
+            <option value="">Select a prompt</option>
+            {applicableTemplates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </Select>
+        )}
+      </Field>
+      {runTemplateId && (
+        <Checkbox
+          label="Edit before running"
+          checked={runPromptEditFromBank}
+          onChange={(checked) => {
+            setRunPromptEditFromBank(checked);
+            const t = promptTemplates.find((x) => x.id === runTemplateId);
+            if (t?.prompt_text != null) setRunPromptText(t.prompt_text);
+          }}
+        />
       )}
-      <Button variant="primary" onClick={run.openRunPanel}>Run prompt</Button>
     </div>
   );
 }
 
-type PanelProps = { object: ObjectRow; run: Run; promptTemplates: PromptTemplate[]; error: string };
+type PanelProps = {
+  object: ObjectRow;
+  run: Run;
+  promptTemplates: PromptTemplate[];
+  error: string;
+  /** "Run prompt": focus goes back to it when the panel closes. */
+  returnFocusRef?: RefObject<HTMLElement | null>;
+};
 
 /**
- * Run prompt dialog (A5): source, template, prompt, provider (default or user's API), model, context, generate, output.
+ * The side panel's AI mode (board 14): source, template, prompt, provider and model, Run, then the
+ * output in an AI-written card. Nothing streams: the run returns one answer.
  */
-export function RunPromptPanel({ object, run, promptTemplates, error }: PanelProps) {
+export function RunPromptPanel({ object, run, promptTemplates, error, returnFocusRef }: PanelProps) {
   const {
     runPromptSource, setRunPromptSource, runTemplateId, setRunTemplateId, runPromptText, setRunPromptText,
     runPromptEditFromBank, setRunPromptEditFromBank, aiProviders, runAiProviderId, setRunAiProviderId,
-    runAiModel, setRunAiModel, applicableTemplates, runContextOpen, setRunContextOpen, generatingAI,
+    runAiModel, setRunAiModel, runContextOpen, setRunContextOpen, generatingAI,
     runOutput, setRunOutput, savingRun, onGenerateWithAI, onSaveRun, onSaveOutputAsObject,
-    requestCloseRunPanel, confirmDiscard, discardAndClose, keepEditing,
+    requestCloseRunPanel, confirmDiscard, discardAndClose, keepEditing, notices,
   } = run;
-  const requestClose = () => requestCloseRunPanel();
+  const headingId = useId();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+  const closeRef = useRef(requestCloseRunPanel);
   const { provider } = resolveRunSelection(runAiProviderId, aiProviders);
   const usingServerKey = isServerSelection(runAiProviderId);
   const allowedModels = modelsForProvider(provider, usingServerKey) as Array<{ id: string; label: string }>;
@@ -53,16 +85,46 @@ export function RunPromptPanel({ object, run, promptTemplates, error }: PanelPro
     if (effectiveModel && effectiveModel !== runAiModel) setRunAiModel(effectiveModel);
   }, [effectiveModel, runAiModel, setRunAiModel]);
 
-  const syncTemplateText = () => {
-    if (runTemplateId) {
+  // Focus moves in on open and back to "Run prompt" on close. The heading is still connected
+  // after StrictMode's test unmount, so that one doesn't move focus. A layout effect, so a
+  // confirm dialog opening with the panel still takes focus after it. The button is read when
+  // the panel closes (not when it opened): the action row may have re-rendered it since.
+  useLayoutEffect(() => {
+    const heading = headingRef.current;
+    const returnTo = returnFocusRef;
+    heading?.focus();
+    return () => {
+      queueMicrotask(() => {
+        if (!heading?.isConnected) returnTo?.current?.focus();
+      });
+    };
+  }, [returnFocusRef]);
+
+  // Escape from inside the panel closes it (in the drawer too, which stays open). A DOM listener:
+  // keys from the confirm dialog, a portal, don't reach it, so they answer the dialog only.
+  useEffect(() => { closeRef.current = requestCloseRunPanel; });
+  useEffect(() => {
+    const section = sectionRef.current;
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      closeRef.current();
+    };
+    section?.addEventListener('keydown', onKeyDown);
+    return () => section?.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const chooseSource = (source: string) => {
+    setRunPromptSource(source);
+    if (source === 'custom') {
+      setRunTemplateId('');
+      setRunPromptText('');
+    } else if (runTemplateId) {
       const t = promptTemplates.find((x) => x.id === runTemplateId);
       if (t?.prompt_text != null) setRunPromptText(t.prompt_text);
     }
     setRunPromptEditFromBank(false);
   };
-
-  const objectTitle = object?.title?.trim() || 'Untitled';
-  const objectType = object?.type || 'note';
 
   const handleProviderChange = (selection: string) => {
     const next = selection === '' ? null : selection;
@@ -71,140 +133,44 @@ export function RunPromptPanel({ object, run, promptTemplates, error }: PanelPro
     setRunAiModel(modelForProvider(nextProvider, runAiModel, isServerSelection(next)));
   };
 
+  const objectTitle = object?.title?.trim() || 'Untitled';
   return (
-    <Dialog
-      open
-      size="lg"
-      title="Run prompt on this object"
-      description={`Running against: ${objectTitle}`}
-      onClose={requestClose}
-      className="run-prompt-dialog"
-      footer={
-        <>
-          <Button onClick={requestClose}>Cancel</Button>
-          <Button onClick={onSaveRun} disabled={savingRun}>Save run only</Button>
-          <Button variant="primary" onClick={onSaveOutputAsObject} disabled={savingRun || !runOutput.trim()}>
-            {savingRun ? 'Saving…' : 'Save as new object'}
-          </Button>
-        </>
-      }
-    >
-      <div className="run-prompt-overlay-body">
-        <div className="run-prompt-object-ref">
-          <span className="run-prompt-object-ref-label">Using object</span>
-          <span className="run-prompt-object-ref-type">{objectType}</span>
-          <span className="run-prompt-object-ref-title">{objectTitle}</span>
-        </div>
-        <div className="run-prompt-source-row">
-          <span className="run-prompt-source-label">Source</span>
-          <div className="run-prompt-source-tabs">
-            <button
-              type="button"
-              className={`run-prompt-source-tab ${runPromptSource === 'bank' ? 'active' : ''}`}
-              aria-pressed={runPromptSource === 'bank'}
-              onClick={() => {
-                setRunPromptSource('bank');
-                syncTemplateText();
-              }}
-            >
-              Prompt Bank
-            </button>
-            <button
-              type="button"
-              className={`run-prompt-source-tab ${runPromptSource === 'custom' ? 'active' : ''}`}
-              aria-pressed={runPromptSource === 'custom'}
-              onClick={() => {
-                setRunPromptSource('custom');
-                setRunTemplateId('');
-                setRunPromptText('');
-                setRunPromptEditFromBank(false);
-              }}
-            >
-              Custom prompt
-            </button>
-          </div>
-        </div>
-        {runPromptSource === 'bank' && (
-          <div className="run-prompt-bank-row">
-            <Field label="Template">
-              {(ids) => (
-                <Select
-                  id={ids.id}
-                  value={runTemplateId}
-                  onChange={(e) => setRunTemplateId(e.target.value)}
-                  className="run-prompt-template-select"
-                >
-                  <option value="">Select a prompt</option>
-                  {applicableTemplates.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-            {runTemplateId && (
-              <label className="run-prompt-edit-check">
-                <input
-                  type="checkbox"
-                  checked={runPromptEditFromBank}
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    setRunPromptEditFromBank(checked);
-                    const t = promptTemplates.find((x) => x.id === runTemplateId);
-                    if (t?.prompt_text != null) setRunPromptText(t.prompt_text);
-                  }}
-                />
-                Edit before running
-              </label>
-            )}
-          </div>
+    <section ref={sectionRef} className="object-ai" aria-labelledby={headingId}>
+      <div className="object-panel-head object-ai-head">
+        <h2 id={headingId} ref={headingRef} tabIndex={-1} className="object-panel-title">
+          <Sparkles size={16} aria-hidden="true" />
+          Run a prompt
+        </h2>
+        <IconButton label="Close" icon={X} iconSize={16} onClick={requestCloseRunPanel} />
+      </div>
+      <p className="object-ai-note">Running against: {objectTitle}</p>
+      <SegmentedControl label="Source" size="sm" value={runPromptSource} onChange={chooseSource} options={SOURCES} />
+      {runPromptSource === 'bank' && <SynthesizeCta run={run} promptTemplates={promptTemplates} />}
+      <Field label="Prompt">
+        {(ids) => (
+          <Textarea
+            id={ids.id}
+            value={runPromptText}
+            onChange={(e) => setRunPromptText(e.target.value)}
+            rows={runPromptSource === 'custom' ? 6 : 5}
+            placeholder={runPromptSource === 'custom' ? 'Type your prompt…' : 'Select a template or enable "Edit before running".'}
+            disabled={runPromptSource === 'bank' && !runPromptEditFromBank && !!runTemplateId}
+          />
         )}
-        <Field label="Prompt" className="run-prompt-prompt-block">
+      </Field>
+      <details className="object-ai-context" open={runContextOpen} onToggle={(e) => setRunContextOpen((e.target as HTMLDetailsElement).open)}>
+        <summary>Content sent to AI (from this object)</summary>
+        <p className="object-ai-note">
+          {(object?.content ?? '').slice(0, 800)}
+          {(object?.content?.length ?? 0) > 800 ? '…' : ''}
+        </p>
+      </details>
+      <div className="object-ai-row">
+        <Field label="Provider">
           {(ids) => (
-            <Textarea
-              id={ids.id}
-              value={runPromptText}
-              onChange={(e) => setRunPromptText(e.target.value)}
-              rows={runPromptSource === 'custom' ? 6 : 5}
-              placeholder={
-                runPromptSource === 'custom' ? 'Type your prompt…' : 'Select a template or enable "Edit before running".'
-              }
-              disabled={runPromptSource === 'bank' && !runPromptEditFromBank && !!runTemplateId}
-            />
-          )}
-        </Field>
-        <details
-          className="run-prompt-context-details"
-          open={runContextOpen}
-          onToggle={(e) => setRunContextOpen((e.target as HTMLDetailsElement).open)}
-        >
-          <summary className="run-prompt-context-summary">Content sent to AI (from this object)</summary>
-          <div className="run-prompt-context-body">
-            <p className="run-prompt-context-title">{objectTitle}</p>
-            <div className="run-prompt-context-preview">
-              {(object?.content ?? '').slice(0, 800)}
-              {(object?.content?.length ?? 0) > 800 ? '…' : ''}
-            </div>
-          </div>
-        </details>
-        {error && (
-          <p className="run-prompt-overlay-error" role="alert">
-            {error}
-          </p>
-        )}
-        <Field label="Provider" className="run-prompt-model-row">
-          {(ids) => (
-            <Select
-              id={ids.id}
-              value={runAiProviderId ?? ''}
-              onChange={(e) => handleProviderChange(e.target.value)}
-              className="run-prompt-template-select"
-            >
+            <Select id={ids.id} value={runAiProviderId ?? ''} onChange={(e) => handleProviderChange(e.target.value)}>
               {(AI_PROVIDERS as Array<{ id: string; label: string }>).map((p, i) => (
-                <option key={p.id} value={i === 0 ? '' : serverSelection(p.id)}>
-                  Default (server {p.label} key)
-                </option>
+                <option key={p.id} value={i === 0 ? '' : serverSelection(p.id)}>Default (server {p.label} key)</option>
               ))}
               {aiProviders.map((p) => (
                 <option key={p.id} value={p.id}>{p.name} ({aiProviderLabel(p.provider_type)})</option>
@@ -212,36 +178,42 @@ export function RunPromptPanel({ object, run, promptTemplates, error }: PanelPro
             </Select>
           )}
         </Field>
-        <Field label="AI model" className="run-prompt-model-row">
+        <Field label="AI model">
           {(ids) => (
-            <Select
-              id={ids.id}
-              value={effectiveModel}
-              onChange={(e) => setRunAiModel(e.target.value)}
-              className="run-prompt-template-select"
-            >
-              {allowedModels.map((m) => (
-                <option key={m.id} value={m.id}>{m.label}</option>
-              ))}
+            <Select id={ids.id} value={effectiveModel} onChange={(e) => setRunAiModel(e.target.value)}>
+              {allowedModels.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
             </Select>
           )}
         </Field>
-        <div className="run-prompt-generate-row">
-          <Button variant="primary" className="run-prompt-generate-btn" onClick={onGenerateWithAI} loading={generatingAI}>
-            {generatingAI ? 'Generating…' : 'Generate with AI'}
-          </Button>
+      </div>
+      {notices.limitReached && (
+        <Banner tone="warning" className="object-ai-banner">
+          Daily AI limit reached (on the app key). Resets at midnight, or <Link to="/settings/ai">add your own key</Link>.
+        </Banner>
+      )}
+      {error && <p className="object-ai-error" role="alert">{error}</p>}
+      <Button variant="primary" onClick={onGenerateWithAI} loading={generatingAI}>
+        {generatingAI ? 'Running…' : 'Run'}
+      </Button>
+      {runOutput !== '' && (
+        <div className="object-ai-output">
+          <Badge tone="ai">AI-written</Badge>
+          <Field label="Output" labelHidden>
+            {(ids) => <Textarea id={ids.id} value={runOutput} onChange={(e) => setRunOutput(e.target.value)} rows={10} />}
+          </Field>
         </div>
-        <Field label="Output" className="run-prompt-output-block">
-          {(ids) => (
-            <Textarea
-              id={ids.id}
-              value={runOutput}
-              onChange={(e) => setRunOutput(e.target.value)}
-              rows={8}
-              placeholder="Generate with AI or paste your own…"
-            />
-          )}
-        </Field>
+      )}
+      {notices.inputTruncated && (
+        <Banner tone="warning" className="object-ai-banner">This object is long, so only its first 50,000 characters were sent to the AI.</Banner>
+      )}
+      {notices.outputTruncated && (
+        <Banner tone="warning" className="object-ai-banner">The AI hit its length limit, so this answer may be cut off.</Banner>
+      )}
+      <div className="object-ai-row">
+        <Button variant="primary" onClick={onSaveOutputAsObject} disabled={savingRun || !runOutput.trim()}>
+          {savingRun ? 'Saving…' : 'Save as new object'}
+        </Button>
+        <Button onClick={onSaveRun} disabled={savingRun}>Save run only</Button>
       </div>
       <ConfirmDialog
         open={confirmDiscard}
@@ -253,6 +225,6 @@ export function RunPromptPanel({ object, run, promptTemplates, error }: PanelPro
         onConfirm={discardAndClose}
         onCancel={keepEditing}
       />
-    </Dialog>
+    </section>
   );
 }

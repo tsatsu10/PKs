@@ -10,7 +10,6 @@ import Properties from './Properties';
 import Taxonomy from './Taxonomy';
 import Attachments from './Attachments';
 import History from './History';
-import SharePanel from './SharePanel';
 import ExportPanel from './ExportPanel';
 import { TEST_OBJECT } from './testUtils';
 import type { IncomingLink, VersionRow } from './types';
@@ -289,17 +288,13 @@ describe('History', () => {
   });
 });
 
-describe('Share and the export options', () => {
-  it('share is a titled region; "More export options" is a dialog with format, template and include', () => {
-    const shares = { shares: [], email: '', setEmail: vi.fn(), role: 'viewer', setRole: vi.fn(), sharing: false, add: vi.fn(), revoke: vi.fn() } as never;
+describe('the export options', () => {
+  it('"More export options" is a dialog with format, template and include', () => {
     const exportState = {
       show: true, format: 'md', setFormat: vi.fn(), template: 'raw', setTemplate: vi.fn(), applyTemplate: vi.fn(), run: vi.fn(), setShow: vi.fn(), setInclude: vi.fn(),
       include: { content: true, summary: false, key_points: false, tags: false, domains: false, links: false },
     } as never;
-    render(<><SharePanel shares={shares} onClose={vi.fn()} /><ExportPanel exportState={exportState} /></>);
-    const share = screen.getByRole('region', { name: 'Share object' });
-    expect(within(share).getByLabelText('Email')).toHaveAttribute('type', 'email');
-    expect(within(share).getByLabelText('Role')).toBeInTheDocument();
+    render(<ExportPanel exportState={exportState} />);
     const exp = screen.getByRole('dialog', { name: 'Export object' });
     expect(within(exp).getByLabelText('Format')).toBeInTheDocument();
     expect(within(exp).getByLabelText('Template')).toBeInTheDocument();

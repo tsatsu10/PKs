@@ -9,7 +9,6 @@ import { getDeepSeekErrorMessage } from '../../../lib/deepseekKey';
 import { resolveRunSelection, modelForProvider, isServerSelection } from '../../../lib/aiProviders';
 import { getErrorMessage } from '../../../lib/errors';
 import { useNotifyError } from '../../../lib/useNotifyError';
-import { useToast } from '../../../components/ui/Toaster';
 import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES, DEFAULT_AI_MODEL } from '../../../constants';
 import { markOnboarding } from '../../../lib/onboardingProgress';
 import { useAiProviders } from '../../../data/settings';
@@ -26,6 +25,12 @@ type Options = {
 type RunRow = { id: string; created_at: string };
 export type AiProvider = { id: string; name: string; provider_type: string };
 type FnErrorBody = { run?: RunRow; code?: string; retryAfter?: number; hint?: string; error?: string; detail?: string };
+/** What the panel shows as warning Banners for the last run. */
+export type RunNotices = { inputTruncated: boolean; outputTruncated: boolean; limitReached: boolean };
+
+const NO_NOTICES: RunNotices = { inputTruncated: false, outputTruncated: false, limitReached: false };
+/** The shared (app) key's daily caps: per user, and across all users (run-prompt/index.ts). */
+const QUOTA_CODES = ['SERVER_KEY_QUOTA', 'SERVER_KEY_GLOBAL_QUOTA'];
 
 const appliesTo = (t: PromptTemplate, type: string | undefined) =>
   !(t.applies_to_types && t.applies_to_types.length) || (t.applies_to_types || []).includes(type as string);
@@ -40,7 +45,6 @@ export function useRunPrompt({ object, userId, promptTemplates, setPromptRuns, s
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const runPromptFromUrl = searchParams.get('runPrompt');
-  const { addToast } = useToast() as { addToast: (type: string, message: string) => void };
   const notifyError = useNotifyError();
   const providersQ = useAiProviders(userId ?? null);
   const aiProviders = useMemo(() => (providersQ.data ?? []) as AiProvider[], [providersQ.data]);
@@ -57,6 +61,7 @@ export function useRunPrompt({ object, userId, promptTemplates, setPromptRuns, s
   const [savingRun, setSavingRun] = useState(false);
   const [generatingAI, setGeneratingAI] = useState(false);
   const [runContextOpen, setRunContextOpen] = useState(false);
+  const [notices, setNotices] = useState<RunNotices>(NO_NOTICES);
   /** Asking whether to throw away unsaved output before closing (A5). */
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
@@ -109,6 +114,7 @@ export function useRunPrompt({ object, userId, promptTemplates, setPromptRuns, s
     setError('');
     setShowRunPanel(true);
     setRunOutput('');
+    setNotices(NO_NOTICES);
     if (runPromptSource === 'bank' && runTemplateId) {
       const template = promptTemplates.find((t) => t.id === runTemplateId);
       if (template?.prompt_text != null) setRunPromptText(template.prompt_text);
@@ -120,6 +126,7 @@ export function useRunPrompt({ object, userId, promptTemplates, setPromptRuns, s
   function closeRunPanel() {
     setShowRunPanel(false);
     setRunOutput('');
+    setNotices(NO_NOTICES);
     setConfirmDiscard(false);
   }
 
@@ -142,6 +149,7 @@ export function useRunPrompt({ object, userId, promptTemplates, setPromptRuns, s
       return;
     }
     setError('');
+    setNotices(NO_NOTICES);
     setGeneratingAI(true);
     try {
       const { provider, userProviderId } = resolveRunSelection(runAiProviderId, aiProviders);
@@ -156,6 +164,7 @@ export function useRunPrompt({ object, userId, promptTemplates, setPromptRuns, s
         },
       });
       if (fnErr) {
+        let limited = false;
         let msg = getErrorMessage(fnErr, 'AI request failed');
         const genericMsg = /non-2xx|Edge Function returned|Function failed/i.test(msg);
         try {
@@ -171,7 +180,9 @@ export function useRunPrompt({ object, userId, promptTemplates, setPromptRuns, s
                 const run = body.run;
                 setPromptRuns((prev) => [{ id: run.id, prompt_template_id: runTemplateId || null, status: 'failed', output: body.error || null, created_at: run.created_at }, ...prev]);
               }
-              if (body.code === 'RATE_LIMITED') {
+              if (body.code && QUOTA_CODES.includes(body.code)) {
+                limited = true;
+              } else if (body.code === 'RATE_LIMITED') {
                 const sec = typeof body.retryAfter === 'number' ? body.retryAfter : 60;
                 msg = `Too many requests. Try again in ${sec} second${sec !== 1 ? 's' : ''}.`;
               } else {
@@ -187,6 +198,11 @@ export function useRunPrompt({ object, userId, promptTemplates, setPromptRuns, s
         } catch {
           /* response body parse failed, use existing msg */
         }
+        // The panel says so in a Banner with a link to Settings → AI, not as an error.
+        if (limited) {
+          setNotices({ ...NO_NOTICES, limitReached: true });
+          return;
+        }
         if (genericMsg && msg === getErrorMessage(fnErr, '')) {
           msg = 'AI request failed. Check your API key in Settings → AI API keys, or server secrets for default provider.';
         }
@@ -200,8 +216,7 @@ export function useRunPrompt({ object, userId, promptTemplates, setPromptRuns, s
       if (data?.run) {
         setPromptRuns((prev) => [{ id: data.run.id, prompt_template_id: runTemplateId || null, status: 'completed', output: outputText, created_at: data.run.created_at }, ...prev]);
       }
-      if (data?.truncated) addToast('info', 'This object is long, so only its first 50,000 characters were sent to the AI.');
-      if (data?.output_truncated) addToast('info', 'The AI hit its length limit, so this answer may be cut off.');
+      setNotices({ ...NO_NOTICES, inputTruncated: !!data?.truncated, outputTruncated: !!data?.output_truncated });
     } catch (err) {
       const msg = getErrorMessage(err, 'AI generation failed.');
       setError(notifyError(err, { message: msg }));
@@ -270,7 +285,7 @@ export function useRunPrompt({ object, userId, promptTemplates, setPromptRuns, s
     applicableTemplates, aiProviders,
     runPromptSource, setRunPromptSource, runTemplateId, setRunTemplateId, runPromptText, setRunPromptText,
     runPromptEditFromBank, setRunPromptEditFromBank, runAiProviderId, setRunAiProviderId, runAiModel, setRunAiModel,
-    runContextOpen, setRunContextOpen, generatingAI, runOutput, setRunOutput, savingRun,
+    runContextOpen, setRunContextOpen, generatingAI, runOutput, setRunOutput, savingRun, notices,
     onGenerateWithAI, onSaveRun, onSaveOutputAsObject,
   };
 }
