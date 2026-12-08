@@ -17,6 +17,7 @@ vi.mock('../../context/ThemeContext', () => ({ useTheme: () => ({ theme: 'dark',
 vi.mock('../../components/BlockNoteEditor', () => ({ default: () => <textarea aria-label="Content" /> }));
 
 import AppLayout from './AppLayout';
+import { useReplaceCaptureBar } from './MobileBarsContext';
 
 let root;
 beforeEach(() => {
@@ -233,5 +234,41 @@ describe('AppLayout (mobile)', () => {
     mountShell('/');
     expect(screen.queryByRole('navigation', { name: 'Tabs' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Capture a thought…' })).toBeNull();
+  });
+
+  // The page's bottom room (--mobile-nav-offset) follows these classes, not :has().
+  it('says on <html> which bars show: both on a tab root, none on a pushed page or under the keyboard', async () => {
+    const html = document.documentElement;
+    viewport = stubVisualViewport(812, 812);
+    const { unmount } = mountShell('/');
+    expect(html).toHaveClass('pks-tabbar', 'pks-capturebar');
+    act(() => viewport.resize(400));
+    expect(html).not.toHaveClass('pks-tabbar');
+    expect(html).not.toHaveClass('pks-capturebar');
+    act(() => viewport.resize(812));
+    expect(html).toHaveClass('pks-tabbar', 'pks-capturebar');
+    await screen.findByRole('link', { name: 'Alerts, 3 unread' });
+    unmount();
+    expect(html).not.toHaveClass('pks-tabbar');
+    mountShell('/settings');
+    expect(html).not.toHaveClass('pks-tabbar');
+    expect(html).not.toHaveClass('pks-capturebar');
+  });
+
+  it('a page bar that replaces the capture bar (M48 bulk select) keeps the tab bar', async () => {
+    function Selecting() {
+      useReplaceCaptureBar(true);
+      return <p>Selecting</p>;
+    }
+    renderWithClient(
+      <MemoryRouter initialEntries={['/objects']}>
+        <AppLayout><Selecting /></AppLayout>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('navigation', { name: 'Tabs' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Capture a thought…' })).toBeNull();
+    expect(document.documentElement).toHaveClass('pks-tabbar');
+    expect(document.documentElement).not.toHaveClass('pks-capturebar');
+    await screen.findByRole('link', { name: 'Alerts, 3 unread' });
   });
 });

@@ -85,7 +85,6 @@
   padding: var(--pks-space-4);
   border-radius: inherit;
   color: inherit;
-  text-decoration: none;
 }
 
 a.notification-row-main:hover {

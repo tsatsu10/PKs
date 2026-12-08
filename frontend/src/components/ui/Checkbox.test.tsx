@@ -24,6 +24,9 @@ describe('Checkbox', () => {
     const rule = block.match(/\.ui-check--bare\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(rule).toMatch(/min-width:\s*var\(--pks-size-touch-target\)/);
     expect(rule).toMatch(/min-height:\s*var\(--pks-size-touch-target\)/);
+    // The hit area grows around the 18 px box, not the box's place: it stays where a table
+    // cell or a row puts it instead of moving 13 px into a 44 px slot.
+    expect(rule).toMatch(/margin:\s*-13px/);
   });
 
   it('a visible-label checkbox has no bare modifier', () => {

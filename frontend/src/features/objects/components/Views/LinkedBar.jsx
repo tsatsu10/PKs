@@ -12,14 +12,14 @@ function truncateTitle(title, max = 14) {
 }
 
 /**
- * Compact linked-object chips under a row title (Stream / Cards).
+ * Compact linked-object chips under a row title (Stream / Cards). None at the compact density.
  */
 export default function LinkedBar({ objectId, compact = false }) {
   const linked = useLinkedObjectsOptional();
   const [popoverOpen, setPopoverOpen] = useState(false);
   const prefetch = usePrefetchObject();
 
-  if (!linked || !objectId) return null;
+  if (!linked || !objectId || compact) return null;
 
   const data = linked.getLinksFor(objectId);
   if (!data || (data.links.length === 0 && data.total === 0)) return null;
@@ -28,7 +28,7 @@ export default function LinkedBar({ objectId, compact = false }) {
   const overflow = Math.max(0, total - links.length);
 
   return (
-    <div className={`linked-bar${compact ? ' linked-bar--compact' : ''}`} aria-label="Linked objects">
+    <div className="linked-bar" aria-label="Linked objects">
       <span className="linked-bar-prefix" aria-hidden="true">↳</span>
       <div className="linked-bar-chips">
         {links.map((link) => (

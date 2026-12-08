@@ -34,6 +34,17 @@ describe('useKeyboardOpen', () => {
     expect(result.current).toBe(false);
   });
 
+  it('is false while pinch-zoomed (the viewport shows less, but nothing covers it), and true for a keyboard while zoomed', () => {
+    viewport = stubVisualViewport(812, 812);
+    const { result } = renderHook(() => useKeyboardOpen());
+    act(() => viewport!.zoom(2));
+    expect(result.current).toBe(false);
+    act(() => viewport!.resize(200)); // a 412 px keyboard at scale 2
+    expect(result.current).toBe(true);
+    act(() => viewport!.resize(406));
+    expect(result.current).toBe(false);
+  });
+
   it('is false without the visualViewport API', () => {
     expect(window.visualViewport ?? null).toBeNull();
     expect(renderHook(() => useKeyboardOpen()).result.current).toBe(false);

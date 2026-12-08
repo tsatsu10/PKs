@@ -7,6 +7,7 @@ import { SkeletonList } from '../../components/Skeleton';
 import { useDashboardStats, useResumeObject } from '../../data/dashboard';
 import { useDueSoon, useDueTodayCount } from '../../data/dueSoon';
 import { browserTimeZone } from '../../lib/timezone';
+import { accountName } from '../../lib/accountName';
 import { dayKey, greetingFor, hourIn, longDate, shortDate } from '../../lib/homeDates';
 import ActivityCard from './widgets/ActivityCard';
 import type { CardQueryState } from './widgets/CardQuery';
@@ -36,7 +37,7 @@ export default function HomePage() {
   // At ≤ 768 px there is no sidebar: the avatar opens the You hub (M02).
   const you = useIsMobile() ? (
     <Link to="/you" className="home-you" aria-label="You">
-      <Avatar name={user?.displayName ?? undefined} email={user?.email} size={40} />
+      <Avatar name={accountName(user)} email={user?.email} size={40} />
     </Link>
   ) : null;
 

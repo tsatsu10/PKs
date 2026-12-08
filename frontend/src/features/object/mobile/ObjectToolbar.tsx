@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type Ref } from 'react';
 import { Info, Link2, Share, Sparkles, type LucideIcon } from 'lucide-react';
 import { useHiddenForKeyboard } from '../../shell/useKeyboardOpen';
+import { useRootClass } from '../../shell/useRootClass';
 import '../../../components/ui/NavItem.css';
 import './ObjectMobile.css';
 
@@ -35,6 +36,7 @@ const MOVES: Record<string, (at: number, n: number) => number> = {
  */
 export default function ObjectToolbar({ linkCount, onLinks, onAi, aiRef, onShare, onDetails, held = false }: Props) {
   const hidden = useHiddenForKeyboard(held);
+  useRootClass('pks-object-toolbar', !hidden);
   const [active, setActive] = useState(0);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const tools: Tool[] = [

@@ -6,10 +6,6 @@
   min-width: 0;
 }
 
-.linked-bar--compact {
-  display: none;
-}
-
 .linked-bar-prefix {
   font-size: 0.75rem;
   color: var(--pks-text-muted);
@@ -32,7 +28,6 @@
   padding: 0.1rem 0.4rem;
   font-size: 0.6875rem;
   color: var(--pks-text-muted);
-  text-decoration: none;
   background: var(--pks-surface-raised);
   border: 1px solid var(--pks-border-divider);
   border-radius: 999px;
@@ -94,7 +89,6 @@
   padding: 0.25rem 0;
   font-size: 0.8125rem;
   color: var(--pks-text-primary);
-  text-decoration: none;
 }
 
 .linked-bar-popover-link:hover {

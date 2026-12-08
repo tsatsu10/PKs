@@ -18,7 +18,7 @@
   font-weight: var(--pks-text-weight-bold);
 }
 
-/* The page's last line and a focused field stay clear of it: 58 + 30. */
+/* Set by ObjectToolbar: the page's last line and a focused field stay clear of it (58 + 30). */
 @media (max-width: 768px) {
-  :root:has(.object-toolbar) { --mobile-nav-offset: calc(88px + env(safe-area-inset-bottom, 0px)); }
+  :root.pks-object-toolbar { --mobile-nav-offset: calc(88px + env(safe-area-inset-bottom, 0px)); }
 }

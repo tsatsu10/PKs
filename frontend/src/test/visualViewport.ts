@@ -1,12 +1,13 @@
 /**
  * Stub window.visualViewport (jsdom has none) and window.innerHeight. `resize(h)` changes the
- * viewport height and fires its resize listeners, as an on-screen keyboard opening would.
- * Call `restore()` in afterEach.
+ * viewport height and fires its resize listeners, as an on-screen keyboard opening would;
+ * `zoom(s)` pinch-zooms to scale `s` (the viewport shows 1/s of the height). Call `restore()` in afterEach.
  */
 export function stubVisualViewport(height: number, innerHeight = 812) {
   const listeners = new Set<() => void>();
   const viewport = {
     height,
+    scale: 1,
     addEventListener: (_type: string, fn: () => void) => listeners.add(fn),
     removeEventListener: (_type: string, fn: () => void) => listeners.delete(fn),
   };
@@ -16,6 +17,11 @@ export function stubVisualViewport(height: number, innerHeight = 812) {
   return {
     resize(h: number) {
       viewport.height = h;
+      listeners.forEach((fn) => fn());
+    },
+    zoom(scale: number) {
+      viewport.height = (viewport.height * viewport.scale) / scale;
+      viewport.scale = scale;
       listeners.forEach((fn) => fn());
     },
     restore() {

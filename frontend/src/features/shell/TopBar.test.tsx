@@ -52,11 +52,12 @@ describe('TopBar', () => {
     expect(last).toHaveAttribute('title', long);
     expect(last).toHaveClass('breadcrumbs-current');
     // The ellipsis comes from CSS, which jsdom doesn't apply: check the rules that make it.
-    const css = readFileSync(join(__dirname, 'AppLayout.css'), 'utf8');
-    const rule = css.match(/\.app-topbar \.breadcrumbs-current\s*\{([^}]*)\}/)?.[1] ?? '';
+    const css = readFileSync(join(__dirname, '..', '..', 'index.css'), 'utf8');
+    const rule = css.match(/\.breadcrumbs-current\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(rule).toMatch(/text-overflow:\s*ellipsis/);
     expect(rule).toMatch(/min-width:\s*0/);
-    expect(rule).toMatch(/max-width:\s*none/);
+    expect(rule).not.toMatch(/max-width/);
+    expect(css).toMatch(/\.breadcrumbs-item:last-child\s*\{[^}]*flex-shrink:\s*1/);
   });
 
   it('the search trigger opens the palette', () => {

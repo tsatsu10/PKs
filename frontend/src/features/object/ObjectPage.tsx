@@ -157,7 +157,7 @@ export default function ObjectPage() {
     performance.mark('pks:object-visible');
   }, [objectId]);
 
-  if (loading) return <div className="object-editor"><p className="sr-only" role="status" aria-live="polite">Loading…</p><SkeletonDetail /></div>;
+  if (loading) return <div className="object-editor"><p className="ui-visually-hidden" role="status" aria-live="polite">Loading…</p><SkeletonDetail /></div>;
   if (error && !object) return <div className="object-editor object-load-error"><p role="alert">{error}</p><Link to="/">Back to Dashboard</Link></div>;
   if (!object) return null;
 

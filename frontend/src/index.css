@@ -131,43 +131,9 @@ iframe {
   left: 0;
 }
 
-/* A checkbox and its text, used wherever a page lists options to tick. */
-.checkbox-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: var(--pks-text-size-sm);
-  color: var(--pks-text-secondary);
-  cursor: pointer;
-  min-height: 24px;
-}
-
-.checkbox-label input {
-  width: 1.125rem;
-  height: 1.125rem;
-  margin: 0;
-  accent-color: var(--pks-accent-primary);
-}
-
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  border: 0;
-  white-space: nowrap;
-}
-
-.breadcrumbs {
-  margin-bottom: var(--pks-space-4);
-}
-
+/* The top bar's crumbs: one line; the current crumb (the last) shrinks and ellipsizes. */
 .breadcrumbs-list {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--pks-space-2);
   min-width: 0;
@@ -180,8 +146,14 @@ iframe {
 
 .breadcrumbs-item {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: var(--pks-space-2);
+}
+
+.breadcrumbs-item:last-child {
+  flex-shrink: 1;
+  min-width: 0;
 }
 
 .breadcrumbs-link,
@@ -190,10 +162,10 @@ iframe {
 }
 
 .breadcrumbs-current {
-  max-width: min(200px, 50vw);
+  min-width: 0;
   overflow: hidden;
   color: var(--pks-text-primary);
-  font-weight: var(--pks-text-weight-bold);
+  font-weight: var(--pks-text-weight-regular);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

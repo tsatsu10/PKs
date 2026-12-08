@@ -27,6 +27,19 @@ describe('ObjectToolbar', () => {
     for (const fn of Object.values(h)) expect(fn).toHaveBeenCalledTimes(1);
   });
 
+  it('marks <html> while shown (the page keeps room for it), not while the keyboard hides it', () => {
+    const html = document.documentElement;
+    viewport = stubVisualViewport(812, 812);
+    const { unmount } = render(<ObjectToolbar linkCount={0} {...handlers()} />);
+    expect(html).toHaveClass('pks-object-toolbar');
+    act(() => viewport!.resize(400));
+    expect(html).not.toHaveClass('pks-object-toolbar');
+    act(() => viewport!.resize(812));
+    expect(html).toHaveClass('pks-object-toolbar');
+    unmount();
+    expect(html).not.toHaveClass('pks-object-toolbar');
+  });
+
   it('leaves out AI and Share when they are not given (not the owner)', () => {
     render(<ObjectToolbar linkCount={0} onLinks={vi.fn()} onDetails={vi.fn()} />);
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Links 0', 'Details']);

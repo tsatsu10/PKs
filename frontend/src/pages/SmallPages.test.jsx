@@ -150,18 +150,33 @@ describe('PasteBin (A15, Snippets)', () => {
     expect(content()).toHaveValue('b');
   });
 
-  it('on mobile, choosing a snippet scrolls to the editor and focuses its title', async () => {
+  // Not the title field: focusing an input would raise the on-screen keyboard over the editor.
+  it('on mobile, choosing a snippet scrolls to the editor and focuses it, not its title', async () => {
     stubMatchMedia(() => true);
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
     wrap(<PasteBin />);
     fireEvent.click(row('Snippet one'));
-    await waitFor(() => expect(screen.getByLabelText('Snippet title')).toHaveFocus());
+    const editor = screen.getByRole('region', { name: 'Snippet' });
+    await waitFor(() => expect(editor).toHaveFocus());
     expect(scrollIntoView).toHaveBeenCalled();
-    expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByRole('region', { name: 'Snippet' }));
+    expect(scrollIntoView.mock.contexts[0]).toBe(editor);
   });
 
-  it('on mobile, the title still gets focus after Discard (not the row the dialog returns to)', async () => {
+  it('on mobile, New snippet moves to the editor without raising the keyboard; on desktop it focuses the title', async () => {
+    stubMatchMedia(() => true);
+    Element.prototype.scrollIntoView = vi.fn();
+    const { unmount } = wrap(<PasteBin />);
+    fireEvent.click(screen.getByRole('button', { name: 'New snippet' }));
+    await waitFor(() => expect(screen.getByRole('region', { name: 'New snippet' })).toHaveFocus());
+    unmount();
+    stubMatchMedia(() => false);
+    wrap(<PasteBin />);
+    fireEvent.click(screen.getByRole('button', { name: 'New snippet' }));
+    await waitFor(() => expect(screen.getByLabelText('Snippet title')).toHaveFocus());
+  });
+
+  it('on mobile, the editor still gets focus after Discard (not the row the dialog returns to)', async () => {
     stubMatchMedia(() => true);
     Element.prototype.scrollIntoView = vi.fn();
     wrap(<PasteBin />);
@@ -170,9 +185,10 @@ describe('PasteBin (A15, Snippets)', () => {
     row('Snippet two').focus();
     fireEvent.click(row('Snippet two'));
     fireEvent.click(within(discardDialog()).getByRole('button', { name: 'Discard' }));
-    await waitFor(() => expect(screen.getByLabelText('Snippet title')).toHaveFocus());
+    const editor = screen.getByRole('region', { name: 'Snippet' });
+    await waitFor(() => expect(editor).toHaveFocus());
     await new Promise((r) => setTimeout(r, 0));
-    expect(screen.getByLabelText('Snippet title')).toHaveFocus();
+    expect(editor).toHaveFocus();
   });
 
   it('on desktop, choosing a snippet leaves focus on the row', async () => {

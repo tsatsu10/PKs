@@ -13,6 +13,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useEmailConfirmed } from '../../../data/authUser';
 import { supabase } from '../../../lib/supabase';
 import { getErrorMessage } from '../../../lib/errors';
+import { accountName } from '../../../lib/accountName';
 import { browserTimeZone, timeZoneOptions } from '../../../lib/timezone';
 import { SETTINGS_SECTIONS } from '../../shell/routeMeta';
 
@@ -139,7 +140,7 @@ export default function ProfileSection() {
 
       <Card className="settings-card">
         <div className="settings-profile-head">
-          <Avatar name={user?.displayName ?? undefined} email={user?.email} size={64} />
+          <Avatar name={accountName(user)} email={user?.email} size={64} />
           <p className="settings-profile-name">{user?.displayName || user?.email}</p>
         </div>
         {profileError && <div className="ui-page-error" role="alert">{profileError}</div>}

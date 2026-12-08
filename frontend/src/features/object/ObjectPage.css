@@ -103,7 +103,6 @@
   color: var(--pks-text-primary);
   font-size: var(--pks-text-size-meta);
   font-weight: var(--pks-text-weight-semibold);
-  text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -422,8 +421,6 @@
 .detail-cover {
   display: block;
   width: 100%;
-  height: auto;
-  max-width: 100%;
   border-radius: 8px;
   object-fit: cover;
 }
@@ -459,11 +456,7 @@
   flex-shrink: 0;
 }
 
-.detail-reference-link {
-  color: var(--pks-accent-link);
-  text-decoration: none;
-  word-break: break-all;
-}
+.detail-reference-link { word-break: break-all; }
 
 .detail-reference-link:hover {
   text-decoration: underline;

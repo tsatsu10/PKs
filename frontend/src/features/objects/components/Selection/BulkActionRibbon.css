@@ -53,18 +53,16 @@
 .bulk-action-ribbon-action svg { display: none; }
 .bulk-action-ribbon-action--danger { margin-left: auto; color: var(--pks-status-danger); }
 
-/* M48: icon over label, 60 tall, above the bottom nav. */
+/* M48: 72 tall, 12 above the tab bar, icon over label. The page header has "N selected · Cancel". */
 @media (max-width: 768px) {
   .bulk-action-ribbon {
     bottom: calc(12px + var(--mobile-nav-offset));
-    flex-wrap: wrap;
-    gap: var(--pks-space-2);
-    padding: var(--pks-space-3);
-    border-radius: var(--pks-radius-xl);
+    padding: 6px;
+    border-radius: 20px;
   }
 
-  .bulk-action-ribbon-count { flex: 1; }
-  .bulk-action-ribbon-actions { order: 3; flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; }
+  .bulk-action-ribbon-count, .bulk-action-ribbon > .ui-tooltip-wrap { display: none; }
+  .bulk-action-ribbon-actions { flex-wrap: nowrap; overflow-x: auto; }
 
   .bulk-action-ribbon-action {
     flex: 1 0 66px;

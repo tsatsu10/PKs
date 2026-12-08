@@ -35,8 +35,13 @@
   gap: var(--pks-space-3);
 }
 
-@media (min-width: 768px) {
+@media (min-width: 769px) {
   .ui-page { padding: var(--pks-space-7); }
+}
+
+/* Phones: the large page title (mobile-inventory §1.2). */
+@media (max-width: 768px) {
+  .ui-page-title { font-size: var(--pks-text-size-display-lg); font-weight: var(--pks-text-weight-extrabold); }
 }
 
 .ui-page-error {

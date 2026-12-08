@@ -39,7 +39,6 @@
   color: var(--pks-text-primary);
   font-size: var(--pks-text-size-input);
   font-weight: var(--pks-text-weight-bold);
-  text-decoration: none;
 }
 
 .app-sidebar-brand img { display: block; flex-shrink: 0; }
@@ -206,26 +205,6 @@
   min-width: 0;
 }
 
-.app-topbar .breadcrumbs { margin: 0; }
-
-.app-topbar .breadcrumbs-list { flex-wrap: nowrap; }
-
-.app-topbar .breadcrumbs-item { flex-shrink: 0; }
-
-.app-topbar .breadcrumbs-item:last-child {
-  flex-shrink: 1;
-  min-width: 0;
-}
-
-.app-topbar .breadcrumbs-current {
-  min-width: 0;
-  max-width: none;
-  overflow: hidden;
-  font-weight: var(--pks-text-weight-regular);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .app-topbar-search {
   display: flex;
   flex: 0 1 340px;
@@ -282,8 +261,9 @@
     --mobile-nav-offset: env(safe-area-inset-bottom, 0px);
     scroll-padding-bottom: var(--mobile-nav-offset); /* a focused field scrolls clear of the bars */
   }
-  /* Tab bar 62 + 12 + capture bar 50 + 30 below them. */
-  :root:has(.mobile-tabbar-row) { --mobile-nav-offset: calc(154px + env(safe-area-inset-bottom, 0px)); }
+  /* Set by AppLayout: tab bar 62 + 30 below it, then + 12 + capture bar 50. */
+  :root.pks-tabbar { --mobile-nav-offset: calc(92px + env(safe-area-inset-bottom, 0px)); }
+  :root.pks-capturebar { --mobile-nav-offset: calc(154px + env(safe-area-inset-bottom, 0px)); }
   .app-layout-column { margin-left: 0; }
   .app-layout-main {
     padding: max(var(--pks-layout-mobile-gutter), env(safe-area-inset-top, 0px)) var(--pks-layout-mobile-gutter) 0;
@@ -291,12 +271,12 @@
   }
 }
 
-/* The page fades out under the bars. Never takes a tap. */
+/* The page fades out under the bars, no higher than the room kept for them. Never takes a tap. */
 .mobile-fade {
   position: fixed;
   inset: auto 0 0;
   z-index: 89;
-  height: calc(190px + env(safe-area-inset-bottom, 0px));
+  height: var(--mobile-nav-offset);
   background: linear-gradient(transparent, color-mix(in srgb, var(--pks-bg-app) 95%, transparent) 60%);
   pointer-events: none;
 }
@@ -413,7 +393,6 @@
   color: var(--pks-accent-link);
   font-size: 17px;
   font-weight: var(--pks-text-weight-semibold);
-  text-decoration: none;
 }
 
 .mobile-header-centre { flex: 1; min-width: 0; text-align: center; }

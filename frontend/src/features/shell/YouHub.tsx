@@ -6,6 +6,7 @@ import { useIsMobile } from '../../breakpoints';
 import Avatar from '../../components/ui/Avatar';
 import Page from '../../components/ui/Page';
 import { NAV_ITEMS } from '../../constants/navigation';
+import { accountName } from '../../lib/accountName';
 import { NAV_ICONS } from '../../constants/icons';
 import { SETTINGS_SECTIONS, SETTINGS_SECTION_ICONS } from './routeMeta';
 import './YouHub.css';
@@ -49,7 +50,7 @@ export default function YouHub() {
   const { user, logout } = useAuth() as { user: { email?: string; displayName?: string } | null; logout: () => void };
   if (!isMobile) return <Navigate replace to="/settings/profile" />;
   const email = user?.email ?? '';
-  const name = user?.displayName?.trim() || email.split('@')[0];
+  const name = accountName(user);
   return (
     <Page title="You" titleHidden width="narrow" className="you">
       <div className="you-profile">

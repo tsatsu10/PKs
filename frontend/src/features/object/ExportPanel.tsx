@@ -1,4 +1,5 @@
 import Button from '../../components/ui/Button';
+import Checkbox from '../../components/ui/Checkbox';
 import Dialog from '../../components/ui/Dialog';
 import Field from '../../components/ui/Field';
 import Select from '../../components/ui/Select';
@@ -62,14 +63,12 @@ export default function ExportPanel({ exportState }: { exportState: ExportState 
       <fieldset className="export-include">
         <legend>Include</legend>
         {INCLUDE_KEYS.map((k) => (
-          <label key={k} className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={include[k]}
-              onChange={(e) => setInclude((prev) => ({ ...prev, [k]: e.target.checked }))}
-            />
-            {k.replace('_', ' ')}
-          </label>
+          <Checkbox
+            key={k}
+            label={k.replace('_', ' ')}
+            checked={include[k]}
+            onChange={(on) => setInclude((prev) => ({ ...prev, [k]: on }))}
+          />
         ))}
       </fieldset>
     </Dialog>

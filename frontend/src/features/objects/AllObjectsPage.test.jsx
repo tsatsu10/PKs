@@ -18,6 +18,7 @@ vi.mock('../../data/usePrefetchObject', () => ({ usePrefetchObject: () => () => 
 vi.stubGlobal('IntersectionObserver', class { observe() {} unobserve() {} disconnect() {} });
 
 import AllObjectsPage from './AllObjectsPage';
+import { MobileBarsProvider, useCaptureReplaced } from '../shell/MobileBarsContext';
 import { SAVED_FILTERS_KEY } from './lib/dashboardUtils';
 
 const now = new Date().toISOString();
@@ -256,6 +257,80 @@ describe('AllObjectsPage', () => {
       expect(searchCalls().at(-1)[1]).toMatchObject({ type_filter: 'note' });
       openPanel();
       expect(within(screen.getByRole('dialog', { name: 'Filters' })).getByLabelText('Type')).toHaveValue('note');
+    });
+  });
+
+  describe('selection mode on a phone (M48)', () => {
+    function CaptureBar() {
+      return <output data-testid="capture-bar">{useCaptureReplaced() ? 'replaced' : 'shown'}</output>;
+    }
+    const mountPhone = () => {
+      stubMatchMedia((q) => q.includes('max-width: 768px'));
+      return renderWithClient(
+        <ToastProvider>
+          <MemoryRouter initialEntries={['/objects']}>
+            <MobileBarsProvider>
+              <AllObjectsPage />
+              <CaptureBar />
+            </MobileBarsProvider>
+            <Where />
+          </MemoryRouter>
+        </ToastProvider>,
+      );
+    };
+    const rowLink = async (title) => (await screen.findAllByText(title))[0].closest('a');
+    const hold = (ms) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
+
+    it('a 500 ms press on a row selects it: the header says "1 selected · Cancel" and the bulk bar replaces the capture bar', async () => {
+      mountPhone();
+      const link = await rowLink('Alpha note');
+      expect(screen.getByTestId('capture-bar')).toHaveTextContent('shown');
+      fireEvent.pointerDown(link, { pointerType: 'touch', clientX: 20, clientY: 20 });
+      await hold(520);
+      fireEvent.pointerUp(link, { pointerType: 'touch' });
+      // The click that ends the press doesn't open the object.
+      fireEvent.click(link, { detail: 1 });
+      expect(where()).toBe('/objects');
+      expect(screen.getByText('1 selected', { selector: '.all-objects-selected' })).toBeInTheDocument();
+      expect(screen.getByRole('checkbox', { name: 'Select Alpha note' })).toBeChecked();
+      expect(screen.getByRole('toolbar', { name: /Bulk actions/ })).toBeInTheDocument();
+      expect(screen.getByTestId('capture-bar')).toHaveTextContent('replaced');
+
+      // While selecting, a tap adds a row instead of opening it.
+      fireEvent.pointerDown(await rowLink('Beta decision'), { pointerType: 'touch', clientX: 20, clientY: 90 });
+      fireEvent.pointerUp(await rowLink('Beta decision'), { pointerType: 'touch' });
+      fireEvent.click(await rowLink('Beta decision'), { detail: 1 });
+      expect(where()).toBe('/objects');
+      expect(screen.getByText('2 selected', { selector: '.all-objects-selected' })).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByRole('toolbar', { name: /Bulk actions/ })).toBeNull();
+      expect(screen.getByRole('heading', { level: 1, name: 'All objects' })).toBeInTheDocument();
+      expect(screen.getByTestId('capture-bar')).toHaveTextContent('shown');
+    });
+
+    it('a shorter press, or one that moves (a scroll), is a normal tap: it opens the object', async () => {
+      mountPhone();
+      const link = await rowLink('Alpha note');
+      fireEvent.pointerDown(link, { pointerType: 'touch', clientX: 20, clientY: 20 });
+      fireEvent.pointerMove(link, { pointerType: 'touch', clientX: 20, clientY: 60 });
+      await hold(520);
+      expect(screen.queryByRole('toolbar', { name: /Bulk actions/ })).toBeNull();
+      fireEvent.pointerDown(link, { pointerType: 'touch', clientX: 20, clientY: 20 });
+      await hold(200);
+      fireEvent.pointerUp(link, { pointerType: 'touch' });
+      await hold(400);
+      expect(screen.queryByRole('toolbar', { name: /Bulk actions/ })).toBeNull();
+      fireEvent.click(link, { detail: 1 });
+      expect(where()).toBe('/objects/o1');
+    });
+
+    it('a mouse held down is still a click (and can select text)', async () => {
+      mountPhone();
+      const link = await rowLink('Alpha note');
+      fireEvent.pointerDown(link, { pointerType: 'mouse', clientX: 20, clientY: 20 });
+      await hold(520);
+      expect(screen.queryByRole('toolbar', { name: /Bulk actions/ })).toBeNull();
     });
   });
 

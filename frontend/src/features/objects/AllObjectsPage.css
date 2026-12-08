@@ -8,26 +8,6 @@
 
 .all-objects .ui-page-header { margin-bottom: var(--pks-space-2); }
 
-/* Skip link (accessibility) */
-.all-objects-skip-link {
-  position: absolute;
-  top: -100px;
-  left: var(--pks-space-3);
-  z-index: 1000;
-  padding: var(--pks-space-3) var(--pks-space-5);
-  border-radius: var(--pks-radius-md);
-  background: var(--pks-accent-primary-strong);
-  color: var(--pks-text-on-accent);
-  font-weight: var(--pks-text-weight-medium);
-  text-decoration: none;
-}
-
-.all-objects-skip-link:focus {
-  top: var(--pks-space-3);
-  outline: none;
-  box-shadow: 0 0 0 3px var(--pks-focus-ring);
-}
-
 .all-objects-subhead {
   display: flex;
   flex-wrap: wrap;
@@ -94,6 +74,11 @@
 @media (max-width: 768px) {
   .all-objects .ui-page-actions { width: 100%; }
   .object-card-grid-row { gap: 10px; }
-  /* The phone bar (M48) is about 112 tall, 12 above the bottom nav the layout already pads for. */
-  .all-objects-main--bulk { padding-bottom: 124px; }
+  /* The phone bar (M48) is 72 tall, 12 above the tab bar the layout already pads for. */
+  .all-objects-main--bulk { padding-bottom: 84px; }
+  .all-objects-selected { flex: 1; margin: 0; font-size: 17px; font-weight: var(--pks-text-weight-extrabold); }
+  .all-objects-selected + .ui-button { color: var(--pks-accent-link); }
 }
+
+/* A long press selects (M48): no link callout on top. */
+[data-object-index] { -webkit-touch-callout: none; }

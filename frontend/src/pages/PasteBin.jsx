@@ -39,7 +39,7 @@ export default function PasteBin() {
   const [baseline, setBaseline] = useState(EMPTY);
   /** What to do once the user agrees to drop unsaved text. */
   const [pendingAction, setPendingAction] = useState(null);
-  /** Set to move focus to the title (and, on mobile, scroll the editor into view) after the next commit. */
+  /** Set to move focus to the title after the next commit; on mobile, to the editor itself, scrolled into view. */
   const [focusRequest, setFocusRequest] = useState(null);
   const titleRef = useRef(null);
   const detailRef = useRef(null);
@@ -67,12 +67,14 @@ export default function PasteBin() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [missing]);
 
-  // Queued as a microtask so it runs after a closing dialog hands focus back to its trigger.
+  // Queued as a microtask so it runs after a closing dialog hands focus back to its trigger. On
+  // mobile not the title: focusing a field would raise the on-screen keyboard over the editor.
   useEffect(() => {
     if (!focusRequest) return;
     queueMicrotask(() => {
-      if (focusRequest.scroll) detailRef.current?.scrollIntoView?.({ block: 'start' });
-      titleRef.current?.focus();
+      if (!focusRequest.scroll) return titleRef.current?.focus();
+      detailRef.current?.scrollIntoView?.({ block: 'start' });
+      detailRef.current?.focus();
     });
   }, [focusRequest]);
 
@@ -224,7 +226,7 @@ export default function PasteBin() {
           )}
         </div>
 
-        <section ref={detailRef} className="snippets-detail" aria-label={selectedId ? 'Snippet' : 'New snippet'}>
+        <section ref={detailRef} className="snippets-detail" aria-label={selectedId ? 'Snippet' : 'New snippet'} tabIndex={-1}>
           <div className="snippets-head">
             <TypeMark type="snippet" size={36} />
             <Input

@@ -57,7 +57,6 @@
   font: inherit;
   font-size: var(--pks-text-size-input);
   font-weight: var(--pks-text-weight-medium);
-  text-decoration: none;
 }
 
 .you-row-icon {

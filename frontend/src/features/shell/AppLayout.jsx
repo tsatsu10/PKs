@@ -6,6 +6,7 @@ import { CaptureProvider, useCapture } from '../capture/CaptureContext';
 import SidebarPinnedViews from '../objects/SidebarPinnedViews';
 import { CrumbProvider } from './CrumbContext';
 import MobileCaptureBar from './MobileCaptureBar';
+import { MobileBarsProvider, useCaptureReplaced } from './MobileBarsContext';
 import MobileHeader from './MobileHeader';
 import MobileTabBar from './MobileTabBar';
 import { PaletteProvider, usePalette } from './PaletteContext';
@@ -14,6 +15,7 @@ import ShortcutsModal from './ShortcutsModal';
 import Sidebar from './Sidebar';
 import TopBar from './TopBar';
 import { useHiddenForKeyboard } from './useKeyboardOpen';
+import { useRootClass } from './useRootClass';
 import './AppLayout.css';
 
 const SIDEBAR_COLLAPSED_KEY = 'pks-sidebar-collapsed';
@@ -27,7 +29,9 @@ export default function AppLayout({ children }) {
     <CrumbProvider>
       <CaptureProvider>
         <PaletteProvider>
-          <AppFrame>{children}</AppFrame>
+          <MobileBarsProvider>
+            <AppFrame>{children}</AppFrame>
+          </MobileBarsProvider>
         </PaletteProvider>
       </CaptureProvider>
     </CrumbProvider>
@@ -45,6 +49,11 @@ function AppFrame({ children }) {
   // except under capture or the palette opened from them: those give focus back to them on close.
   const hidden = useHiddenForKeyboard(capture.isOpen || palette.isOpen);
   const bars = isMobile && mobileChrome === 'tabs' && !hidden;
+  // A page's own bar (the bulk action bar) can take the capture bar's place.
+  const captureReplaced = useCaptureReplaced();
+  const captureBar = bars && !captureReplaced;
+  useRootClass('pks-tabbar', bars);
+  useRootClass('pks-capturebar', captureBar);
 
   useEffect(() => {
     function onKeyDown(e) {
@@ -106,7 +115,7 @@ function AppFrame({ children }) {
       {bars && (
         <>
           <div className="mobile-fade" aria-hidden="true" />
-          <MobileCaptureBar />
+          {captureBar && <MobileCaptureBar />}
           <MobileTabBar />
         </>
       )}
