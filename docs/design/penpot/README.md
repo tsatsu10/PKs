@@ -8,8 +8,17 @@ task, and marks it **✓** (built) or **deferred** (left for the phase that adds
 Appendix A).
 
 Reference PNGs: `design/pks/objects/<mediaId>.png`; `design/pks/.../thumbnails/frame/*.json` maps a
-board's frame id to its media id. The CI `screens` artifact (`e2e/screens.e2e.ts`) renders the
-built screens at 1440 and 375 px in both themes for comparison.
+board's frame id to its media id. The CI `screens` artifact (`e2e/screens.e2e.ts`) renders every
+built route at 1440 and 375 px in both themes for comparison, plus three phone states a route
+alone can't show: the object page's Details sheet (M19) and Connections sheet (M05), and All
+objects in selection mode (M48). It doesn't render the other sheets and overlays (M06, M16, M17,
+M20–M24). In CI the `a11y-mobile` project runs strict axe, both themes, over the Details,
+Connections (Backlinks), Version history and Files & export sheets, selection mode, and the
+palette, capture and shortcuts overlays. Their visuals, the AI and Share sheets, the edit conflict
+banner, a real long press and the on-screen keyboard need a manual device pass.
+
+"Code pass; screens check pending" marks a board built from the reference PNGs and code, waiting
+for the M6 PR's `screens` artifact; "device check pending" marks one the artifact can't show.
 
 ## Screen map
 
@@ -93,29 +102,29 @@ Nav config marks tabs with `mobileTab`, so later phases can swap Inbox and Ask i
 | Board | Status | Where / note |
 |---|---|---|
 | M01 Sign in | ✓ | `/login` (T18 fit, T21 code pass; screens check pending) |
-| M02 Home | ✓ | `/` with tab bar, capture bar, avatar → You (T19) |
-| M03 Search | ✓ | the Search circle opens the palette (T19); `/search` stays |
-| M04 Object page | ✓ | top bar, toolbar (T20) |
-| M05 Connections sheet | ✓ | Links sheet (T20); graph segment deferred (phase 2) |
-| M06 Quick capture | ✓ | capture sheet (T8, T19); keyboard accessory, mic, camera deferred (phase 3) |
+| M02 Home | ✓ | `/` with tab bar, capture bar, avatar → You (T19 code pass; screens check pending) |
+| M03 Search | ✓ | the Search circle opens the palette (T19 code pass; device check pending); `/search` stays |
+| M04 Object page | ✓ | top bar, toolbar (T20 code pass; screens check pending) |
+| M05 Connections sheet | ✓ | Links sheet (T20 code pass; screens check pending); graph segment deferred (phase 2) |
+| M06 Quick capture | ✓ | capture sheet (T8, T19 code pass; device check pending); keyboard accessory, mic, camera deferred (phase 3) |
 | M07 Inbox | deferred | phase 3 / 4 |
 | M08 Inbox sort sheet | deferred | phase 3 / 4 (swipe actions with it) |
 | M09 Ask | deferred | phase 4 |
 | M10 Today | ✓ | `/today` (T18, T21 code pass; screens check pending) |
-| M11 You | ✓ | `/you` (T19) |
+| M11 You | ✓ | `/you` (T19 code pass; screens check pending) |
 | M12 Create account | ✓ | fit check (T18) |
 | M13 Email confirmation | ✓ | fit check (T18) |
 | M14 Reset password | ✓ | fit check (T18) |
-| M15 Home, first run | ✓ | `/` (T19) |
-| M16 Command palette | ✓ | T7, T19 |
-| M17 Palette empty, no results, offline | ✓ | T7, T19 |
-| M18 Notifications | ✓ | `/notifications`, the Alerts tab (T19) |
-| M19 Details sheet | ✓ | T20 |
-| M20 Version history | ✓ | More → History sheet (T20); diff deferred |
-| M21 AI panel | ✓ | AI sheet (T20); streaming deferred |
-| M22 Share sheet | ✓ | T20 |
-| M23 Edit conflict | ✓ | conflict banner (T14, T20) |
-| M24 Files & export | ✓ | More → Files sheet (T20) |
+| M15 Home, first run | ✓ | `/` (T19 code pass; screens check pending) |
+| M16 Command palette | ✓ | T7, T19 code pass; device check pending |
+| M17 Palette empty, no results, offline | ✓ | T7, T19 code pass; device check pending |
+| M18 Notifications | ✓ | `/notifications`, the Alerts tab (T19 code pass; screens check pending) |
+| M19 Details sheet | ✓ | T20 code pass; screens check pending |
+| M20 Version history | ✓ | More → History sheet (T20 code pass; device check pending); diff deferred |
+| M21 AI panel | ✓ | AI sheet (T20 code pass; device check pending); streaming deferred |
+| M22 Share sheet | ✓ | T20 code pass; device check pending |
+| M23 Edit conflict | ✓ | conflict banner (T14, T20 code pass; device check pending) |
+| M24 Files & export | ✓ | More → Files sheet (T20 code pass; device check pending) |
 | M25 Snippets | ✓ | `/snippets` (T18, T21 code pass; screens check pending); language chips deferred (phase 3) |
 | M26 Saved view, list | ✓ | `/objects` List (T9, T21 code pass; screens check pending) |
 | M27 Saved view, board | deferred | phase 5 |
@@ -139,7 +148,7 @@ Nav config marks tabs with `mobileTab`, so later phases can swap Inbox and Ask i
 | M45 App states | ✓ | global (T8, T21 code pass; screens check pending) |
 | M46 Comments & co-editing | deferred | phase 6 |
 | M47 Canvas | deferred | phase 6 |
-| M48 Bulk select | ✓ | mapped to `/objects` (T21): a 500 ms press on a row selects it; "N selected · Cancel"; the bulk bar replaces the capture bar |
+| M48 Bulk select | ✓ | mapped to `/objects` (T21 code pass; screens check pending; long press: device check pending): a 500 ms press on a row selects it; "N selected · Cancel"; the bulk bar replaces the capture bar |
 
 ## Appendix A: design boards not built by the redesign
 
