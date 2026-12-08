@@ -1,21 +1,25 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useMemo, useState, type FormEvent } from 'react';
+import { Check } from 'lucide-react';
 import Turnstile from '../../../components/Turnstile';
 import TimezoneSuggestion from '../../../components/TimezoneSuggestion';
+import Avatar from '../../../components/ui/Avatar';
 import Button from '../../../components/ui/Button';
 import Card from '../../../components/ui/Card';
+import Field from '../../../components/ui/Field';
+import Input from '../../../components/ui/Input';
+import Select from '../../../components/ui/Select';
 import { useToast } from '../../../components/ui/Toaster';
 import { useAuth } from '../../../context/AuthContext';
+import { useEmailConfirmed } from '../../../data/authUser';
 import { supabase } from '../../../lib/supabase';
 import { getErrorMessage } from '../../../lib/errors';
-import { browserTimeZone } from '../../../lib/timezone';
+import { browserTimeZone, timeZoneOptions } from '../../../lib/timezone';
 import { SETTINGS_SECTIONS } from '../../shell/routeMeta';
-import '../../../components/ui/Input.css';
-import '../../../components/ui/Field.css';
 
 type ProfileUser = { id: string; email?: string; displayName?: string | null; timezone?: string | null; storedTimezone?: string | null };
 type ProfileAuth = { user: ProfileUser | null; refreshUser: () => Promise<unknown>; profileLoaded: boolean };
 
-/** Account (display name, timezone) and Change password. */
+/** Board 30: the profile card (avatar, name, email, timezone) and the Password card. */
 export default function ProfileSection() {
   const { user, refreshUser, profileLoaded } = useAuth() as ProfileAuth;
   const { addToast } = useToast();
@@ -32,6 +36,13 @@ export default function ProfileSection() {
   const captchaSiteKey: string = import.meta.env.VITE_TURNSTILE_SITE_KEY || '';
   const [captchaToken, setCaptchaToken] = useState('');
   const [captchaKey, setCaptchaKey] = useState(0);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const emailConfirmed = useEmailConfirmed(user?.id ?? null);
+  const confirmedId = useId();
+  const tzHintId = useId();
+  const passwordFormId = useId();
+  const detectedZone = browserTimeZone();
+  const zones = useMemo(() => timeZoneOptions(profileTimezone, detectedZone), [profileTimezone, detectedZone]);
 
   // Fill the profile form once per user, and again when the stored profile
   // arrives, never on other user-object changes (a refocus re-verify would
@@ -126,47 +137,41 @@ export default function ProfileSection() {
     <div className="settings-section">
       <h2 className="settings-section-title">{SETTINGS_SECTIONS.profile}</h2>
 
-      <Card as="section" title="Account" className="settings-card">
-        <p className="settings-desc">Your display name and timezone. Used across the app for dates and identification.</p>
+      <Card className="settings-card">
+        <div className="settings-profile-head">
+          <Avatar name={user?.displayName ?? undefined} email={user?.email} size={64} />
+          <p className="settings-profile-name">{user?.displayName || user?.email}</p>
+        </div>
         {profileError && <div className="ui-page-error" role="alert">{profileError}</div>}
-        <form onSubmit={saveProfile} className="settings-form">
-          <label className="ui-field">
-            Email
-            <input type="text" value={user?.email ?? ''} readOnly disabled className="ui-input settings-input-readonly" aria-describedby="account-email-hint" />
-            <span id="account-email-hint" className="settings-desc">Email cannot be changed here. Use your auth provider or contact support.</span>
-          </label>
-          <label className="ui-field">
-            Display name
-            <input className="ui-input"
-              type="text"
-              value={profileDisplayName}
-              onChange={(e) => setProfileDisplayName(e.target.value)}
-              placeholder="Your name"
-              disabled={profileSaving}
-              aria-label="Display name"
-            />
-          </label>
-          <label className="ui-field">
-            Timezone
-            <input className="ui-input"
-              type="text"
-              value={profileTimezone}
-              onChange={(e) => setProfileTimezone(e.target.value)}
-              placeholder="e.g. Africa/Accra, America/New_York"
-              disabled={profileSaving}
-              aria-label="Timezone"
-              list="timezone-suggestions"
-            />
-            <datalist id="timezone-suggestions">
-              <option value="Africa/Accra" />
-              <option value="America/New_York" />
-              <option value="America/Los_Angeles" />
-              <option value="Europe/London" />
-              <option value="Europe/Paris" />
-              <option value="Asia/Tokyo" />
-              <option value="UTC" />
-            </datalist>
-          </label>
+        <form onSubmit={saveProfile}>
+          <div className="settings-grid">
+            <Field label="Name">
+              {({ id }) => (
+                <Input id={id} value={profileDisplayName} onChange={(e) => setProfileDisplayName(e.target.value)}
+                  placeholder="Your name" disabled={profileSaving} autoComplete="name" />
+              )}
+            </Field>
+            <Field label="Email">
+              {({ id }) => (
+                <>
+                  <Input id={id} type="email" value={user?.email ?? ''} readOnly className="settings-input-readonly"
+                    aria-describedby={emailConfirmed ? confirmedId : undefined} />
+                  {emailConfirmed && (
+                    <p id={confirmedId} className="settings-confirmed"><Check size={14} aria-hidden="true" /> Confirmed</p>
+                  )}
+                </>
+              )}
+            </Field>
+            <Field label="Timezone">
+              {({ id }) => (
+                <Select id={id} value={profileTimezone} onChange={(e) => setProfileTimezone(e.target.value)}
+                  disabled={profileSaving} aria-describedby={tzHintId}>
+                  {zones.map((z) => <option key={z} value={z}>{z === detectedZone ? `${z} · detected` : z}</option>)}
+                </Select>
+              )}
+            </Field>
+            <p id={tzHintId} className="settings-desc settings-tz-hint">Used for “today”, due dates and reminders.</p>
+          </div>
           {profileLoaded && <TimezoneSuggestion stored={user?.storedTimezone} value={profileTimezone.trim()} onUse={setProfileTimezone} />}
           {!profileLoaded && (
             <p id="profile-loading-hint" className="settings-desc" role="status">
@@ -176,6 +181,7 @@ export default function ProfileSection() {
           <Button
             type="submit"
             variant="primary"
+            className="settings-submit"
             disabled={profileSaving || !profileLoaded}
             aria-describedby={profileLoaded ? undefined : 'profile-loading-hint'}
           >
@@ -184,54 +190,41 @@ export default function ProfileSection() {
         </form>
       </Card>
 
-      <Card as="section" title="Change password" className="settings-card">
-        <p className="settings-desc">Enter your current password, then choose a new one (min 8 characters).</p>
-        {passwordError && <div className="ui-page-error" role="alert">{passwordError}</div>}
-        {passwordSuccess && <p className="settings-muted" role="status">Password updated. You can sign in with the new password next time.</p>}
-        <form onSubmit={changePassword} className="settings-form">
-          <label className="ui-field">
-            Current password
-            <input className="ui-input"
-              type="password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="••••••••"
-              disabled={passwordSaving}
-              autoComplete="current-password"
-              aria-label="Current password"
-            />
-          </label>
-          <label className="ui-field">
-            New password
-            <input className="ui-input"
-              type="password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Min 8 characters"
-              disabled={passwordSaving}
-              minLength={8}
-              autoComplete="new-password"
-              aria-label="New password"
-            />
-          </label>
-          <label className="ui-field">
-            Confirm new password
-            <input className="ui-input"
-              type="password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="••••••••"
-              disabled={passwordSaving}
-              minLength={8}
-              autoComplete="new-password"
-              aria-label="Confirm new password"
-            />
-          </label>
-          <Turnstile key={captchaKey} siteKey={captchaSiteKey} onToken={setCaptchaToken} />
-          <Button type="submit" variant="primary" disabled={passwordSaving || !currentPassword || !newPassword || !confirmPassword || (!!captchaSiteKey && !captchaToken)}>
-            {passwordSaving ? 'Updating…' : 'Update password'}
-          </Button>
-        </form>
+      <Card as="section" title="Password" className="settings-card">
+        <p className="settings-desc">You’ll be asked for your current password and a quick check.</p>
+        <Button aria-expanded={passwordOpen} aria-controls={passwordFormId} onClick={() => setPasswordOpen((o) => !o)}>
+          Change password
+        </Button>
+        {passwordOpen && (
+          <form id={passwordFormId} onSubmit={changePassword} className="settings-stack">
+            {passwordError && <div className="ui-page-error" role="alert">{passwordError}</div>}
+            {passwordSuccess && <p className="settings-muted" role="status">Password updated. You can sign in with the new password next time.</p>}
+            <div className="settings-grid">
+              <Field label="Current password">
+                {({ id }) => (
+                  <Input id={id} type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder="••••••••" disabled={passwordSaving} autoComplete="current-password" />
+                )}
+              </Field>
+              <Field label="New password" hint="At least 8 characters.">
+                {({ id, describedBy }) => (
+                  <Input id={id} type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)}
+                    disabled={passwordSaving} minLength={8} autoComplete="new-password" aria-describedby={describedBy} />
+                )}
+              </Field>
+              <Field label="Confirm new password">
+                {({ id }) => (
+                  <Input id={id} type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="••••••••" disabled={passwordSaving} minLength={8} autoComplete="new-password" />
+                )}
+              </Field>
+            </div>
+            <Turnstile key={captchaKey} siteKey={captchaSiteKey} onToken={setCaptchaToken} />
+            <Button type="submit" variant="primary" className="settings-submit" disabled={passwordSaving || !currentPassword || !newPassword || !confirmPassword || (!!captchaSiteKey && !captchaToken)}>
+              {passwordSaving ? 'Updating…' : 'Update password'}
+            </Button>
+          </form>
+        )}
       </Card>
     </div>
   );

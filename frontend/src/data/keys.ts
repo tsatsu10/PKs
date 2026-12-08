@@ -77,5 +77,6 @@ export const qk = {
   settings: {
     aiProviders: () => ['settings', 'aiProviders'] as const,
     profile: () => ['settings', 'profile'] as const,
+    emailConfirmed: (userId: string) => ['settings', 'emailConfirmed', userId] as const,
   },
 } as const;

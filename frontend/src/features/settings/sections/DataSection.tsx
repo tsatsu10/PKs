@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
 import Button from '../../../components/ui/Button';
 import Card from '../../../components/ui/Card';
 import { useAuth } from '../../../context/AuthContext';
@@ -148,7 +149,7 @@ export default function DataSection() {
       <Card as="section" title="Export & backup" className="settings-card">
         <p className="settings-desc">Download your data as a portable backup. &quot;Download my data&quot; includes knowledge objects, journal entries, paste bin, domains, and tags in one JSON file.</p>
         {backupError && <div className="ui-page-error" role="alert">{backupError}</div>}
-        <div className="settings-form settings-form-actions">
+        <div className="settings-actions">
           <Button variant="primary" onClick={downloadFullAccountData} disabled={backupLoading}>
             {backupLoading ? 'Preparing…' : 'Download my data (full JSON)'}
           </Button>
@@ -174,7 +175,7 @@ export default function DataSection() {
 
       <Card as="section" title="Import" className="settings-card">
         <p className="settings-desc">Bring in notes from Markdown (sections with ##) or CSV (columns: title, content, optional type).</p>
-        <Link to="/settings/data/import">Import notes →</Link>
+        <Link to="/settings/data/import" className="settings-link">Import notes <ArrowRight size={14} aria-hidden="true" /></Link>
       </Card>
     </div>
   );

@@ -161,10 +161,6 @@ iframe {
   white-space: nowrap;
 }
 
-.muted {
-  color: var(--pks-text-muted);
-}
-
 .breadcrumbs {
   margin-bottom: var(--pks-space-4);
 }

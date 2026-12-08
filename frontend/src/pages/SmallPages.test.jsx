@@ -33,12 +33,8 @@ vi.mock('../data/pasteBin', () => ({
   invalidatePasteBin: () => {},
 }));
 
-const theme = vi.hoisted(() => ({ value: 'dark', setTheme: null }));
-vi.mock('../context/ThemeContext', () => ({ useTheme: () => ({ theme: theme.value, setTheme: theme.setTheme }) }));
-
 import Search from './Search';
 import PasteBin from './PasteBin';
-import ThemePicker from '../components/ThemePicker';
 
 const wrap = (ui, entries = ['/']) =>
   render(
@@ -103,20 +99,5 @@ describe('PasteBin (A15)', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Paste bin' })).toBeInTheDocument();
     expect(screen.getByLabelText('Paste title')).toBeInTheDocument();
     expect(screen.getByLabelText('Paste content')).toBeInTheDocument();
-  });
-});
-
-describe('ThemePicker (A15)', () => {
-  it('marks the active theme as pressed', () => {
-    theme.value = 'light';
-    theme.setTheme = vi.fn();
-    render(<ThemePicker />);
-    const group = screen.getByRole('group', { name: 'Theme' });
-    expect(group).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByRole('button', { name: 'System' })).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(screen.getByRole('button', { name: 'System' }));
-    expect(theme.setTheme).toHaveBeenCalledWith('system');
   });
 });

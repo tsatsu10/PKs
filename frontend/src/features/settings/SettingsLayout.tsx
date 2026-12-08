@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { ChevronLeft } from 'lucide-react';
 import Page from '../../components/ui/Page';
 import NavItem from '../../components/ui/NavItem';
 import ErrorBoundary from '../../components/ErrorBoundary';
@@ -48,7 +49,7 @@ function SettingsNav() {
 /**
  * Settings: one "Settings" h1, a 220 px sub-nav and an 872 px content column of routed
  * sections. /settings opens Profile on desktop; at ≤ 768 px it is the list of sections, and a
- * section shows alone. Unknown sections go to Profile.
+ * section shows alone, under a "Settings" link back to that list. Unknown sections go to Profile.
  */
 export default function SettingsLayout() {
   const isMobile = useIsMobile();
@@ -58,6 +59,12 @@ export default function SettingsLayout() {
       <div className="settings-layout">
         {!isMobile && <SettingsNav />}
         <div className="settings-content">
+          {isMobile && pathname.replace(/\/+$/, '') !== '/settings' && (
+            <Link to="/settings" className="settings-back">
+              <ChevronLeft size={20} aria-hidden="true" />
+              Settings
+            </Link>
+          )}
           <ErrorBoundary resetKey={pathname}>
             <Suspense fallback={<div role="status" aria-label="Loading settings"><SkeletonList lines={4} /></div>}>
               <Routes>

@@ -14,6 +14,7 @@ vi.mock('../../context/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'u1', email: 'me@example.com', displayName: 'Me', timezone: 'UTC', storedTimezone: 'UTC' }, profileLoaded: true, refreshUser: async () => {} }),
 }));
 vi.mock('../../context/ThemeContext', () => ({ useTheme: () => ({ theme: 'dark', resolvedTheme: 'dark', setTheme: () => {} }) }));
+vi.mock('../../data/authUser', () => ({ useEmailConfirmed: () => true }));
 vi.mock('../../data/integrations', () => ({
   useIntegrationsList: () => ({ data: [], isPending: false, error: null, refetch: () => {} }),
   invalidateIntegrations: async () => {},
@@ -44,6 +45,9 @@ const subNav = () => screen.getByRole('navigation', { name: 'Settings' });
 
 beforeEach(() => {
   stubMatchMedia(() => false);
+  // Profile's timezone select lists every zone the runtime knows (~420 options), which makes axe
+  // in jsdom take seconds. A short list keeps the same markup.
+  vi.spyOn(Intl, 'supportedValuesOf').mockReturnValue(['Africa/Accra', 'Europe/Berlin']);
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -108,16 +112,27 @@ describe('SettingsLayout (desktop)', () => {
 
   it('every setting from the old page is still reachable', async () => {
     const expectations: Array<[string, string[]]> = [
-      ['/settings/profile', ['Account', 'Change password']],
-      ['/settings/appearance', ['Theme']],
+      ['/settings/profile', ['Password']],
       ['/settings/domains-tags', ['Domains', 'Tags']],
-      ['/settings/ai', ['AI API keys']],
+      ['/settings/ai', ['Your API keys', 'Add a key']],
     ];
     for (const [path, cards] of expectations) {
       const { unmount } = renderAt(path);
-      for (const name of cards) expect(await screen.findByRole('heading', { level: 3, name })).toBeInTheDocument();
+      for (const name of cards) expect(await screen.findByRole('region', { name })).toBeInTheDocument();
       unmount();
     }
+    const profile = renderAt('/settings/profile');
+    for (const name of ['Name', 'Email']) expect(await screen.findByRole('textbox', { name })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Timezone' })).toBeInTheDocument();
+    profile.unmount();
+    renderAt('/settings/appearance');
+    expect(await screen.findByRole('group', { name: 'Theme' })).toBeInTheDocument();
+  });
+
+  it('has no back link on desktop', async () => {
+    renderAt('/settings/ai');
+    await screen.findByRole('heading', { level: 2, name: 'AI' });
+    expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull();
   });
 
   it('passes the axe WCAG rules (serious and critical)', async () => {
@@ -144,5 +159,16 @@ describe('SettingsLayout (mobile)', () => {
     renderAt('/settings/ai');
     expect(await screen.findByRole('heading', { level: 2, name: 'AI' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Settings' })).toBeNull();
+  });
+
+  it('a section has a "Settings" back link to the list', async () => {
+    renderAt('/settings/ai');
+    await screen.findByRole('heading', { level: 2, name: 'AI' });
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+  });
+
+  it('the list itself has no back link', () => {
+    renderAt('/settings');
+    expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull();
   });
 });

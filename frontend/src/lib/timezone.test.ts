@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { browserTimeZone } from './timezone';
+import { browserTimeZone, timeZoneOptions } from './timezone';
 
 describe('browserTimeZone', () => {
   afterEach(() => { vi.restoreAllMocks(); });
@@ -17,5 +17,16 @@ describe('browserTimeZone', () => {
   it('falls back to UTC when the zone is empty', () => {
     vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ timeZone: '' } as Intl.ResolvedDateTimeFormatOptions);
     expect(browserTimeZone()).toBe('UTC');
+  });
+});
+
+describe('timeZoneOptions', () => {
+  it('lists the browser zones with UTC and the extra zone, sorted and unique', () => {
+    const zones = timeZoneOptions('US/Pacific', 'Europe/Berlin', '');
+    expect(zones).toContain('UTC');
+    expect(zones).toContain('US/Pacific');
+    expect(zones.filter((z) => z === 'Europe/Berlin')).toHaveLength(1);
+    expect(zones).toEqual([...zones].sort());
+    expect(zones).not.toContain('');
   });
 });
