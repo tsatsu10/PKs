@@ -24,6 +24,18 @@ export const SCREENS: Screen[] = [
   { name: 'object', path: () => `/objects/${seededObjectId()}`, user: 'seeded' },
   { name: 'search', path: '/search?q=ranking', user: 'seeded' },
   { name: 'settings', path: '/settings', user: 'seeded' },
+  { name: 'settings-profile', path: '/settings/profile', user: 'seeded' },
+  { name: 'settings-appearance', path: '/settings/appearance', user: 'seeded' },
+  { name: 'settings-domains-tags', path: '/settings/domains-tags', user: 'seeded' },
+  { name: 'settings-ai', path: '/settings/ai', user: 'seeded' },
+  { name: 'settings-integrations', path: '/settings/integrations', user: 'seeded' },
+  { name: 'settings-activity', path: '/settings/activity', user: 'seeded' },
+  { name: 'settings-data', path: '/settings/data', user: 'seeded' },
+  { name: 'settings-import', path: '/settings/data/import', user: 'seeded' },
+  { name: 'today', path: '/today', user: 'seeded' },
+  { name: 'snippets', path: '/snippets', user: 'seeded' },
+  { name: 'prompts', path: '/prompts', user: 'seeded' },
+  { name: 'templates', path: '/templates', user: 'seeded' },
   { name: 'trash', path: '/trash', user: 'seeded' },
 ];
 
