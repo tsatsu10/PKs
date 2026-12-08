@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
@@ -16,6 +16,7 @@ import Input from '../components/ui/Input';
 import Page from '../components/ui/Page';
 import Spinner from '../components/ui/Spinner';
 import TemplateFields from './templates/TemplateFields';
+import { useIsMobile } from '../breakpoints';
 import './Templates.css';
 
 const defaultSchema = {
@@ -51,6 +52,19 @@ export default function Templates() {
   const [baseline, setBaseline] = useState('');
   /** What to do once the user agrees to drop unsaved edits. */
   const [pendingAction, setPendingAction] = useState(null);
+  /** Set when a template is chosen on mobile: the detail sits below the whole list, so bring it to the user. */
+  const [focusRequest, setFocusRequest] = useState(null);
+  const nameRef = useRef(null);
+  const isMobile = useIsMobile();
+
+  // Queued as a microtask so it runs after a closing dialog hands focus back to its trigger.
+  useEffect(() => {
+    if (!focusRequest) return;
+    queueMicrotask(() => {
+      nameRef.current?.closest('.templates-detail')?.scrollIntoView?.({ block: 'start' });
+      nameRef.current?.focus();
+    });
+  }, [focusRequest]);
 
   const filteredList = useMemo(() => {
     if (!searchQuery.trim()) return list;
@@ -287,6 +301,11 @@ export default function Templates() {
     else action();
   };
 
+  function selectTemplate(t) {
+    openEdit(t);
+    if (isMobile) setFocusRequest({});
+  }
+
   const current = list.find((t) => t.id === editingId);
 
   return (
@@ -321,7 +340,7 @@ export default function Templates() {
             <ul className="templates-rows">
               {filteredList.map((t) => (
                 <li key={t.id}>
-                  <button type="button" className="templates-row" aria-current={editingId === t.id ? 'true' : undefined} onClick={() => guard(() => openEdit(t))}>
+                  <button type="button" className="templates-row" aria-current={editingId === t.id ? 'true' : undefined} onClick={() => guard(() => selectTemplate(t))}>
                     <span className="templates-row-name" title={t.name}>{t.name}</span>
                     <span className="templates-muted">{getFieldCount(t)} fields</span>
                   </button>
@@ -349,7 +368,7 @@ export default function Templates() {
             )}
           >
             <Field label="Name">
-              {(f) => <Input id={f.id} type="text" value={form.name} onChange={(e) => setForm((s) => ({ ...s, name: e.target.value }))} placeholder="e.g. Meeting note" required />}
+              {(f) => <Input ref={nameRef} id={f.id} type="text" value={form.name} onChange={(e) => setForm((s) => ({ ...s, name: e.target.value }))} placeholder="e.g. Meeting note" required />}
             </Field>
             <Field label="Description (optional)">
               {(f) => <Input id={f.id} type="text" value={form.description} onChange={(e) => setForm((s) => ({ ...s, description: e.target.value }))} placeholder="Short description of when to use this template" />}

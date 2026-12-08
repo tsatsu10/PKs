@@ -15,7 +15,10 @@ import EmptyState from '../components/ui/EmptyState';
 import Input, { Textarea } from '../components/ui/Input';
 import Page from '../components/ui/Page';
 import { usePasteList, usePasteItem, invalidatePasteBin } from '../data/pasteBin';
+import { useIsMobile } from '../breakpoints';
 import './PasteBin.css';
+
+const EMPTY = { title: '', content: '' };
 
 /** Snippets (board 20): a 380 px list beside the open snippet, its plain-text body editable. */
 export default function PasteBin() {
@@ -32,17 +35,48 @@ export default function PasteBin() {
   const [content, setContent] = useState('');
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  /** The fields as last loaded or saved, to tell whether they hold unsaved edits. */
+  const [baseline, setBaseline] = useState(EMPTY);
+  /** What to do once the user agrees to drop unsaved text. */
+  const [pendingAction, setPendingAction] = useState(null);
+  /** Set to move focus to the title (and, on mobile, scroll the editor into view) after the next commit. */
+  const [focusRequest, setFocusRequest] = useState(null);
   const titleRef = useRef(null);
+  const detailRef = useRef(null);
+  const isMobile = useIsMobile();
 
   // Seed the editor once per selected item; user edits afterwards must not be overwritten.
   useEffect(() => {
     if (!selectedId) return;
     if (item && item.id === selectedId) {
-      setTitle(item.title ?? '');
-      setContent(item.content ?? '');
+      const loadedFields = { title: item.title ?? '', content: item.content ?? '' };
+      setTitle(loadedFields.title);
+      setContent(loadedFields.content);
+      setBaseline(loadedFields);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId, item?.id]);
+
+  // Deleted elsewhere: say so and start a new snippet instead of a blank read-only editor.
+  const missing = !!selectedId && itemQ.isSuccess && !item;
+  useEffect(() => {
+    if (!missing) return;
+    startNew();
+    setError('This snippet no longer exists.');
+    invalidatePasteBin(queryClient);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [missing]);
+
+  // Queued as a microtask so it runs after a closing dialog hands focus back to its trigger.
+  useEffect(() => {
+    if (!focusRequest) return;
+    queueMicrotask(() => {
+      if (focusRequest.scroll) detailRef.current?.scrollIntoView?.({ block: 'start' });
+      titleRef.current?.focus();
+    });
+  }, [focusRequest]);
+
+  const focusTitle = () => setFocusRequest({ scroll: isMobile });
 
   async function handleSave() {
     if (!user?.id) return;
@@ -56,6 +90,7 @@ export default function PasteBin() {
           .eq('id', selectedId)
           .eq('user_id', user.id);
         if (err) throw err;
+        setBaseline({ title, content });
         await invalidatePasteBin(queryClient);
         addToast('success', 'Snippet saved');
       } else {
@@ -65,6 +100,7 @@ export default function PasteBin() {
           .select('id')
           .single();
         if (err) throw err;
+        setBaseline({ title, content });
         await invalidatePasteBin(queryClient);
         setSelectedId(data.id);
         addToast('success', 'Snippet created');
@@ -85,7 +121,8 @@ export default function PasteBin() {
       if (err) throw err;
       removeRow(selectedId);
       invalidatePasteBin(queryClient);
-      handleNew();
+      startNew();
+      focusTitle();
       addToast('success', 'Snippet deleted');
     } catch (err) {
       setError(notifyError(err, 'Failed to delete'));
@@ -100,19 +137,39 @@ export default function PasteBin() {
       .catch(() => addToast('error', 'Copy failed'));
   }
 
-  /** Open another snippet; its fields stay empty (and Save and Copy off) until it loads. */
-  function selectPaste(id) {
-    if (id === selectedId) return;
+  /** Show `id` (or a new snippet when null); its fields stay empty (and Save and Copy off) until it loads. */
+  function openPaste(id) {
     setSelectedId(id);
     setTitle('');
     setContent('');
+    setBaseline(EMPTY);
+    setError('');
+  }
+
+  function startNew() {
+    openPaste(null);
+  }
+
+  /** Run `action` now, or after the user agrees to drop unsaved text. */
+  const guard = (action) => {
+    if (title !== baseline.title || content !== baseline.content) setPendingAction(() => action);
+    else action();
+  };
+
+  function selectPaste(id) {
+    if (id === selectedId) return;
+    guard(() => {
+      openPaste(id);
+      // On mobile the editor sits below the whole list: bring it to the user.
+      if (isMobile) focusTitle();
+    });
   }
 
   function handleNew() {
-    setSelectedId(null);
-    setTitle('');
-    setContent('');
-    titleRef.current?.focus();
+    guard(() => {
+      startNew();
+      focusTitle();
+    });
   }
 
   if (!user) return null;
@@ -167,7 +224,7 @@ export default function PasteBin() {
           )}
         </div>
 
-        <section className="snippets-detail" aria-label={selectedId ? 'Snippet' : 'New snippet'}>
+        <section ref={detailRef} className="snippets-detail" aria-label={selectedId ? 'Snippet' : 'New snippet'}>
           <div className="snippets-head">
             <TypeMark type="snippet" size={36} />
             <Input
@@ -183,16 +240,20 @@ export default function PasteBin() {
               <Copy size={16} aria-hidden="true" />Copy
             </Button>
           </div>
-          <Textarea
-            className="snippets-code"
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            placeholder="Paste code or text here…"
-            spellCheck="false"
-            rows={14}
-            aria-label="Snippet content"
-            readOnly={!loaded}
-          />
+          {itemQ.error ? (
+            <QueryError what="the snippet" error={itemQ.error} onRetry={() => itemQ.refetch()} />
+          ) : (
+            <Textarea
+              className="snippets-code"
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              placeholder="Paste code or text here…"
+              spellCheck="false"
+              rows={14}
+              aria-label="Snippet content"
+              readOnly={!loaded}
+            />
+          )}
           <div className="snippets-actions">
             {selectedId && <Button variant="danger" onClick={() => setConfirmDelete(true)}>Delete</Button>}
             <Button variant="primary" onClick={handleSave} disabled={saving || !loaded}>{saving ? 'Saving…' : 'Save'}</Button>
@@ -208,6 +269,16 @@ export default function PasteBin() {
         confirmLabel="Delete"
         onConfirm={handleDelete}
         onCancel={() => setConfirmDelete(false)}
+      />
+      <ConfirmDialog
+        open={pendingAction !== null}
+        danger
+        title="Discard your changes?"
+        message="Your snippet hasn't been saved."
+        confirmLabel="Discard"
+        cancelLabel="Keep editing"
+        onConfirm={() => { const action = pendingAction; setPendingAction(null); action?.(); }}
+        onCancel={() => setPendingAction(null)}
       />
     </Page>
   );

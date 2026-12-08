@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { createTestQueryClient } from '../test/queryTestUtils';
 import { ToastProvider } from '../components/ui/Toaster';
+import { stubMatchMedia } from '../test/matchMedia';
 
 vi.mock('../lib/supabase', async () => {
   const { mockSupabase } = await import('../test/supabaseMock');
@@ -26,10 +27,16 @@ vi.mock('../data/objects', () => ({
   }),
 }));
 
-const pastes = vi.hoisted(() => ({ rows: [], loading: new Set() }));
+const pastes = vi.hoisted(() => ({ rows: [], loading: new Set(), failing: new Set(), missing: new Set(), refetch: () => {} }));
 vi.mock('../data/pasteBin', () => ({
   usePasteList: () => ({ rows: pastes.rows, query: { isPending: false, error: null, refetch: () => {}, hasNextPage: false }, removeRow: () => {} }),
-  usePasteItem: (id) => (pastes.loading.has(id) ? { data: undefined } : { data: pastes.rows.find((p) => p.id === id) ?? null }),
+  usePasteItem: (id) => {
+    const refetch = pastes.refetch;
+    if (!id || pastes.loading.has(id)) return { data: undefined, isSuccess: false, error: null, refetch };
+    if (pastes.failing.has(id)) return { data: undefined, isSuccess: false, error: { code: 'PGRST000', message: 'down' }, refetch };
+    if (pastes.missing.has(id)) return { data: null, isSuccess: true, error: null, refetch };
+    return { data: pastes.rows.find((p) => p.id === id) ?? null, isSuccess: true, error: null, refetch };
+  },
   invalidatePasteBin: () => {},
 }));
 
@@ -83,7 +90,122 @@ describe('PasteBin (A15, Snippets)', () => {
       { id: 'p2', title: 'Snippet two', content: 'b', updated_at: '2026-11-02T00:00:00Z' },
     ];
   });
-  afterEach(() => { vi.unstubAllGlobals(); pastes.loading.clear(); });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    pastes.loading.clear();
+    pastes.failing.clear();
+    pastes.missing.clear();
+    pastes.refetch = () => {};
+    delete Element.prototype.scrollIntoView;
+  });
+
+  const row = (name) => screen.getByRole('button', { name: new RegExp(name) });
+  const content = () => screen.getByLabelText('Snippet content');
+  const discardDialog = () => screen.queryByRole('dialog', { name: 'Discard your changes?' });
+
+  it('asks before dropping unsaved text on a row switch; Keep editing keeps the text and the selection', () => {
+    wrap(<PasteBin />);
+    fireEvent.click(row('Snippet one'));
+    fireEvent.change(content(), { target: { value: 'edited' } });
+    fireEvent.click(row('Snippet two'));
+    fireEvent.click(within(discardDialog()).getByRole('button', { name: 'Keep editing' }));
+    expect(discardDialog()).toBeNull();
+    expect(content()).toHaveValue('edited');
+    expect(row('Snippet one')).toHaveAttribute('aria-current', 'true');
+    expect(row('Snippet two')).not.toHaveAttribute('aria-current');
+  });
+
+  it('Discard on a row switch opens the other snippet', () => {
+    wrap(<PasteBin />);
+    fireEvent.click(row('Snippet one'));
+    fireEvent.change(content(), { target: { value: 'edited' } });
+    fireEvent.click(row('Snippet two'));
+    fireEvent.click(within(discardDialog()).getByRole('button', { name: 'Discard' }));
+    expect(content()).toHaveValue('b');
+    expect(row('Snippet two')).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('asks before dropping unsaved text on "New snippet"; Keep editing keeps it, Discard starts a new one', () => {
+    wrap(<PasteBin />);
+    fireEvent.click(row('Snippet one'));
+    fireEvent.change(screen.getByLabelText('Snippet title'), { target: { value: 'Renamed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'New snippet' }));
+    fireEvent.click(within(discardDialog()).getByRole('button', { name: 'Keep editing' }));
+    expect(screen.getByLabelText('Snippet title')).toHaveValue('Renamed');
+    expect(row('Snippet one')).toHaveAttribute('aria-current', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'New snippet' }));
+    fireEvent.click(within(discardDialog()).getByRole('button', { name: 'Discard' }));
+    expect(screen.getByLabelText('Snippet title')).toHaveValue('');
+    expect(content()).toHaveValue('');
+    expect(row('Snippet one')).not.toHaveAttribute('aria-current');
+  });
+
+  it('switches without asking when nothing changed', () => {
+    wrap(<PasteBin />);
+    fireEvent.click(row('Snippet one'));
+    fireEvent.click(row('Snippet two'));
+    expect(discardDialog()).toBeNull();
+    expect(content()).toHaveValue('b');
+  });
+
+  it('on mobile, choosing a snippet scrolls to the editor and focuses its title', async () => {
+    stubMatchMedia(() => true);
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    wrap(<PasteBin />);
+    fireEvent.click(row('Snippet one'));
+    await waitFor(() => expect(screen.getByLabelText('Snippet title')).toHaveFocus());
+    expect(scrollIntoView).toHaveBeenCalled();
+    expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByRole('region', { name: 'Snippet' }));
+  });
+
+  it('on mobile, the title still gets focus after Discard (not the row the dialog returns to)', async () => {
+    stubMatchMedia(() => true);
+    Element.prototype.scrollIntoView = vi.fn();
+    wrap(<PasteBin />);
+    fireEvent.click(row('Snippet one'));
+    fireEvent.change(content(), { target: { value: 'edited' } });
+    row('Snippet two').focus();
+    fireEvent.click(row('Snippet two'));
+    fireEvent.click(within(discardDialog()).getByRole('button', { name: 'Discard' }));
+    await waitFor(() => expect(screen.getByLabelText('Snippet title')).toHaveFocus());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.getByLabelText('Snippet title')).toHaveFocus();
+  });
+
+  it('on desktop, choosing a snippet leaves focus on the row', async () => {
+    wrap(<PasteBin />);
+    row('Snippet one').focus();
+    fireEvent.click(row('Snippet one'));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(row('Snippet one')).toHaveFocus();
+  });
+
+  it('a snippet that fails to load says so and can retry', () => {
+    pastes.failing.add('p2');
+    const refetch = vi.fn();
+    pastes.refetch = refetch;
+    wrap(<PasteBin />);
+    fireEvent.click(row('Snippet two'));
+    const alert = within(screen.getByRole('region', { name: 'Snippet' })).getByRole('alert');
+    expect(alert).toHaveTextContent("Couldn't load the snippet");
+    fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('a snippet that no longer exists says so and starts a new one', () => {
+    pastes.missing.add('p2');
+    wrap(<PasteBin />);
+    fireEvent.click(row('Snippet two'));
+    expect(screen.getByText('This snippet no longer exists.')).toHaveAttribute('role', 'alert');
+    expect(row('Snippet two')).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('region', { name: 'New snippet' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Snippet content')).not.toHaveAttribute('readonly');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
 
   it('clears the editor when switching snippets and keeps Save and Copy off until the new one loads', () => {
     pastes.loading.add('p2');
