@@ -7,7 +7,7 @@ import { ariaKeyshortcuts } from '../../lib/keyboardMap';
 import TypeMark from '../../components/TypeMark';
 import { useSetCrumb } from '../shell/CrumbContext';
 import type { useObjectActions } from './hooks/useObjectActions';
-import type { ExportFormat } from './hooks/useObjectExport';
+import { EXPORT_FORMATS, type ExportFormat } from './hooks/useObjectExport';
 import type { PanelId } from './SidePanel';
 import type { ObjectRow } from './types';
 
@@ -29,8 +29,8 @@ export default function Header({ object, status, details, eyebrow }: HeaderProps
   useSetCrumb(object.title);
   return (
     <div className="object-header">
-      <TypeMark type={object.type} size={eyebrow ? 32 : 40} />
-      {eyebrow ? <p className="object-eyebrow">{eyebrow}</p> : (
+      <TypeMark type={object.type} size={eyebrow !== undefined ? 32 : 40} />
+      {eyebrow !== undefined ? <p className="object-eyebrow">{eyebrow}</p> : (
         <div className="object-header-end">
           {status}
           {details}
@@ -56,9 +56,6 @@ type ActionsProps = {
   onOpenPanel: (panel: PanelId) => void;
 };
 
-const EXPORT_FORMATS: Array<[ExportFormat, string]> = [
-  ['md', 'Markdown'], ['html', 'HTML'], ['pdf', 'PDF (print)'], ['docx', 'Word'], ['json', 'JSON'], ['txt', 'Text'],
-];
 const RUN_PROMPT_KEYS = ['mod', 'shift', 'R'];
 
 /**

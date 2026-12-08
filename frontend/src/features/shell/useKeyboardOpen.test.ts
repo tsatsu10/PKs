@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { stubVisualViewport } from '../../test/visualViewport';
-import { useKeyboardOpen } from './useKeyboardOpen';
+import { useHiddenForKeyboard, useKeyboardOpen } from './useKeyboardOpen';
 
 let viewport: ReturnType<typeof stubVisualViewport> | null = null;
 afterEach(() => {
@@ -37,5 +37,26 @@ describe('useKeyboardOpen', () => {
   it('is false without the visualViewport API', () => {
     expect(window.visualViewport ?? null).toBeNull();
     expect(renderHook(() => useKeyboardOpen()).result.current).toBe(false);
+  });
+});
+
+describe('useHiddenForKeyboard', () => {
+  it('hides for the keyboard, but not while a sheet it opened is up, nor until the keyboard goes after it closes', () => {
+    viewport = stubVisualViewport(812, 812);
+    const { result, rerender } = renderHook(({ held }) => useHiddenForKeyboard(held), { initialProps: { held: false } });
+    expect(result.current).toBe(false);
+    act(() => viewport!.resize(400));
+    expect(result.current).toBe(true);
+    act(() => viewport!.resize(812));
+    rerender({ held: true });
+    act(() => viewport!.resize(400));
+    expect(result.current).toBe(false);
+    // The sheet closes while the keyboard is still up: its trigger must stay to take focus back.
+    rerender({ held: false });
+    expect(result.current).toBe(false);
+    act(() => viewport!.resize(812));
+    expect(result.current).toBe(false);
+    act(() => viewport!.resize(400));
+    expect(result.current).toBe(true);
   });
 });

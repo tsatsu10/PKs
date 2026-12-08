@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { screen, fireEvent, cleanup, within, act } from '@testing-library/react';
+import { screen, fireEvent, cleanup, within, act, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { renderWithClient } from '../../test/queryTestUtils';
 import { stubMatchMedia } from '../../test/matchMedia';
@@ -197,6 +197,34 @@ describe('AppLayout (mobile)', () => {
     expect(screen.queryByRole('button', { name: 'Capture a thought…' })).toBeNull();
     act(() => viewport.resize(812));
     expect(screen.getByRole('navigation', { name: 'Tabs' })).toBeInTheDocument();
+    await screen.findByRole('link', { name: 'Alerts, 3 unread' });
+  });
+
+  it('typing in quick capture (keyboard up) still returns focus to the capture bar when it closes', async () => {
+    viewport = stubVisualViewport(812, 812);
+    mountShell('/');
+    const bar = screen.getByRole('button', { name: 'Capture a thought…' });
+    bar.focus();
+    fireEvent.click(bar);
+    const dialog = screen.getByRole('dialog', { name: 'Quick capture' });
+    act(() => viewport.resize(400));
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Quick capture' })).toBeNull());
+    await waitFor(() => expect(bar).toHaveFocus());
+    await screen.findByRole('link', { name: 'Alerts, 3 unread' });
+  });
+
+  it('typing in the palette from the Search circle (keyboard up) returns focus to the circle', async () => {
+    viewport = stubVisualViewport(812, 812);
+    mountShell('/');
+    const search = screen.getByRole('button', { name: 'Search or run a command' });
+    search.focus();
+    fireEvent.click(search);
+    const dialog = screen.getByRole('dialog', { name: 'Command palette' });
+    act(() => viewport.resize(400));
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Command palette' })).toBeNull());
+    await waitFor(() => expect(search).toHaveFocus());
     await screen.findByRole('link', { name: 'Alerts, 3 unread' });
   });
 

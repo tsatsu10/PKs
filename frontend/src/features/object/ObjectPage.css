@@ -400,10 +400,10 @@
   .object-editor { padding: 0; }
   .object-title { font-size: 26px; font-weight: var(--pks-text-weight-extrabold); }
   .save-indicator { white-space: normal; }
-  /* Chips scroll sideways, with 44 px hit areas (as the Chip primitive has on touch screens). */
-  .object-chips { flex-wrap: nowrap; align-items: center; overflow-x: auto; }
+  /* Chips scroll sideways. The padding holds their 44 px hit areas and focus rings (space-5/6 − 13 px). */
+  .object-chips { flex-wrap: nowrap; overflow-x: auto; margin: 3px -4px 7px; padding: 13px 4px; }
   .object-chips > * { flex-shrink: 0; }
-  .object-chips .ui-chip-button { min-height: var(--pks-size-touch-target); }
+  .object-chips .ui-chip-button { min-height: var(--pks-size-touch-target); margin-block: -9px; }
   .object-version { min-height: var(--pks-size-touch-target); }
   .object-files-browse { display: inline-flex; align-items: center; min-height: var(--pks-size-touch-target); }
 }

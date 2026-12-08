@@ -59,6 +59,8 @@ describe('ObjectSheets', () => {
   it('Files & export exports in the chosen format, or opens the other options', () => {
     const { exportState } = setup('files');
     const sheet = screen.getByRole('dialog', { name: 'Files & export' });
+    // The desktop Export menu's labels, from the same list.
+    expect(within(sheet).getAllByRole('option').map((o) => o.textContent)).toEqual(['Markdown', 'HTML', 'PDF (print)', 'Word', 'JSON', 'Text']);
     fireEvent.change(within(sheet).getByRole('combobox', { name: 'Format' }), { target: { value: 'pdf' } });
     expect(exportState.setFormat).toHaveBeenCalledWith('pdf');
     fireEvent.click(within(sheet).getByRole('button', { name: 'Export as Markdown' }));

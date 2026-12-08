@@ -60,4 +60,13 @@ describe('ObjectToolbar', () => {
     act(() => viewport!.resize(812));
     expect(screen.getByRole('toolbar')).toBeInTheDocument();
   });
+
+  it('stays while one of its sheets is open, even with the keyboard up (it takes focus back on close)', () => {
+    viewport = stubVisualViewport(812, 812);
+    const { rerender } = render(<ObjectToolbar linkCount={2} {...handlers()} held />);
+    act(() => viewport!.resize(400));
+    expect(screen.getByRole('toolbar')).toBeInTheDocument();
+    rerender(<ObjectToolbar linkCount={2} {...handlers()} held={false} />);
+    expect(screen.getByRole('toolbar')).toBeInTheDocument();
+  });
 });

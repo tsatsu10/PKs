@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type Ref } from 'react';
 import { Info, Link2, Share, Sparkles, type LucideIcon } from 'lucide-react';
-import { useKeyboardOpen } from '../../shell/useKeyboardOpen';
+import { useHiddenForKeyboard } from '../../shell/useKeyboardOpen';
 import '../../../components/ui/NavItem.css';
 import './ObjectMobile.css';
 
@@ -15,6 +15,8 @@ type Props = {
   /** The owner's. */
   onShare?: () => void;
   onDetails: () => void;
+  /** One of its sheets (or Share, or More's) is open: stay mounted for focus to come back. */
+  held?: boolean;
 };
 
 type Tool = { id: string; label: string; icon: LucideIcon; onClick: () => void; ref?: Ref<HTMLButtonElement> };
@@ -29,10 +31,10 @@ const MOVES: Record<string, (at: number, n: number) => number> = {
 /**
  * The object page's floating toolbar at ≤ 768 px (mobile-inventory §1.5, M04): a 281 × 58 pill
  * of Links, AI, Share and Details, each opening a sheet. It stands in for the side panel, and
- * gets out of the way while the on-screen keyboard is up. One tab stop; arrows move between tools.
+ * gets out of the way while the on-screen keyboard is up (not while one of its sheets is open). One tab stop; arrows move between tools.
  */
-export default function ObjectToolbar({ linkCount, onLinks, onAi, aiRef, onShare, onDetails }: Props) {
-  const keyboardOpen = useKeyboardOpen();
+export default function ObjectToolbar({ linkCount, onLinks, onAi, aiRef, onShare, onDetails, held = false }: Props) {
+  const hidden = useHiddenForKeyboard(held);
   const [active, setActive] = useState(0);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const tools: Tool[] = [
@@ -41,7 +43,7 @@ export default function ObjectToolbar({ linkCount, onLinks, onAi, aiRef, onShare
     ...(onShare ? [{ id: 'share', label: 'Share', icon: Share, onClick: onShare }] : []),
     { id: 'details', label: 'Details', icon: Info, onClick: onDetails },
   ];
-  if (keyboardOpen) return null;
+  if (hidden) return null;
   const current = Math.min(active, tools.length - 1);
 
   const onKeyDown = (e: KeyboardEvent, at: number) => {

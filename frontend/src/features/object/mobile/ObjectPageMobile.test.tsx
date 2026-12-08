@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within, act } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { clear } from 'idb-keyval';
 import { createTestQueryClient } from '../../../test/queryTestUtils';
 import { ToastProvider } from '../../../components/ui/Toaster';
 import { stubMatchMedia } from '../../../test/matchMedia';
+import { stubVisualViewport } from '../../../test/visualViewport';
 
 // The object page at ≤ 768 px (Task 20). The mocks are ObjectPage.test.tsx's, trimmed.
 type Call = { table: string; ops: Array<[string, unknown[]]> };
@@ -97,7 +98,10 @@ beforeEach(async () => {
   sb.current!.rpc.mockResolvedValue({ data: [], error: null });
   stubMatchMedia((q) => q === '(max-width: 768px)' || q === '(max-width: 1279px)');
 });
+let viewport: ReturnType<typeof stubVisualViewport> | null = null;
 afterEach(() => {
+  viewport?.restore();
+  viewport = null;
   vi.restoreAllMocks();
   disposeAllSaveQueues();
 });
@@ -182,5 +186,46 @@ describe('ObjectPage on mobile (≤ 768 px)', { timeout: 15_000 }, () => {
     await screen.findByRole('heading', { level: 1, name: 'First' });
     expect(within(screen.getByRole('toolbar', { name: 'Object' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Links 0', 'Details']);
     expect(screen.queryByRole('button', { name: 'Pin' })).not.toBeInTheDocument();
+  });
+
+  it('typing in the Details sheet (keyboard up) still returns focus to "Details" when it closes', async () => {
+    viewport = stubVisualViewport(812, 812);
+    renderPage();
+    await titleBox();
+    const details = screen.getByRole('button', { name: 'Details' });
+    details.focus();
+    fireEvent.click(details);
+    const sheet = await screen.findByRole('dialog', { name: 'Details' });
+    act(() => viewport!.resize(400));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(details).toHaveFocus());
+    expect(details.isConnected).toBe(true);
+  });
+
+  it('More → Version history: closing the sheet returns focus to More', async () => {
+    renderPage();
+    await titleBox();
+    const more = screen.getByRole('button', { name: 'More actions' });
+    fireEvent.click(more);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Version history' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Version history' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(more).toHaveFocus());
+  });
+
+  it('closing the Share sheet returns focus to "Share", even after typing in it', async () => {
+    viewport = stubVisualViewport(812, 812);
+    renderPage();
+    await titleBox();
+    const share = screen.getByRole('button', { name: 'Share' });
+    share.focus();
+    fireEvent.click(share);
+    const sheet = await screen.findByRole('dialog', { name: 'Share "First"' });
+    act(() => viewport!.resize(400));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(share).toHaveFocus());
   });
 });

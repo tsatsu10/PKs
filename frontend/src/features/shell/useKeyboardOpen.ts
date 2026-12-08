@@ -20,3 +20,16 @@ export function useKeyboardOpen(): boolean {
   }, []);
   return open;
 }
+
+/**
+ * Whether a fixed bar should get out of the keyboard's way. `held`: a sheet or dialog opened from
+ * the bar is up (its scrim covers the bar). The bar then stays mounted, and stays until the keyboard
+ * goes after the sheet closes, so the sheet can give focus back to the button that opened it.
+ */
+export function useHiddenForKeyboard(held: boolean): boolean {
+  const keyboardOpen = useKeyboardOpen();
+  const [kept, setKept] = useState(held);
+  if (held && !kept) setKept(true);
+  if (!held && kept && !keyboardOpen) setKept(false);
+  return keyboardOpen && !held && !kept;
+}

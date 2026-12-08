@@ -7,9 +7,9 @@ import Select from '../../../components/ui/Select';
 import Sheet from '../../../components/ui/Sheet';
 import { PANELS, PanelSection, type PanelId } from '../SidePanel';
 import type { LinkSide } from '../Links';
-import type { ExportFormat, useObjectExport } from '../hooks/useObjectExport';
+import { EXPORT_FORMATS, type ExportFormat, type useObjectExport } from '../hooks/useObjectExport';
 
-const FORMATS: Record<ExportFormat, string> = { md: 'Markdown', html: 'HTML', pdf: 'PDF', docx: 'Word', json: 'JSON', txt: 'Text' };
+const FORMAT_LABELS = Object.fromEntries(EXPORT_FORMATS) as Record<ExportFormat, string>;
 const SIDES = [{ value: 'out', label: 'Links out' }, { value: 'in', label: 'Backlinks' }];
 const TITLES: Record<PanelId, string> = { connections: 'Connections', properties: 'Details', files: 'Files & export', history: 'Version history' };
 
@@ -41,13 +41,13 @@ function ExportSection({ exportState }: { exportState: ExportState }) {
       <Field label="Format">
         {(f) => (
           <Select id={f.id} value={format} onChange={(e) => setFormat(e.target.value as ExportFormat)}>
-            {Object.entries(FORMATS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            {EXPORT_FORMATS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </Select>
         )}
       </Field>
       {/* History's button row: the same wrap and spacing. */}
       <div className="object-version-actions">
-        <Button variant="primary" onClick={() => { void run(); }}>{`Export as ${FORMATS[format]}`}</Button>
+        <Button variant="primary" onClick={() => { void run(); }}>{`Export as ${FORMAT_LABELS[format]}`}</Button>
         <Button variant="ghost" onClick={() => setShow(true)}>More export options…</Button>
       </div>
     </PanelSection>

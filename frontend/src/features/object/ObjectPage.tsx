@@ -355,12 +355,13 @@ export default function ObjectPage() {
               aiRef={runPromptRef}
               onShare={isOwner ? openShare : undefined}
               onDetails={() => selectPanel('properties')}
+              held={drawerOpen || run.showRunPanel || shareOpen}
             />
           </div>
         </>
       ) : drawer ? (
         // The AI mode opens the drawer (Ctrl+Shift+R, ?runPrompt=); closing the drawer closes it,
-        // asking first when there is output to lose. On phones the drawer is a large sheet.
+        // asking first when there is output to lose. 769–1279 px only: phones have ObjectSheets.
         <AdaptiveDialog
           open={drawerOpen || run.showRunPanel}
           onClose={() => { setDrawerOpen(false); if (run.showRunPanel) run.requestCloseRunPanel(); }}
