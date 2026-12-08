@@ -1,18 +1,25 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { test } from '@playwright/test';
-import { settleAnimations } from './support';
+import { test, type Page } from '@playwright/test';
+import { openConnectionsSheet, openDetailsSheet, settleAnimations, startSelection } from './support';
 
 /**
  * Screenshot harness for the redesign: every screen at desktop and mobile, in both themes, saved
  * to test-results/screens/<viewport>-<theme>-<name>.png for comparison with design/reference.
- * Nothing is asserted on pixels; a screen that cannot render fails the test.
+ * Nothing is asserted on pixels; a screen that cannot render fails the test. A few phone states
+ * need a tap once the route has loaded (`open`); those are captured at the mobile viewport only.
  */
 
 const AUTH_DIR = path.join(import.meta.dirname, '.auth');
 const OUT_DIR = path.join(import.meta.dirname, '..', 'test-results', 'screens');
 
-type Screen = { name: string; path: string | (() => string); user: 'seeded' | 'fresh' };
+type Screen = {
+  name: string;
+  path: string | (() => string);
+  user: 'seeded' | 'fresh';
+  /** Phone only: opens the state to capture (a sheet, selection mode) on the loaded route. */
+  open?: (page: Page) => Promise<void>;
+};
 
 const seededObjectId = () => JSON.parse(fs.readFileSync(path.join(AUTH_DIR, 'screens-seeded-object.json'), 'utf8')).id as string;
 
@@ -39,6 +46,10 @@ export const SCREENS: Screen[] = [
   { name: 'trash', path: '/trash', user: 'seeded' },
   // The You hub is mobile; desktop redirects it to /settings/profile.
   { name: 'you', path: '/you', user: 'seeded' },
+  // Phone states (M19, M05, M48).
+  { name: 'object-details-sheet', path: () => `/objects/${seededObjectId()}`, user: 'seeded', open: openDetailsSheet },
+  { name: 'object-connections-sheet', path: () => `/objects/${seededObjectId()}`, user: 'seeded', open: (page) => openConnectionsSheet(page) },
+  { name: 'objects-selecting', path: '/objects', user: 'seeded', open: startSelection },
 ];
 
 const VIEWPORTS = [
@@ -49,7 +60,7 @@ const THEMES = ['dark', 'light'] as const;
 
 for (const vp of VIEWPORTS) {
   for (const theme of THEMES) {
-    for (const screen of SCREENS) {
+    for (const screen of SCREENS.filter((s) => vp.mobile || !s.open)) {
       test.describe(`${vp.name} ${theme}`, () => {
         test.use({
           viewport: vp.viewport,
@@ -67,6 +78,11 @@ for (const vp of VIEWPORTS) {
           await page.locator('main').first().waitFor({ state: 'visible', timeout: 15_000 });
           await page.waitForLoadState('networkidle');
           await settleAnimations(page);
+          if (screen.open) {
+            await screen.open(page);
+            await page.waitForLoadState('networkidle');
+            await settleAnimations(page);
+          }
           fs.mkdirSync(OUT_DIR, { recursive: true });
           await page.screenshot({ path: path.join(OUT_DIR, `${vp.name}-${theme}-${screen.name}.png`), fullPage: true });
         });

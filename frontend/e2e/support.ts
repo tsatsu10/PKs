@@ -1,6 +1,6 @@
 /* global process */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /** The e2e user (created by auth.setup.ts on the local stack). */
 export const E2E_EMAIL = 'e2e-user@test.local';
@@ -146,6 +146,68 @@ export async function settleAnimations(page: Page) {
         .map((a) => a.finished.catch(() => undefined)),
     ),
   );
+}
+
+/*
+ * Phone states a route alone doesn't show (≤ 768 px only): the object page's sheets and All
+ * objects' selection mode. Each opens its state on a loaded page and resolves once the state's
+ * content is shown. Shared by the a11y-mobile axe passes and the screens harness.
+ */
+
+const SHOWN = { state: 'visible', timeout: 15_000 } as const;
+
+async function shownSheet(page: Page, name: string): Promise<Locator> {
+  const sheet = page.getByRole('dialog', { name, exact: true });
+  await sheet.waitFor(SHOWN);
+  return sheet;
+}
+
+/** The object page's floating toolbar (Links, AI, Share, Details). */
+const objectToolbar = (page: Page) => page.getByRole('toolbar', { name: 'Object', exact: true });
+
+/** /objects/:id: "Details" in the toolbar opens the Details sheet (M19), shown once Status is. */
+export async function openDetailsSheet(page: Page) {
+  await objectToolbar(page).getByRole('button', { name: 'Details', exact: true }).click();
+  const sheet = await shownSheet(page, 'Details');
+  await sheet.getByRole('combobox', { name: 'Status', exact: true }).waitFor(SHOWN);
+}
+
+/**
+ * /objects/:id: "Links <n>" in the toolbar opens the Connections sheet (M05) on "Links out";
+ * `side: 'Backlinks'` then picks the other segment.
+ */
+export async function openConnectionsSheet(page: Page, side: 'Links out' | 'Backlinks' = 'Links out') {
+  await objectToolbar(page).getByRole('button', { name: /^Links \d+$/ }).click();
+  const sheet = await shownSheet(page, 'Connections');
+  const segment = sheet.getByRole('radio', { name: side, exact: true });
+  if (side !== 'Links out') await segment.click();
+  await expect(segment).toHaveAttribute('aria-checked', 'true');
+}
+
+/** /objects/:id: More → "Version history" (M20), shown once its Save version is. */
+export async function openVersionHistorySheet(page: Page) {
+  await page.getByRole('button', { name: 'More actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Version history', exact: true }).click();
+  const sheet = await shownSheet(page, 'Version history');
+  await sheet.getByRole('button', { name: 'Save version', exact: true }).waitFor(SHOWN);
+}
+
+/** /objects/:id: More → "Files & export" (M24), shown once its export Format is. */
+export async function openFilesSheet(page: Page) {
+  await page.getByRole('button', { name: 'More actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Files & export', exact: true }).click();
+  const sheet = await shownSheet(page, 'Files & export');
+  await sheet.getByRole('combobox', { name: 'Format', exact: true }).waitFor(SHOWN);
+}
+
+/**
+ * /objects: ticking the first row's checkbox starts selection mode (M48), the state a 500 ms
+ * press starts: "1 selected · Cancel" in the header and the bulk bar above the tab bar.
+ */
+export async function startSelection(page: Page) {
+  await page.locator('[data-object-index]').first().getByRole('checkbox').check();
+  await page.getByRole('toolbar', { name: 'Bulk actions for 1 selected', exact: true }).waitFor(SHOWN);
+  await page.getByRole('button', { name: 'Cancel', exact: true }).waitFor(SHOWN);
 }
 
 /** A string that can only have come from this test run. */

@@ -1,7 +1,10 @@
 /* global process */
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { createObject, settleAnimations } from './support';
+import {
+  createObject, openConnectionsSheet, openDetailsSheet, openFilesSheet, openVersionHistorySheet, settleAnimations,
+  startSelection,
+} from './support';
 
 /**
  * Phase 0b-1: axe smoke test, report mode.
@@ -9,7 +12,8 @@ import { createObject, settleAnimations } from './support';
  * One pass per route and theme. Unset A11Y_STRICT logs an [axe] line per pass and always
  * passes (the 0b-1 baseline). A11Y_STRICT=1 (set in CI from part 4 on) fails the test on
  * any serious or critical violation. M2 adds passes with each shell overlay open (palette,
- * capture, notifications, shortcuts; the drawer on mobile).
+ * capture, notifications, shortcuts; the drawer on mobile). M6 adds phone-only passes over the
+ * object page's sheets and All objects' selection mode.
  */
 
 const THEMES = ['dark', 'light'] as const;
@@ -24,7 +28,7 @@ const AUTH_ROUTES = [
  * AUTH_ROUTES already covers.
  */
 const MOBILE_ROUTES = ['/you'] as const;
-/** The page each overlay pass opens its overlay over. */
+/** The page each shell overlay pass opens its overlay over. */
 const OVERLAY_ROUTE = '/trash';
 const STRICT = process.env.A11Y_STRICT === '1';
 
@@ -40,6 +44,9 @@ type AxeSummary = {
 
 const TARGETS_PER_RULE = 3;
 
+/** Something opened over a loaded route; `open` resolves once it is shown. */
+type Overlay = { label: string; open: (page: Page) => Promise<void> };
+
 /**
  * `overlay`, if given, is opened over the loaded route (its `open` resolves once it is shown); the
  * pass is then reported as `route + label`.
@@ -49,7 +56,7 @@ async function runAxe(
   route: string,
   theme: string,
   results: AxeSummary[],
-  overlay?: { label: string; open: (page: Page) => Promise<void> },
+  overlay?: Overlay,
 ) {
   await page.addInitScript((t) => localStorage.setItem('pks-theme', t), theme);
   await page.goto(route);
@@ -170,6 +177,38 @@ test('overlays open, both themes', async ({ page, isMobile }) => {
   for (const theme of THEMES) {
     for (const overlay of OVERLAYS.filter((o) => (isMobile ? o.mobile : o.desktop))) {
       await runAxe(page, OVERLAY_ROUTE, theme, results, overlay);
+    }
+  }
+  await test.info().attach('axe-report', {
+    body: JSON.stringify(results, null, 2),
+    contentType: 'application/json',
+  });
+  expectStrict(results);
+});
+
+/**
+ * Phone only (M6): states that need a tap after the route loads, each over its own route. The
+ * object page's sheets come from its toolbar and More menu; selection mode (M48) is entered by
+ * ticking a row's checkbox, the state a long press starts.
+ */
+const phoneStates = (objectRoute: string): Array<{ route: string; overlay: Overlay }> => [
+  { route: objectRoute, overlay: { label: 'Details sheet', open: openDetailsSheet } },
+  { route: objectRoute, overlay: { label: 'Connections sheet, Backlinks', open: (page) => openConnectionsSheet(page, 'Backlinks') } },
+  { route: objectRoute, overlay: { label: 'Version history sheet', open: openVersionHistorySheet } },
+  { route: objectRoute, overlay: { label: 'Files & export sheet', open: openFilesSheet } },
+  { route: '/objects', overlay: { label: 'selection mode', open: startSelection } },
+];
+
+test('phone sheets and selection mode, both themes', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'phone only: desktop has the side panel and no selection header');
+  // 10 passes (5 states x 2 themes), each loading its route.
+  test.setTimeout(180_000);
+  // Its own object: the sheets open over it, and /objects has at least this row.
+  const { id } = await createObject('Axe phone sheets target');
+  const results: AxeSummary[] = [];
+  for (const theme of THEMES) {
+    for (const { route, overlay } of phoneStates(`/objects/${id}`)) {
+      await runAxe(page, route, theme, results, overlay);
     }
   }
   await test.info().attach('axe-report', {
