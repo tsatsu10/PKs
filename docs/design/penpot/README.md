@@ -8,8 +8,8 @@ task, and marks it **✓** (built) or **deferred** (left for the phase that adds
 Appendix A).
 
 Reference PNGs: `design/pks/objects/<mediaId>.png`; `design/pks/.../thumbnails/frame/*.json` maps a
-board's frame id to its media id. The CI `screens` artifact (`e2e/screens.e2e.ts`) renders every
-built route at 1440 and 375 px in both themes for comparison, plus three phone states a route
+board's frame id to its media id. The CI `screens` artifact (`e2e/screens.e2e.ts`) renders the routes in
+its SCREENS list at 1440 and 375 px in both themes for comparison, plus three phone states a route
 alone can't show: the object page's Details sheet (M19) and Connections sheet (M05), and All
 objects in selection mode (M48). It doesn't render the other sheets and overlays (M06, M16, M17,
 M20–M24). In CI the `a11y-mobile` project runs strict axe, both themes, over the Details,
@@ -101,7 +101,7 @@ Nav config marks tabs with `mobileTab`, so later phases can swap Inbox and Ask i
 
 | Board | Status | Where / note |
 |---|---|---|
-| M01 Sign in | ✓ | `/login` (T18 fit, T21 code pass; screens check pending) |
+| M01 Sign in | ✓ | `/login` (T18 fit, T21 code pass; device check pending — the screens run is signed in) |
 | M02 Home | ✓ | `/` with tab bar, capture bar, avatar → You (T19 code pass; screens check pending) |
 | M03 Search | ✓ | the Search circle opens the palette (T19 code pass; device check pending); `/search` stays |
 | M04 Object page | ✓ | top bar, toolbar (T20 code pass; screens check pending) |
@@ -118,7 +118,7 @@ Nav config marks tabs with `mobileTab`, so later phases can swap Inbox and Ask i
 | M15 Home, first run | ✓ | `/` (T19 code pass; screens check pending) |
 | M16 Command palette | ✓ | T7, T19 code pass; device check pending |
 | M17 Palette empty, no results, offline | ✓ | T7, T19 code pass; device check pending |
-| M18 Notifications | ✓ | `/notifications`, the Alerts tab (T19 code pass; screens check pending) |
+| M18 Notifications | ✓ | `/notifications`, the Alerts tab (T19 code pass; device check pending — not in SCREENS) |
 | M19 Details sheet | ✓ | T20 code pass; screens check pending |
 | M20 Version history | ✓ | More → History sheet (T20 code pass; device check pending); diff deferred |
 | M21 AI panel | ✓ | AI sheet (T20 code pass; device check pending); streaming deferred |
