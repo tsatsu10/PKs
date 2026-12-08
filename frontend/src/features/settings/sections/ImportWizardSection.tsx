@@ -1,30 +1,33 @@
-import { useState } from 'react';
+import { useState, type ChangeEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { supabase } from '../lib/supabase';
-import { getErrorMessage } from '../lib/errors';
-import { parseCsvRows } from '../lib/csv';
-import { invalidateObjectLists } from '../data/objects';
-import { useToast } from '../components/ui/Toaster';
-import { OBJECT_TYPES } from '../constants';
-import './Import.css';
-import Button from '../components/ui/Button';
-import Page from '../components/ui/Page';
+import Button from '../../../components/ui/Button';
+import Card from '../../../components/ui/Card';
+import { useToast } from '../../../components/ui/Toaster';
+import { useAuth } from '../../../context/AuthContext';
+import { OBJECT_TYPES } from '../../../constants';
+import { invalidateObjectLists } from '../../../data/objects';
+import { parseCsvRows } from '../../../lib/csv';
+import { getErrorMessage } from '../../../lib/errors';
+import { supabase } from '../../../lib/supabase';
+import '../../../components/ui/Input.css';
+
+type ImportItem = { title: string; content: string; type?: string };
+type ImportMode = 'md' | 'csv';
 
 /** Allowlist: coerce type to a valid knowledge_object_type or 'note'. */
-function normalizeImportType(value) {
+function normalizeImportType(value: unknown) {
   if (!value || typeof value !== 'string') return 'note';
   const v = value.trim().toLowerCase().replace(/\s+/g, '_');
   return OBJECT_TYPES.includes(v) ? v : 'note';
 }
 
-function parseMarkdown(text) {
-  const items = [];
+function parseMarkdown(text: string): ImportItem[] {
+  const items: ImportItem[] = [];
   const blocks = text.split(/(?=^##\s)/m).filter((b) => b.trim());
   for (const block of blocks) {
     const firstLine = block.indexOf('\n');
     let title = firstLine === -1 ? block.trim() : block.slice(0, firstLine).trim();
-    let content = firstLine === -1 ? '' : block.slice(firstLine + 1).trim();
+    const content = firstLine === -1 ? '' : block.slice(firstLine + 1).trim();
     if (title.startsWith('## ')) title = title.slice(3).trim();
     if (!title) title = content.slice(0, 60) || 'Untitled';
     items.push({ title, content });
@@ -38,15 +41,15 @@ function parseMarkdown(text) {
   return items;
 }
 
-function parseCSV(text) {
-  const rows = parseCsvRows(text.trim());
+function parseCSV(text: string): ImportItem[] {
+  const rows: string[][] = parseCsvRows(text.trim());
   if (rows.length < 2) return [];
   const header = rows[0].map((h) => h.trim().toLowerCase());
   const titleIdx = header.findIndex((h) => h === 'title' || h === 'name');
   const contentIdx = header.findIndex((h) => h === 'content' || h === 'body' || h === 'text');
   const typeIdx = header.findIndex((h) => h === 'type');
   if (titleIdx === -1 && contentIdx === -1) return [];
-  const items = [];
+  const items: ImportItem[] = [];
   for (let i = 1; i < rows.length; i++) {
     const cells = rows[i].map((c) => c.trim());
     const title = titleIdx >= 0 ? (cells[titleIdx] || '') : (cells[contentIdx]?.slice(0, 200) || 'Imported');
@@ -57,22 +60,23 @@ function parseCSV(text) {
   return items;
 }
 
-export default function Import() {
-  const { user } = useAuth();
+/** Import objects from Markdown (## sections) or CSV. */
+export default function ImportWizardSection() {
+  const { user } = useAuth() as { user: { id: string } | null };
   const { addToast } = useToast();
   const navigate = useNavigate();
-  const [mode, setMode] = useState('md');
+  const [mode, setMode] = useState<ImportMode>('md');
   const [text, setText] = useState('');
-  const [file, setFile] = useState(null);
+  const [file, setFile] = useState<File | null>(null);
   const [importing, setImporting] = useState(false);
-  const [result, setResult] = useState(null);
+  const [result, setResult] = useState<{ created: number; failed: number; total: number } | null>(null);
   const [error, setError] = useState('');
 
   async function handleImport() {
     if (!user?.id) return;
     setError('');
     setResult(null);
-    let items = [];
+    let items: ImportItem[] = [];
     if (file) {
       const raw = await file.text();
       items = mode === 'csv' ? parseCSV(raw) : parseMarkdown(raw);
@@ -132,7 +136,7 @@ export default function Import() {
     }
   }
 
-  function onFileChange(e) {
+  function onFileChange(e: ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     setFile(f || null);
     setText('');
@@ -143,24 +147,23 @@ export default function Import() {
   }
 
   return (
-    <Page title="Import objects" width="narrow" className="import-page">
-      <header className="import-header">
-        <p className="import-desc">Import from Markdown (sections with ##) or CSV (columns: title, content, optional type).</p>
-      </header>
+    <div className="settings-section">
+      <h2 className="settings-section-title">Import</h2>
+      <p className="settings-desc">Import from Markdown (sections with ##) or CSV (columns: title, content, optional type).</p>
 
-      <section className="import-section">
+      <Card className="settings-card">
         <div className="import-mode">
           <label><input type="radio" name="mode" checked={mode === 'md'} onChange={() => setMode('md')} /> Markdown</label>
           <label><input type="radio" name="mode" checked={mode === 'csv'} onChange={() => setMode('csv')} /> CSV</label>
         </div>
         <div className="import-inputs">
-          <label className="import-file-label">
+          <label>
             <span className="ui-button ui-button--secondary ui-button--md">Choose file</span>
             <input type="file" accept=".md,.csv,.txt" onChange={onFileChange} className="import-file-input" />
           </label>
-          <span className="import-or">or paste below</span>
+          <span className="settings-muted">or paste below</span>
           <textarea
-            className="import-textarea"
+            className="ui-input import-textarea"
             placeholder={mode === 'md' ? '## First note\nContent here...\n\n## Second note\n...' : 'title,content,type\nMy note,Content here,note'}
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -168,20 +171,20 @@ export default function Import() {
             disabled={!!file}
           />
         </div>
-        {error && <div className="import-error" role="alert">{error}</div>}
+        {error && <div className="ui-page-error" role="alert">{error}</div>}
         {result && (
-          <p className="import-result">
+          <p className="settings-muted">
             Created {result.created} of {result.total} object(s).{result.failed ? ` ${result.failed} failed.` : ''}
           </p>
         )}
         <Button variant="primary" onClick={handleImport} disabled={importing || (!text.trim() && !file)}>
           {importing ? 'Importing…' : 'Import'}
         </Button>
-      </section>
+      </Card>
 
-      <p className="import-footer">
-        <Link to="/" className="import-back">← Back to Dashboard</Link>
+      <p className="settings-muted">
+        <Link to="/">← Back to Dashboard</Link>
       </p>
-    </Page>
+    </div>
   );
 }

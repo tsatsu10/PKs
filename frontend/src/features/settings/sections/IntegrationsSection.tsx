@@ -1,35 +1,44 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useAuth } from '../context/AuthContext';
-import { supabase } from '../lib/supabase';
-import { useNotifyError } from '../lib/useNotifyError';
-import { INTEGRATION_TYPES, WEBHOOK_EVENTS } from '../constants';
-import QueryError from '../components/QueryError';
-import { SkeletonList } from '../components/Skeleton';
-import { useIntegrationsList, invalidateIntegrations } from '../data/integrations';
-import './Integrations.css';
-import Button from '../components/ui/Button';
-import Page from '../components/ui/Page';
-import '../components/ui/Input.css';
-import '../components/ui/Field.css';
+import QueryError from '../../../components/QueryError';
+import { SkeletonList } from '../../../components/Skeleton';
+import Button from '../../../components/ui/Button';
+import Card from '../../../components/ui/Card';
+import { useAuth } from '../../../context/AuthContext';
+import { INTEGRATION_TYPES, WEBHOOK_EVENTS } from '../../../constants';
+import { useIntegrationsList, invalidateIntegrations, type IntegrationRow } from '../../../data/integrations';
+import { supabase } from '../../../lib/supabase';
+import { useNotifyError } from '../../../lib/useNotifyError';
+import { SETTINGS_SECTIONS } from '../../shell/routeMeta';
+import '../../../components/ui/Input.css';
+import '../../../components/ui/Field.css';
 
-export default function Integrations() {
-  const { user } = useAuth();
+type WebhookConfig = { url?: string; events?: string[]; secret?: string };
+type AddForm = { name: string; type: string; webhookUrl: string; webhookEvents: string[]; webhookSecret: string };
+type EditConfig = { url: string; events: string[]; secret: string };
+
+const EMPTY_FORM: AddForm = { name: '', type: 'webhook', webhookUrl: '', webhookEvents: [], webhookSecret: '' };
+const EMPTY_EDIT: EditConfig = { url: '', events: [], secret: '' };
+const webhookConfig = (i: IntegrationRow) => (i.config ?? {}) as WebhookConfig;
+
+/** Webhooks: add, configure, enable or disable, remove; and the API notes. */
+export default function IntegrationsSection() {
+  const { user } = useAuth() as { user: { id: string } | null };
   const queryClient = useQueryClient();
   const notifyError = useNotifyError();
   const listQ = useIntegrationsList(user?.id ?? null);
   const list = listQ.data ?? [];
   const loading = listQ.isPending;
   const [error, setError] = useState('');
-  const [form, setForm] = useState({ name: '', type: 'webhook', webhookUrl: '', webhookEvents: [], webhookSecret: '' });
+  const [form, setForm] = useState<AddForm>(EMPTY_FORM);
   const [adding, setAdding] = useState(false);
-  const [editingConfigId, setEditingConfigId] = useState(null);
-  const [editConfig, setEditConfig] = useState({ url: '', events: [], secret: '' });
+  const [editingConfigId, setEditingConfigId] = useState<string | null>(null);
+  const [editConfig, setEditConfig] = useState<EditConfig>(EMPTY_EDIT);
 
-  async function handleAdd(e) {
+  async function handleAdd(e: FormEvent) {
     e.preventDefault();
     const name = form.name.trim();
-    if (!name) return;
+    if (!name || !user) return;
     if (form.type === 'webhook' && !form.webhookUrl?.trim()) {
       setError('Webhook URL is required');
       return;
@@ -37,7 +46,7 @@ export default function Integrations() {
     setError('');
     setAdding(true);
     try {
-      const payload = { user_id: user.id, name, type: form.type, enabled: true };
+      const payload: { user_id: string; name: string; type: string; enabled: boolean; config?: WebhookConfig } = { user_id: user.id, name, type: form.type, enabled: true };
       if (form.type === 'webhook') {
         payload.config = {
           url: form.webhookUrl.trim(),
@@ -50,7 +59,7 @@ export default function Integrations() {
         .insert(payload);
       if (err) throw err;
       await invalidateIntegrations(queryClient);
-      setForm({ name: '', type: 'webhook', webhookUrl: '', webhookEvents: [], webhookSecret: '' });
+      setForm(EMPTY_FORM);
     } catch (err) {
       setError(notifyError(err, 'Failed to add integration'));
     } finally {
@@ -58,9 +67,9 @@ export default function Integrations() {
     }
   }
 
-  function openEditConfig(integration) {
+  function openEditConfig(integration: IntegrationRow) {
     if (integration.type !== 'webhook') return;
-    const c = integration.config || {};
+    const c = webhookConfig(integration);
     setEditConfig({
       url: c.url || '',
       events: Array.isArray(c.events) ? [...c.events] : [],
@@ -69,7 +78,7 @@ export default function Integrations() {
     setEditingConfigId(integration.id);
   }
 
-  function toggleEditEvent(id) {
+  function toggleEditEvent(id: string) {
     setEditConfig((prev) =>
       prev.events.includes(id) ? { ...prev, events: prev.events.filter((e) => e !== id) } : { ...prev, events: [...prev.events, id] }
     );
@@ -80,6 +89,7 @@ export default function Integrations() {
       setError('Webhook URL is required');
       return;
     }
+    if (!user) return;
     setError('');
     try {
       const item = list.find((i) => i.id === editingConfigId);
@@ -101,13 +111,14 @@ export default function Integrations() {
       if (err) throw err;
       await invalidateIntegrations(queryClient);
       setEditingConfigId(null);
-      setEditConfig({ url: '', events: [], secret: '' });
+      setEditConfig(EMPTY_EDIT);
     } catch (err) {
       setError(notifyError(err, 'Failed to update webhook config'));
     }
   }
 
-  async function toggleEnabled(id, enabled) {
+  async function toggleEnabled(id: string, enabled: boolean) {
+    if (!user) return;
     setError('');
     try {
       const { error: err } = await supabase
@@ -122,7 +133,8 @@ export default function Integrations() {
     }
   }
 
-  async function handleDelete(id) {
+  async function handleDelete(id: string) {
+    if (!user) return;
     if (!window.confirm('Remove this integration? Import history for it will remain but the integration will be deleted.')) return;
     setError('');
     try {
@@ -134,25 +146,26 @@ export default function Integrations() {
     }
   }
 
+  const title = <h2 className="settings-section-title">{SETTINGS_SECTIONS.integrations}</h2>;
+
   if (loading) {
     return (
-      <Page title="Integrations" width="narrow" className="integrations-page">
+      <div className="settings-section">
+        {title}
         <div role="status" aria-live="polite">
           <SkeletonList lines={5} />
         </div>
-      </Page>
+      </div>
     );
   }
 
   return (
-    <Page title="Integrations" width="narrow" className="integrations-page">
-      <header className="integrations-header">
-        <p className="integrations-desc">Send webhooks to your own services when you create an object, finish a prompt run or export an object. Enable or disable each one.</p>
-      </header>
+    <div className="settings-section">
+      {title}
+      <p className="settings-desc">Send webhooks to your own services when you create an object, finish a prompt run or export an object. Enable or disable each one.</p>
       {error && <div className="ui-page-error" role="alert">{error}</div>}
 
-      <section className="integrations-add">
-        <h2>Add integration</h2>
+      <Card as="section" title="Add integration" className="settings-card">
         <form onSubmit={handleAdd} className="integrations-form">
           <label className="ui-field">
             Name
@@ -190,66 +203,67 @@ export default function Integrations() {
           )}
           <Button type="submit" variant="primary" disabled={adding}>{adding ? 'Adding…' : 'Add'}</Button>
         </form>
-      </section>
+      </Card>
 
-      <section className="integrations-list">
-        <h2>Your integrations</h2>
+      <Card as="section" title="Your integrations" className="settings-card">
         {listQ.error ? (
           <QueryError what="integrations" error={listQ.error} onRetry={() => listQ.refetch()} />
         ) : list.length === 0 ? (
-          <p className="muted">No integrations yet. Add one to track imports or use with future API/webhooks.</p>
+          <p className="settings-muted">No integrations yet. Add one to track imports or use with future API/webhooks.</p>
         ) : (
-          <ul>
-            {list.map((i) => (
-              <li key={i.id} className="integration-item">
-                <div className="integration-info">
-                  <span className="integration-name">{i.name}</span>
-                  <span className="integration-type">{i.type}</span>
-                  {i.type === 'webhook' && i.config?.url && <span className="integration-webhook-url" title={i.config.url}>{i.config.url.slice(0, 40)}{i.config.url.length > 40 ? '…' : ''}</span>}
-                </div>
-                {i.type === 'webhook' && <Button size="sm" onClick={() => openEditConfig(i)}>Configure</Button>}
-                <label className="toggle-label">
-                  <input type="checkbox" checked={i.enabled} onChange={(e) => toggleEnabled(i.id, e.target.checked)} />
-                  {i.enabled ? 'On' : 'Off'}
-                </label>
-                <Button variant="danger" size="sm" onClick={() => handleDelete(i.id)}>Remove</Button>
-                {editingConfigId === i.id && (
-                  <div className="webhook-edit-overlay">
-                    <div className="webhook-edit-box">
-                      <h3>Webhook config</h3>
-                      <label className="ui-field">URL <input className="ui-input" type="url" value={editConfig.url} onChange={(e) => setEditConfig((c) => ({ ...c, url: e.target.value }))} placeholder="https://..." /></label>
-                      <div className="webhook-events">
-                        <span>Events</span>
-                        {WEBHOOK_EVENTS.map((ev) => (
-                          <label key={ev.id} className="checkbox-label">
-                            <input type="checkbox" checked={editConfig.events.includes(ev.id)} onChange={() => toggleEditEvent(ev.id)} />
-                            {ev.label}
-                          </label>
-                        ))}
-                      </div>
-                      <label className="ui-field">Secret (optional) <input className="ui-input" type="password" value={editConfig.secret} onChange={(e) => setEditConfig((c) => ({ ...c, secret: e.target.value }))} placeholder="Leave blank or ******** to keep" autoComplete="off" /></label>
-                      <div className="webhook-edit-actions">
-                        <Button variant="primary" onClick={saveEditConfig}>Save</Button>
-                        <Button onClick={() => { setEditingConfigId(null); setEditConfig({ url: '', events: [], secret: '' }); }}>Cancel</Button>
+          <ul className="settings-list">
+            {list.map((i) => {
+              const url = webhookConfig(i).url;
+              return (
+                <li key={i.id} className="integration-item">
+                  <div className="integration-info">
+                    <span className="integration-name">{i.name}</span>
+                    <span className="integration-meta">{i.type}</span>
+                    {i.type === 'webhook' && url && <span className="integration-meta" title={url}>{url.slice(0, 40)}{url.length > 40 ? '…' : ''}</span>}
+                  </div>
+                  {i.type === 'webhook' && <Button size="sm" onClick={() => openEditConfig(i)}>Configure</Button>}
+                  <label className="checkbox-label">
+                    <input type="checkbox" checked={i.enabled} onChange={(e) => toggleEnabled(i.id, e.target.checked)} />
+                    {i.enabled ? 'On' : 'Off'}
+                  </label>
+                  <Button variant="danger" size="sm" onClick={() => handleDelete(i.id)}>Remove</Button>
+                  {editingConfigId === i.id && (
+                    <div className="webhook-edit-overlay">
+                      <div className="webhook-edit-box">
+                        <h3>Webhook config</h3>
+                        <label className="ui-field">URL <input className="ui-input" type="url" value={editConfig.url} onChange={(e) => setEditConfig((c) => ({ ...c, url: e.target.value }))} placeholder="https://..." /></label>
+                        <div className="webhook-events">
+                          <span>Events</span>
+                          {WEBHOOK_EVENTS.map((ev) => (
+                            <label key={ev.id} className="checkbox-label">
+                              <input type="checkbox" checked={editConfig.events.includes(ev.id)} onChange={() => toggleEditEvent(ev.id)} />
+                              {ev.label}
+                            </label>
+                          ))}
+                        </div>
+                        <label className="ui-field">Secret (optional) <input className="ui-input" type="password" value={editConfig.secret} onChange={(e) => setEditConfig((c) => ({ ...c, secret: e.target.value }))} placeholder="Leave blank or ******** to keep" autoComplete="off" /></label>
+                        <div className="webhook-edit-actions">
+                          <Button variant="primary" onClick={saveEditConfig}>Save</Button>
+                          <Button onClick={() => { setEditingConfigId(null); setEditConfig(EMPTY_EDIT); }}>Cancel</Button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                )}
-              </li>
-            ))}
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
-      </section>
+      </Card>
 
-      <section className="integrations-api">
-        <h2>API & imports</h2>
-        <p className="api-desc">All data access is auth-protected via Supabase (JWT). Use the Supabase client with your project URL and anon key; pass the user session for RLS.</p>
+      <Card as="section" title="API & imports" className="settings-card">
+        <p className="settings-desc">All data access is auth-protected via Supabase (JWT). Use the Supabase client with your project URL and anon key; pass the user session for RLS.</p>
         <ul className="api-bullets">
           <li><strong>Object CRUD:</strong> <code>knowledge_objects</code> table (insert, select, update, delete).</li>
           <li><strong>Search:</strong> RPC <code>search_knowledge_objects</code> (query, filters, pagination).</li>
           <li><strong>Export:</strong> Build TXT/MD in the app or replicate the export logic client-side.</li>
         </ul>
-      </section>
-    </Page>
+      </Card>
+    </div>
   );
 }
