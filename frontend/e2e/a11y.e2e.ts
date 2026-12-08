@@ -155,17 +155,6 @@ const OVERLAYS: Array<{ label: string; mobile: boolean; desktop: boolean; open: 
       await shown(page.getByRole('dialog', { name: 'Keyboard shortcuts' }));
     },
   },
-  {
-    label: 'navigation drawer',
-    mobile: true,
-    desktop: false, // the menu button is the mobile header's
-    open: async (page) => {
-      const menu = page.getByRole('button', { name: 'Open menu' });
-      await menu.click();
-      await expect(menu).toHaveAttribute('aria-expanded', 'true');
-      await shown(page.getByRole('navigation', { name: 'Main navigation' }));
-    },
-  },
 ];
 
 test('overlays open, both themes', async ({ page, isMobile }) => {

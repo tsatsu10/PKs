@@ -248,7 +248,20 @@
 
 .home-hero-import { color: var(--pks-text-secondary); }
 
+/* The You avatar (≤ 768 px) shares the greeting's row. */
+.home-you {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--pks-size-touch-target);
+  min-height: var(--pks-size-touch-target);
+  border-radius: var(--pks-radius-full);
+  text-decoration: none;
+}
+
 @media (max-width: 768px) {
+  .home .ui-page-actions { display: contents; }
+  .home .ui-page-title { flex: 1 1 0; }
   .home-widgets,
   .home-columns,
   .home-first-run { grid-template-columns: minmax(0, 1fr); }

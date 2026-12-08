@@ -37,6 +37,8 @@ export const SCREENS: Screen[] = [
   { name: 'prompts', path: '/prompts', user: 'seeded' },
   { name: 'templates', path: '/templates', user: 'seeded' },
   { name: 'trash', path: '/trash', user: 'seeded' },
+  // The You hub is mobile; desktop redirects it to /settings/profile.
+  { name: 'you', path: '/you', user: 'seeded' },
 ];
 
 const VIEWPORTS = [

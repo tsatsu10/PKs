@@ -47,6 +47,23 @@ describe('resolveRouteMeta', () => {
     for (const p of ['/settings/ai', '/search', '/objects/new', '/trash']) expect(resolveRouteMeta(p).mobileChrome).toBe('none');
   });
 
+  it('/you is a pushed page with no tabs', () => {
+    expect(resolveRouteMeta('/you')).toMatchObject({ crumbs: [{ label: 'You' }], mobileChrome: 'none' });
+  });
+
+  it('names the mobile back pill: tab roots have none; You hub pages go back to You', () => {
+    const back = (p: string) => resolveRouteMeta(p).mobileBack ?? null;
+    const HOME = { label: 'Home', to: '/' };
+    const YOU = { label: 'You', to: '/you' };
+    const OBJECTS = { label: 'All objects', to: '/objects' };
+    for (const p of ['/', '/objects', '/today', '/notifications']) expect(back(p)).toBeNull();
+    for (const p of ['/you', '/search', '/quick']) expect(back(p)).toEqual(HOME);
+    for (const p of ['/objects/new', '/objects/abc']) expect(back(p)).toEqual(OBJECTS);
+    for (const p of ['/snippets', '/prompts', '/templates', '/trash', '/settings']) expect(back(p)).toEqual(YOU);
+    // Settings sections keep SettingsLayout's own "Settings" link back to the section list.
+    for (const p of ['/settings/ai', '/settings/data/import', '/nope']) expect(back(p)).toBeNull();
+  });
+
   it('has no crumbs for an unknown path', () => {
     expect(resolveRouteMeta('/nope/deeper')).toEqual({ crumbs: [], mobileChrome: 'none' });
   });

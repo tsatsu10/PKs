@@ -58,7 +58,7 @@ function SidebarLink({ item, collapsed }: { item: NavConfigItem; collapsed: bool
 
 /**
  * The app sidebar: logo, Capture, the primary items, pinned views, the Library group, and the
- * account menu. The mobile drawer reuses it until the mobile shell (Task 19).
+ * account menu. Desktop only: at ≤ 768 px the tab bar, capture bar and You hub stand in for it.
  */
 export default function Sidebar({ collapsed = false, onToggleCollapsed, onOpenShortcuts, pinnedViews }: SidebarProps) {
   const navigate = useNavigate();

@@ -157,8 +157,19 @@ describe('mobile shell', () => {
     const html = readFileSync(join(SRC, '..', 'index.html'), 'utf8');
     expect(html).toMatch(/<meta name="viewport"[^>]*viewport-fit=cover/);
   });
-  it('sets --mobile-nav-offset on small screens', () => {
-    const layout = readFileSync(join(SRC, 'features', 'shell', 'AppLayout.css'), 'utf8');
-    expect(layout).toMatch(/@media \(max-width: 768px\)[\s\S]*--mobile-nav-offset:\s*calc\(56px \+ env\(safe-area-inset-bottom/);
+  const layout = readFileSync(join(SRC, 'features', 'shell', 'AppLayout.css'), 'utf8');
+  const mobile = layout.slice(layout.indexOf('@media (max-width: 768px)'));
+  it('sets --mobile-nav-offset on small screens: the safe area, plus the two bars with tabs', () => {
+    const values = [...mobile.matchAll(/--mobile-nav-offset:\s*([^;]+);/g)].map((m) => m[1]);
+    expect(values).toHaveLength(2);
+    for (const v of values) expect(v).toContain('env(safe-area-inset-bottom');
+    expect(values.some((v) => /^calc\(154px \+ env\(safe-area-inset-bottom/.test(v))).toBe(true);
+  });
+  it("a list page's main reserves the offset at the bottom", () => {
+    const rule = mobile.match(/\.app-layout-main\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/padding-bottom:[^;]*var\(--mobile-nav-offset\)/);
+  });
+  it('the bottom bars sit above the safe area', () => {
+    expect(mobile).toMatch(/\.mobile-tabbar-row\s*\{[^}]*bottom:\s*max\(16px, env\(safe-area-inset-bottom/);
   });
 });

@@ -1,0 +1,41 @@
+import { describe, it, expect, afterEach } from 'vitest';
+import { act, renderHook } from '@testing-library/react';
+import { stubVisualViewport } from '../../test/visualViewport';
+import { useKeyboardOpen } from './useKeyboardOpen';
+
+let viewport: ReturnType<typeof stubVisualViewport> | null = null;
+afterEach(() => {
+  viewport?.restore();
+  viewport = null;
+});
+
+describe('useKeyboardOpen', () => {
+  it('is false when the visual viewport fills the window', () => {
+    viewport = stubVisualViewport(812, 812);
+    expect(renderHook(() => useKeyboardOpen()).result.current).toBe(false);
+  });
+
+  it('is true when the visual viewport is more than 150 px shorter (an on-screen keyboard)', () => {
+    viewport = stubVisualViewport(400, 812);
+    expect(renderHook(() => useKeyboardOpen()).result.current).toBe(true);
+  });
+
+  it('is false at exactly 150 px shorter', () => {
+    viewport = stubVisualViewport(662, 812);
+    expect(renderHook(() => useKeyboardOpen()).result.current).toBe(false);
+  });
+
+  it('follows the viewport as the keyboard opens and closes', () => {
+    viewport = stubVisualViewport(812, 812);
+    const { result } = renderHook(() => useKeyboardOpen());
+    act(() => viewport!.resize(400));
+    expect(result.current).toBe(true);
+    act(() => viewport!.resize(812));
+    expect(result.current).toBe(false);
+  });
+
+  it('is false without the visualViewport API', () => {
+    expect(window.visualViewport ?? null).toBeNull();
+    expect(renderHook(() => useKeyboardOpen()).result.current).toBe(false);
+  });
+});

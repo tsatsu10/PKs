@@ -33,6 +33,7 @@ const PasteBin = lazy(() => import('./pages/PasteBin'));
 const Journal = lazy(() => import('./pages/Journal'));
 const Search = lazy(() => import('./pages/Search'));
 const Trash = lazy(() => import('./pages/Trash'));
+const YouHub = lazy(() => import('./features/shell/YouHub'));
 const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
@@ -95,6 +96,7 @@ export const protectedChildRoutes = [
   { path: '/notifications', element: withErrorBoundary(<Notifications />) },
   { path: '/search', element: withErrorBoundary(<Search />) },
   { path: '/trash', element: withErrorBoundary(<Trash />) },
+  { path: '/you', element: withErrorBoundary(<YouHub />) },
   { path: '/settings/*', element: withErrorBoundary(<SettingsLayout />) },
   ...Object.entries(LEGACY_REDIRECTS).map(([from, to]) => ({ path: from, element: <LegacyRedirect to={to} /> })),
 ];

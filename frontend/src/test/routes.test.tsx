@@ -25,6 +25,7 @@ vi.mock('../pages/PasteBin', () => stub('Paste bin'));
 vi.mock('../pages/Journal', () => stub('Journal'));
 vi.mock('../pages/Search', () => stub('Search objects'));
 vi.mock('../pages/Trash', () => stub('Trash'));
+vi.mock('../features/shell/YouHub', () => stub('You'));
 // Settings: the real layout (one "Settings" h1 and the sub-nav); each section is a stub h2.
 const section = (name: string) => ({ default: () => <h2>{name}</h2> });
 vi.mock('../features/settings/sections/ProfileSection', () => section('Profile'));
@@ -112,6 +113,12 @@ describe('new routes', () => {
     expect(await screen.findByRole('heading', { level: 2, name: heading })).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Settings']);
     expect(screen.getByTestId('where').textContent).toBe(path);
+  });
+
+  it('/you renders the You hub', async () => {
+    renderAt('/you');
+    expect(await screen.findByRole('heading', { name: 'You' })).toBeInTheDocument();
+    expect(screen.getByTestId('where').textContent).toBe('/you');
   });
 
   it('/settings goes to the Profile section on desktop', async () => {

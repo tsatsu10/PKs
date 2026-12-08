@@ -5,9 +5,9 @@ import Page from '../../components/ui/Page';
 import NavItem from '../../components/ui/NavItem';
 import ErrorBoundary from '../../components/ErrorBoundary';
 import { SkeletonList } from '../../components/Skeleton';
-import { NAV_ICONS, type NavIconKey } from '../../constants/icons';
+import { NAV_ICONS } from '../../constants/icons';
 import { useIsMobile } from '../../breakpoints';
-import { SETTINGS_SECTIONS } from '../shell/routeMeta';
+import { SETTINGS_SECTIONS, SETTINGS_SECTION_ICONS } from '../shell/routeMeta';
 import './SettingsLayout.css';
 
 const ProfileSection = lazy(() => import('./sections/ProfileSection'));
@@ -19,16 +19,6 @@ const ActivitySection = lazy(() => import('./sections/ActivitySection'));
 const DataSection = lazy(() => import('./sections/DataSection'));
 const ImportWizardSection = lazy(() => import('./sections/ImportWizardSection'));
 
-const SECTION_ICONS: Record<string, NavIconKey> = {
-  profile: 'profile',
-  appearance: 'appearance',
-  'domains-tags': 'domainsTags',
-  ai: 'ai',
-  integrations: 'integrations',
-  activity: 'activity',
-  data: 'data',
-};
-
 const PROFILE = '/settings/profile';
 
 /** The 7 sections in order. A deeper path (/settings/data/import) keeps its section current. */
@@ -38,7 +28,7 @@ function SettingsNav() {
       <ul className="settings-nav-list">
         {Object.entries(SETTINGS_SECTIONS).map(([slug, label]) => (
           <li key={slug}>
-            <NavItem to={`/settings/${slug}`} label={label} icon={NAV_ICONS[SECTION_ICONS[slug]]} />
+            <NavItem to={`/settings/${slug}`} label={label} icon={NAV_ICONS[SETTINGS_SECTION_ICONS[slug]]} />
           </li>
         ))}
       </ul>

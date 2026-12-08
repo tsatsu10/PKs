@@ -12,7 +12,7 @@
   --dur-fast: 160ms;
   --dur-base: 220ms;
   --dur-slow: 420ms;
-  /* Height of the fixed mobile bottom nav; 0 on desktop, set in features/shell/AppLayout.css. */
+  /* Room the mobile bottom bars and safe area take; 0 on desktop, set in features/shell/AppLayout.css. */
   --mobile-nav-offset: 0px;
 
   color: var(--pks-text-primary);
