@@ -55,6 +55,9 @@ export default function IntegrationsSection() {
   const [adding, setAdding] = useState(false);
   const [editingConfigId, setEditingConfigId] = useState<string | null>(null);
   const [editConfig, setEditConfig] = useState<EditConfig>(EMPTY_EDIT);
+  const [savingEdit, setSavingEdit] = useState(false);
+  /** Webhooks whose enabled update is running: their switch stays off until the list has refetched. */
+  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set());
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   async function handleAdd(e: FormEvent) {
@@ -120,8 +123,9 @@ export default function IntegrationsSection() {
       setError('Webhook URL is required');
       return;
     }
-    if (!user) return;
+    if (!user || savingEdit) return;
     setError('');
+    setSavingEdit(true);
     try {
       const item = list.find((i) => i.id === editingConfigId);
       const secretTouched = editConfig.secret !== '********';
@@ -144,12 +148,15 @@ export default function IntegrationsSection() {
       closeEdit();
     } catch (err) {
       setError(notifyError(err, 'Failed to update webhook config'));
+    } finally {
+      setSavingEdit(false);
     }
   }
 
   async function toggleEnabled(id: string, enabled: boolean) {
-    if (!user) return;
+    if (!user || busyIds.has(id)) return;
     setError('');
+    setBusyIds((s) => new Set(s).add(id));
     try {
       const { error: err } = await supabase
         .from('integrations')
@@ -160,6 +167,12 @@ export default function IntegrationsSection() {
       await invalidateIntegrations(queryClient);
     } catch (err) {
       setError(notifyError(err, 'Failed to update'));
+    } finally {
+      setBusyIds((s) => {
+        const next = new Set(s);
+        next.delete(id);
+        return next;
+      });
     }
   }
 
@@ -224,7 +237,7 @@ export default function IntegrationsSection() {
                   <span className="webhook-meta">{i.type === 'webhook' ? (events.length ? events.join(', ') : 'No events') : i.type}</span>
                   {c.url && <span className="webhook-meta">{i.name}</span>}
                 </div>
-                <Switch checked={i.enabled} onChange={(next) => toggleEnabled(i.id, next)} label={`Send events to ${i.name}`} labelHidden stateLabel />
+                <Switch checked={i.enabled} onChange={(next) => toggleEnabled(i.id, next)} label={`Send events to ${i.name}`} labelHidden stateLabel disabled={busyIds.has(i.id)} />
                 <Menu
                   align="end"
                   trigger={(p) => <IconButton {...p} label={`More actions for ${title}`} icon={Ellipsis} iconSize={16} />}
@@ -273,7 +286,7 @@ export default function IntegrationsSection() {
         footer={
           <>
             <Button onClick={closeEdit}>Cancel</Button>
-            <Button type="submit" form={editFormId} variant="primary">Save</Button>
+            <Button type="submit" form={editFormId} variant="primary" disabled={savingEdit}>{savingEdit ? 'Saving…' : 'Save'}</Button>
           </>
         }
       >

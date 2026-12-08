@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import Checkbox from './Checkbox';
 
 describe('Checkbox', () => {
@@ -10,5 +12,22 @@ describe('Checkbox', () => {
     expect(box.indeterminate).toBe(true);
     fireEvent.click(box);
     expect(onChange).toHaveBeenCalledWith(true);
+  });
+
+  it('a hidden-label checkbox is a 44 px hit area on mobile and touch', () => {
+    render(<Checkbox checked={false} onChange={() => {}} label="Select row" labelHidden />);
+    const label = screen.getByRole('checkbox', { name: 'Select row' }).closest('label');
+    expect(label).toHaveClass('ui-check', 'ui-check--bare');
+    // jsdom applies no CSS: check the rule.
+    const css = readFileSync(join(__dirname, 'Checkbox.css'), 'utf8');
+    const block = css.match(/@media \(max-width: 768px\), \(pointer: coarse\) \{([\s\S]*?)\n\}/)?.[1] ?? '';
+    const rule = block.match(/\.ui-check--bare\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/min-width:\s*var\(--pks-size-touch-target\)/);
+    expect(rule).toMatch(/min-height:\s*var\(--pks-size-touch-target\)/);
+  });
+
+  it('a visible-label checkbox has no bare modifier', () => {
+    render(<Checkbox checked={false} onChange={() => {}} label="All" />);
+    expect(screen.getByRole('checkbox', { name: 'All' }).closest('label')).not.toHaveClass('ui-check--bare');
   });
 });

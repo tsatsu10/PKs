@@ -87,6 +87,20 @@ describe('DomainsTagsSection', () => {
     });
   });
 
+  it('a failed unlink shows the error and keeps the domain', async () => {
+    sb.current!.respond = (call) => {
+      if (call.table === 'knowledge_object_domains') return { data: null, error: { code: '42501', message: 'denied' } };
+      return { data: call.table === 'domains' ? DOMAINS : call.table === 'tags' ? TAGS : [], error: null };
+    };
+    renderSection();
+    await within(domainsCard()).findByText('Work');
+    fireEvent.click(within(domainsCard()).getByRole('button', { name: 'Delete domain Work' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete “Work”?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete domain' }));
+    expect(await screen.findByText(/^Permission denied\./)).toHaveAttribute('role', 'alert');
+    expect(sb.current!.calls.some((c) => c.table === 'domains' && c.ops.some(([m]) => m === 'delete'))).toBe(false);
+  });
+
   it('filtering tags narrows the chips', async () => {
     renderSection();
     await within(tagsCard()).findByText('#search');

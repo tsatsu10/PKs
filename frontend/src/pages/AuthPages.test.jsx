@@ -1,4 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -43,5 +46,15 @@ describe('auth pages use the large primitives', () => {
     renderAt(<ResetPassword />);
     await screen.findByLabelText('New password');
     expectLargeControls(['New password', 'Confirm password'], 'Save and sign in');
+  });
+});
+
+describe('auth brand panel', () => {
+  it('the chips shrink to fit the column instead of being clipped (about 900 to 1330 px)', () => {
+    // jsdom applies no CSS: check the rule.
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'Auth.css'), 'utf8');
+    const rule = css.match(/\.auth-brand-chip\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/flex:\s*1 1 10rem/);
+    expect(rule).toMatch(/min-width:\s*0/);
   });
 });

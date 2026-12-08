@@ -118,7 +118,8 @@ export default function DomainsTagsSection() {
     setError('');
     setDeleting(true);
     try {
-      await supabase.from(LINK_TABLE[kind]).delete().eq(LINK_COLUMN[kind], entity.id);
+      const { error: linkErr } = await supabase.from(LINK_TABLE[kind]).delete().eq(LINK_COLUMN[kind], entity.id);
+      if (linkErr) throw linkErr;
       const { error: err } = await supabase.from(kind).delete().eq('id', entity.id).eq('user_id', user.id);
       if (err) throw err;
       removeTaxonomyEntity(kind, entity.id, queryClient);

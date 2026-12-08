@@ -92,6 +92,18 @@ describe('ImportWizardSection', () => {
     expect(currentStep()).toHaveTextContent('Upload');
   });
 
+  it('a file that cannot be read stays on Upload with an error', async () => {
+    const { container } = renderSection();
+    fireEvent.click(screen.getByRole('radio', { name: 'Markdown' }));
+    fireEvent.click(next());
+    const file = new File(['## A\nB'], 'notes.md', { type: 'text/markdown' });
+    Object.defineProperty(file, 'text', { value: () => Promise.reject(new DOMException('gone', 'NotReadableError')) });
+    fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
+    fireEvent.click(next());
+    expect(await screen.findByText('Could not read the file')).toHaveAttribute('role', 'alert');
+    expect(currentStep()).toHaveTextContent('Upload');
+  });
+
   it('Back keeps the content', async () => {
     await toPreview();
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));

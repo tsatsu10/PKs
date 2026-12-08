@@ -101,7 +101,7 @@ export default function PromptBank() {
     if (!t?.prompt_text) return;
     try {
       await navigator.clipboard.writeText(t.prompt_text);
-      addToast('success', 'Prompt copied to clipboard');
+      addToast('success', 'Copied');
     } catch {
       addToast('error', 'Could not copy');
     }

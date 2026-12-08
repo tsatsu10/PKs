@@ -134,8 +134,13 @@ export default function ImportWizardSection() {
   async function toPreview() {
     let parsed: ImportItem[] = [];
     if (file) {
-      const raw = await file.text();
-      parsed = mode === 'csv' ? parseCSV(raw) : parseMarkdown(raw);
+      try {
+        const raw = await file.text();
+        parsed = mode === 'csv' ? parseCSV(raw) : parseMarkdown(raw);
+      } catch (e) {
+        setError(getErrorMessage(e, 'Could not read the file'));
+        return;
+      }
     } else if (text.trim()) {
       parsed = mode === 'csv' ? parseCSV(text) : parseMarkdown(text);
     }

@@ -1,4 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
@@ -182,5 +185,20 @@ describe('Today (/today)', () => {
     expect(within(jan).getAllByRole('button')[0]).toHaveAccessibleName('Fri 1 January');
     fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
     expect(screen.getByRole('group', { name: 'Calendar for December 2026' })).toBeInTheDocument();
+  });
+});
+
+describe('Today side card on mobile', () => {
+  it('its links are 44 px tall, and the list links keep their ellipsis', () => {
+    // jsdom applies no CSS: check the rules in the 768 px block.
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'Journal.css'), 'utf8');
+    const mobile = css.match(/@media \(max-width: 768px\) \{([\s\S]*?)\n\}/)?.[1] ?? '';
+    const listLink = mobile.match(/\.today-side-list a\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(listLink).toMatch(/line-height:\s*var\(--pks-size-touch-target\)/);
+    expect(listLink).not.toMatch(/display:\s*(inline-)?flex/);
+    const more = mobile.match(/\.today-side-more a\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(more).toMatch(/display:\s*inline-flex/);
+    expect(more).toMatch(/align-items:\s*center/);
+    expect(more).toMatch(/min-height:\s*var\(--pks-size-touch-target\)/);
   });
 });

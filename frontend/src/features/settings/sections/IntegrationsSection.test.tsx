@@ -75,6 +75,50 @@ describe('IntegrationsSection', () => {
     expect(within(li).getByRole('switch', { name: 'Send events to Zapier' })).toHaveAttribute('aria-checked', 'false');
   });
 
+  /** Holds every integrations update until `release()`; other calls answer as usual. */
+  function holdUpdates() {
+    const respond = sb.current!.respond;
+    let release = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    sb.current!.respond = (call) => {
+      if (!call.ops.some(([m]) => m === 'update')) return respond(call);
+      return gate.then(() => respond(call)) as unknown as ReturnType<typeof respond>;
+    };
+    return () => release();
+  }
+  const updates = () => sb.current!.calls.filter((c) => c.table === 'integrations' && c.ops.some(([m]) => m === 'update'));
+
+  it('the switch is disabled while its update runs, so a second tap sends nothing', async () => {
+    renderSection();
+    const li = await card();
+    const release = holdUpdates();
+    const sw = within(li).getByRole('switch', { name: 'Send events to Zapier' });
+    fireEvent.click(sw);
+    await waitFor(() => expect(sw).toBeDisabled());
+    fireEvent.click(sw);
+    expect(updates()).toHaveLength(1);
+    release();
+    expect(await within(li).findByText('Off')).toBeInTheDocument();
+    await waitFor(() => expect(within(li).getByRole('switch', { name: 'Send events to Zapier' })).toBeEnabled());
+    expect(updates()).toHaveLength(1);
+  });
+
+  it('Edit webhook Save is disabled while saving', async () => {
+    renderSection();
+    const li = await card();
+    fireEvent.click(within(li).getByRole('button', { name: 'More actions for https://hooks.zapier.com/pks' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit webhook' });
+    const release = holdUpdates();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    const saving = await within(dialog).findByRole('button', { name: 'Saving…' });
+    expect(saving).toBeDisabled();
+    fireEvent.click(saving);
+    expect(updates()).toHaveLength(1);
+    release();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit webhook' })).toBeNull());
+  });
+
   it('"Add webhook" opens the form in a dialog and inserts the webhook', async () => {
     renderSection();
     await card();

@@ -104,6 +104,13 @@ describe('PromptBank', () => {
     expect(within(editor).getByLabelText('Name')).toHaveValue('Executive summary');
   });
 
+  it('Copy prompt says "Copied", as Snippets does', async () => {
+    renderPage();
+    const row = screen.getByRole('button', { name: /^Executive summary/ }).closest('li');
+    fireEvent.click(within(row).getByRole('button', { name: 'Copy prompt' }));
+    expect(await screen.findByText('Copied')).toBeInTheDocument();
+  });
+
   it('asks before discarding edits', () => {
     renderPage();
     openFirst();

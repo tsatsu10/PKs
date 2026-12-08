@@ -400,7 +400,6 @@
   background: var(--pks-border-divider);
 }
 
-
 .import-steps [aria-current="step"] { color: var(--pks-text-primary); }
 
 .import-step-mark {

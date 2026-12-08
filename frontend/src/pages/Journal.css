@@ -79,4 +79,7 @@
   .today-date { font-size: var(--pks-text-size-title-lg); }
   .today-day { min-height: 64px; }
   .today-side-list li { align-items: center; min-height: var(--pks-size-touch-target); }
+  /* A flex item, so already a block: a 44 px line keeps its ellipsis (a flex container would lose it). */
+  .today-side-list a { line-height: var(--pks-size-touch-target); }
+  .today-side-more a { display: inline-flex; align-items: center; min-height: var(--pks-size-touch-target); }
 }
