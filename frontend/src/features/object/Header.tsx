@@ -7,7 +7,7 @@ import { ariaKeyshortcuts } from '../../lib/keyboardMap';
 import TypeMark from '../../components/TypeMark';
 import { useSetCrumb } from '../shell/CrumbContext';
 import type { useObjectActions } from './hooks/useObjectActions';
-import { EXPORT_FORMATS, type ExportFormat } from './hooks/useObjectExport';
+import { EXPORT_FORMATS, type ExportFormat } from './exportFormats';
 import type { PanelId } from './SidePanel';
 import type { ObjectRow } from './types';
 

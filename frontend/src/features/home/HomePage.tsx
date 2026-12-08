@@ -36,7 +36,8 @@ export default function HomePage() {
   const firstName = (user?.displayName ?? '').trim().split(/\s+/)[0];
   // At ≤ 768 px there is no sidebar: the avatar opens the You hub (M02).
   const you = useIsMobile() ? (
-    <Link to="/you" className="home-you" aria-label="You">
+    <Link to="/you" className="home-you">
+      <span className="ui-visually-hidden">You</span>
       <Avatar name={accountName(user)} email={user?.email} size={40} />
     </Link>
   ) : null;

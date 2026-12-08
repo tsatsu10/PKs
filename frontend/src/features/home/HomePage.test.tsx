@@ -250,7 +250,9 @@ describe('HomePage', () => {
     unmount();
     stubMatchMedia((q) => q.includes('max-width: 768px'));
     const normal = mount();
-    expect(screen.getByRole('link', { name: 'You' })).toHaveAttribute('href', '/you');
+    const link = screen.getByRole('link', { name: 'You' });
+    expect(link).toHaveAttribute('href', '/you');
+    expect(link).not.toHaveAttribute('aria-label');
     normal.unmount();
     h.q.stats = ok({ total: 0 });
     mount();

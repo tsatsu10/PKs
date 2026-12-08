@@ -3,7 +3,8 @@ import Checkbox from '../../components/ui/Checkbox';
 import Dialog from '../../components/ui/Dialog';
 import Field from '../../components/ui/Field';
 import Select from '../../components/ui/Select';
-import type { useObjectExport, ExportFormat } from './hooks/useObjectExport';
+import type { useObjectExport } from './hooks/useObjectExport';
+import type { ExportFormat } from './exportFormats';
 import type { ExportInclude } from './types';
 
 const INCLUDE_KEYS: Array<keyof ExportInclude> = ['content', 'summary', 'key_points', 'tags', 'domains', 'links'];

@@ -11,14 +11,8 @@ import { deliverWebhookEvent } from '../../../lib/webhooks';
 import { getErrorMessage } from '../../../lib/errors';
 import { useToast } from '../../../components/ui/Toaster';
 import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from '../../../constants';
+import type { ExportFormat } from '../exportFormats';
 import type { ObjectRow, Named, OutgoingLink, IncomingLink, ExportInclude, SetError } from '../types';
-
-export type ExportFormat = 'txt' | 'md' | 'html' | 'json' | 'docx' | 'pdf';
-
-/** The formats with their labels, in menu order: the Export menu and the phone's Files & export sheet. */
-export const EXPORT_FORMATS: Array<[ExportFormat, string]> = [
-  ['md', 'Markdown'], ['html', 'HTML'], ['pdf', 'PDF (print)'], ['docx', 'Word'], ['json', 'JSON'], ['txt', 'Text'],
-];
 
 type Options = {
   object: ObjectRow | null;

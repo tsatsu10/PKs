@@ -7,7 +7,8 @@ import Select from '../../../components/ui/Select';
 import Sheet from '../../../components/ui/Sheet';
 import { PANELS, PanelSection, type PanelId } from '../SidePanel';
 import type { LinkSide } from '../Links';
-import { EXPORT_FORMATS, type ExportFormat, type useObjectExport } from '../hooks/useObjectExport';
+import { EXPORT_FORMATS, type ExportFormat } from '../exportFormats';
+import type { useObjectExport } from '../hooks/useObjectExport';
 
 const FORMAT_LABELS = Object.fromEntries(EXPORT_FORMATS) as Record<ExportFormat, string>;
 const SIDES = [{ value: 'out', label: 'Links out' }, { value: 'in', label: 'Backlinks' }];
