@@ -109,8 +109,9 @@ export function useRunPrompt({ object, userId, promptTemplates, setPromptRuns, s
     }, { replace: true });
   }, [runPromptFromUrl, object, promptTemplates, setSearchParams]);
 
+  /** Opens the panel fresh. Already open, it does nothing, so unsaved output is never reset. */
   function openRunPanel() {
-    if (!object) return;
+    if (!object || showRunPanel) return;
     setError('');
     setShowRunPanel(true);
     setRunOutput('');
@@ -124,6 +125,7 @@ export function useRunPrompt({ object, userId, promptTemplates, setPromptRuns, s
   }
 
   function closeRunPanel() {
+    setError('');
     setShowRunPanel(false);
     setRunOutput('');
     setNotices(NO_NOTICES);

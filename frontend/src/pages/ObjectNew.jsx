@@ -322,7 +322,11 @@ export default function ObjectNew() {
       <div className="object-editor">
         {error && <div className="ui-page-error" role="alert">{error}</div>}
         {templateFields.length > 0 ? (
-          <div className="object-new-fields">{templateBody}</div>
+          <div className="object-new-fields">
+            {/* The template's title field is one of its fields, so the page heading names the template. */}
+            <h1 className="object-title">{selectedTemplate.name}</h1>
+            {templateBody}
+          </div>
         ) : (
           <>
             <div className="object-fields">
@@ -363,7 +367,7 @@ export default function ObjectNew() {
           </>
         )}
       </div>
-      <aside className="object-side" aria-label="Properties">
+      <aside className="object-side" aria-label="Details">
         <SidePanel actions={actions} tabs={[{ id: 'properties', label: 'Properties', panel: properties }]} />
       </aside>
     </form>

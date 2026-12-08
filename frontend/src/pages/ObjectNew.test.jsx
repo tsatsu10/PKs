@@ -159,9 +159,11 @@ describe('ObjectNew form (A6, M10, A11)', () => {
     renderNew();
     const title = screen.getByRole('textbox', { name: 'Title' });
     expect(title).toHaveClass('notion-title-input');
-    expect(screen.getByRole('heading', { level: 1 })).toContainElement(title);
+    expect(screen.getAllByRole('heading', { level: 1 })).toEqual([title.closest('h1')]);
     expect(screen.getByLabelText('Body')).toBeInTheDocument();
-    const side = screen.getByRole('complementary', { name: 'Properties' });
+    // Named as on the object page: a "Details" panel whose one tab is Properties.
+    const side = screen.getByRole('complementary', { name: 'Details' });
+    expect(within(side).getByRole('tablist', { name: 'Details' })).toBeInTheDocument();
     expect(within(side).getByRole('tab', { name: 'Properties' })).toHaveAttribute('aria-selected', 'true');
     const panel = within(side).getByRole('tabpanel', { name: 'Properties' });
     for (const label of ['Type', 'Template', 'Status', 'Source']) expect(within(panel).getByLabelText(label)).toBeInTheDocument();
@@ -179,6 +181,7 @@ describe('ObjectNew form (A6, M10, A11)', () => {
     renderNew(undefined, '/objects/new?template=tpl1');
     expect(await screen.findByLabelText('Meeting (required)')).toBeInTheDocument();
     expect(screen.getByLabelText('Template')).toHaveValue('tpl1');
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Meeting notes']);
     expect(screen.getByLabelText('Agenda').tagName).toBe('TEXTAREA');
     expect(screen.queryByRole('textbox', { name: 'Title' })).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Meeting (required)'), { target: { value: 'Standup' } });

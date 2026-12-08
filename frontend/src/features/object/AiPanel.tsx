@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, type RefObject } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Link } from 'react-router-dom';
 import { Sparkles, X } from 'lucide-react';
 import Badge from '../../components/ui/Badge';
@@ -21,10 +21,10 @@ type Run = ReturnType<typeof useRunPrompt>;
 const SOURCES = [{ value: 'bank', label: 'Prompt Bank' }, { value: 'custom', label: 'Custom prompt' }];
 
 /**
- * The Synthesize call to action: pick a Prompt Bank template to run on this object. It was a
- * strip in the read view; it now lives in the AI panel, where Run sends it.
+ * The Prompt Bank template select, with "Edit before running" once one is picked. (It also stands
+ * in for the read view's old Synthesize strip, which picked a template and opened this panel.)
  */
-function SynthesizeCta({ run, promptTemplates }: { run: Run; promptTemplates: PromptTemplate[] }) {
+function TemplatePicker({ run, promptTemplates }: { run: Run; promptTemplates: PromptTemplate[] }) {
   const { runTemplateId, setRunTemplateId, runPromptEditFromBank, setRunPromptEditFromBank, setRunPromptText, applicableTemplates } = run;
   return (
     <div className="object-ai-row">
@@ -58,13 +58,15 @@ type PanelProps = {
   error: string;
   /** "Run prompt": focus goes back to it when the panel closes. */
   returnFocusRef?: RefObject<HTMLElement | null>;
+  /** The "Run a prompt" heading, for the page to focus (the drawer's initial focus, Run prompt again). */
+  headingRef?: RefObject<HTMLHeadingElement | null>;
 };
 
 /**
  * The side panel's AI mode (board 14): source, template, prompt, provider and model, Run, then the
  * output in an AI-written card. Nothing streams: the run returns one answer.
  */
-export function RunPromptPanel({ object, run, promptTemplates, error, returnFocusRef }: PanelProps) {
+export function RunPromptPanel({ object, run, promptTemplates, error, returnFocusRef, headingRef: givenHeadingRef }: PanelProps) {
   const {
     runPromptSource, setRunPromptSource, runTemplateId, setRunTemplateId, runPromptText, setRunPromptText,
     runPromptEditFromBank, setRunPromptEditFromBank, aiProviders, runAiProviderId, setRunAiProviderId,
@@ -73,7 +75,11 @@ export function RunPromptPanel({ object, run, promptTemplates, error, returnFocu
     requestCloseRunPanel, confirmDiscard, discardAndClose, keepEditing, notices,
   } = run;
   const headingId = useId();
-  const headingRef = useRef<HTMLHeadingElement>(null);
+  const ownHeadingRef = useRef<HTMLHeadingElement>(null);
+  const headingRef = givenHeadingRef ?? ownHeadingRef;
+  // Once a run has answered, the output stays, even emptied, so it can be retyped.
+  const [hasOutput, setHasOutput] = useState(false);
+  if (runOutput !== '' && !hasOutput) setHasOutput(true);
   const sectionRef = useRef<HTMLElement>(null);
   const closeRef = useRef(requestCloseRunPanel);
   const { provider } = resolveRunSelection(runAiProviderId, aiProviders);
@@ -98,7 +104,7 @@ export function RunPromptPanel({ object, run, promptTemplates, error, returnFocu
         if (!heading?.isConnected) returnTo?.current?.focus();
       });
     };
-  }, [returnFocusRef]);
+  }, [returnFocusRef, headingRef]);
 
   // Escape from inside the panel closes it (in the drawer too, which stays open). A DOM listener:
   // keys from the confirm dialog, a portal, don't reach it, so they answer the dialog only.
@@ -141,11 +147,11 @@ export function RunPromptPanel({ object, run, promptTemplates, error, returnFocu
           <Sparkles size={16} aria-hidden="true" />
           Run a prompt
         </h2>
-        <IconButton label="Close" icon={X} iconSize={16} onClick={requestCloseRunPanel} />
+        <IconButton label="Close Run a prompt" icon={X} iconSize={16} onClick={requestCloseRunPanel} />
       </div>
       <p className="object-ai-note">Running against: {objectTitle}</p>
       <SegmentedControl label="Source" size="sm" value={runPromptSource} onChange={chooseSource} options={SOURCES} />
-      {runPromptSource === 'bank' && <SynthesizeCta run={run} promptTemplates={promptTemplates} />}
+      {runPromptSource === 'bank' && <TemplatePicker run={run} promptTemplates={promptTemplates} />}
       <Field label="Prompt">
         {(ids) => (
           <Textarea
@@ -195,7 +201,7 @@ export function RunPromptPanel({ object, run, promptTemplates, error, returnFocu
       <Button variant="primary" onClick={onGenerateWithAI} loading={generatingAI}>
         {generatingAI ? 'Running…' : 'Run'}
       </Button>
-      {runOutput !== '' && (
+      {hasOutput && (
         <div className="object-ai-output">
           <Badge tone="ai">AI-written</Badge>
           <Field label="Output" labelHidden>

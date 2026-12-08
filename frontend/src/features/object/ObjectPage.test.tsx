@@ -295,9 +295,8 @@ describe('ObjectPage', { timeout: 15_000 }, () => {
     await act(() => vi.advanceTimersByTimeAsync(800));
     vi.useRealTimers();
     expect(await screen.findByText('This object changed somewhere else. Nothing has been overwritten.')).toBeInTheDocument();
-    Element.prototype.scrollIntoView = vi.fn(); // jsdom has none; "View their version" scrolls to the list
-    fireEvent.click(screen.getByRole('button', { name: 'View their version' }));
-    expect(screen.getByRole('tab', { name: 'History', selected: true })).toBeInTheDocument();
+    // "View their version" (with and without the AI mode open): AiPanel.test.tsx.
+    expect(screen.getByRole('button', { name: 'Keep mine' })).toBeInTheDocument();
   });
 
   it('a legacy session draft is adopted', async () => {

@@ -108,14 +108,23 @@ export default function ObjectPage() {
   const taxonomy = useTaxonomyActions({ object, allDomains, allTags, setError });
   const links = useLinks({ object, userId, otherObjects, setError });
   const attachments = useAttachments({ object, userId, setError });
-  const shares = useShares({ object, userId, setError });
-  const run = useRunPrompt({ object, userId, promptTemplates, setPromptRuns, setError });
+  // Share and the AI panel show their own errors, once each, where they happened.
+  const [shareError, setShareError] = useState('');
+  const [runError, setRunError] = useState('');
+  const shares = useShares({ object, userId, setError: setShareError });
+  const run = useRunPrompt({ object, userId, promptTemplates, setPromptRuns, setError: setRunError });
   const exportState = useObjectExport({ object, userId, objectDomains, objectTags, outgoingLinks, incomingLinks, setError });
   const [shareOpen, setShareOpen] = useState(false);
   const runPromptRef = useRef<HTMLButtonElement>(null);
+  const aiHeadingRef = useRef<HTMLHeadingElement>(null);
 
   // The side panel: docked at 1280 px and up, a drawer below. Its tab lives in ?panel=.
   const { drawer, open: drawerOpen, setOpen: setDrawerOpen, openPanel } = useDetailsDrawer();
+  // A tab can't show under the AI mode: close it first (asking when there is output to lose).
+  const selectPanel = (panel: PanelId) => {
+    if (run.showRunPanel) run.requestCloseRunPanel();
+    openPanel(panel);
+  };
 
   const objectId = object?.id;
   const ownerId = object?.user_id;
@@ -213,23 +222,31 @@ export default function ObjectPage() {
             object={object}
             isOwner={isOwner}
             actions={actions}
-            onShare={() => { setShareOpen(true); void shares.load(); }}
-            onRunPrompt={run.openRunPanel}
+            onShare={() => { setShareError(''); setShareOpen(true); void shares.load(); }}
+            // Already open: don't start over (that would drop the output), just go to it.
+            onRunPrompt={() => (run.showRunPanel ? aiHeadingRef.current?.focus() : run.openRunPanel())}
             runPromptRef={runPromptRef}
             onExport={(format) => { void exportState.run({ format }); }}
             onMoreExport={() => exportState.setShow(true)}
-            onOpenPanel={openPanel}
+            onOpenPanel={selectPanel}
           />
         )}
         tabs={PANELS.map((p) => ({ ...p, panel: bodies[p.id] }))}
         mode={run.showRunPanel ? (
-          <RunPromptPanel object={object} run={run} promptTemplates={promptTemplates} error={error} returnFocusRef={runPromptRef} />
+          <RunPromptPanel
+            object={object}
+            run={run}
+            promptTemplates={promptTemplates}
+            error={runError}
+            returnFocusRef={runPromptRef}
+            headingRef={aiHeadingRef}
+          />
         ) : undefined}
       />
     </div>
   );
 
-  const chips = <MetaChips object={object} domains={objectDomains} tags={objectTags} onAdd={openPanel} readOnly={!canEdit} />;
+  const chips = <MetaChips object={object} domains={objectDomains} tags={objectTags} onAdd={selectPanel} readOnly={!canEdit} />;
 
   return (
     <div className="object-page">
@@ -251,7 +268,7 @@ export default function ObjectPage() {
             Couldn&apos;t create this object: {getErrorMessage(create.error)}
           </Banner>
         )}
-        {canEdit && queue && save.state.status === 'conflict' && <ConflictBar queue={queue} onViewHistory={() => openPanel('history')} />}
+        {canEdit && queue && save.state.status === 'conflict' && <ConflictBar queue={queue} onViewHistory={() => selectPanel('history')} />}
         {canEdit && (save.restored || legacy) && (
           <p className="object-restored-notice" role="status">Restored unsaved changes</p>
         )}
@@ -289,6 +306,8 @@ export default function ObjectPage() {
           open={drawerOpen || run.showRunPanel}
           onClose={() => { setDrawerOpen(false); if (run.showRunPanel) run.requestCloseRunPanel(); }}
           title="Details"
+          // Opened for the AI mode, the drawer starts on its heading.
+          initialFocusRef={run.showRunPanel ? aiHeadingRef : undefined}
           variant="drawer"
           detent="large"
           className="object-drawer"
@@ -307,7 +326,7 @@ export default function ObjectPage() {
           shares={shares}
           title={object.title.trim() || 'Untitled'}
           ownerEmail={user?.email}
-          error={error}
+          error={shareError}
         />
       )}
     </div>

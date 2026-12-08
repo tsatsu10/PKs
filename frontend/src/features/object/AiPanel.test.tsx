@@ -39,7 +39,13 @@ const RUN_ROW = { id: 'r1', created_at: '2026-12-01T00:00:00Z' };
 const TRUNCATED = 'This object is long, so only its first 50,000 characters were sent to the AI.';
 
 const has = (call: Call, m: string) => call.ops.some(([op]) => op === m);
+/** When set, the next save hits a newer revision (as in ObjectPage.test's conflict test). */
+let conflict = false;
 function respond(call: Call) {
+  if (conflict && call.table === 'knowledge_objects' && has(call, 'update')) return { data: [], error: null };
+  if (conflict && call.table === 'knowledge_objects' && call.ops.some(([m, a]) => m === 'select' && a[0] === 'revision, user_id, is_deleted')) {
+    return { data: { revision: 9, user_id: 'owner', is_deleted: false }, error: null };
+  }
   if (call.table === 'knowledge_objects' && has(call, 'maybeSingle')) return { data: OBJ, error: null };
   if (call.table === 'share_permissions' && has(call, 'maybeSingle')) return { data: null, error: null };
   if (call.table === 'prompt_templates') return { data: TEMPLATES, error: null };
@@ -47,6 +53,9 @@ function respond(call: Call) {
 }
 
 let invoke: ReturnType<typeof vi.fn>;
+// jsdom has no scrollIntoView; "View their version" scrolls the version list into view.
+const realScrollIntoView = Element.prototype.scrollIntoView;
+let scrollIntoView: ReturnType<typeof vi.fn<(arg?: boolean | ScrollIntoViewOptions) => void>>;
 function renderPage(path = '/objects/o1') {
   return render(
     <QueryClientProvider client={createTestQueryClient()}>
@@ -74,6 +83,9 @@ async function runCustom(region: HTMLElement) {
 
 beforeEach(async () => {
   await clear();
+  conflict = false;
+  scrollIntoView = vi.fn<(arg?: boolean | ScrollIntoViewOptions) => void>();
+  Element.prototype.scrollIntoView = scrollIntoView;
   stubMatchMedia(() => false);
   sb.current!.calls.length = 0;
   sb.current!.respond = respond;
@@ -81,6 +93,7 @@ beforeEach(async () => {
   (sb.current!.client as unknown as { functions: unknown }).functions = { invoke };
 });
 afterEach(() => {
+  Element.prototype.scrollIntoView = realScrollIntoView;
   vi.restoreAllMocks();
   disposeAllSaveQueues();
 });
@@ -92,7 +105,7 @@ describe('AI mode in the side panel (board 14)', { timeout: 15_000 }, () => {
     const region = await openAi();
     expect(screen.queryByRole('tablist', { name: 'Details' })).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    fireEvent.click(within(region).getByRole('button', { name: 'Close' }));
+    fireEvent.click(within(region).getByRole('button', { name: 'Close Run a prompt' }));
     expect(screen.queryByRole('region', { name: 'Run a prompt' })).not.toBeInTheDocument();
     expect(screen.getByRole('tablist', { name: 'Details' })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Run prompt' })).toHaveFocus());
@@ -131,20 +144,78 @@ describe('AI mode in the side panel (board 14)', { timeout: 15_000 }, () => {
     expect(within(banner).getByRole('link', { name: 'add your own key' })).toHaveAttribute('href', '/settings/ai');
   });
 
-  it('keeps the Custom source tab, the template select (Synthesize), Provider and AI model', async () => {
+  it('keeps the Custom source tab, the template select, Provider and AI model', async () => {
     renderPage();
     const region = await openAi();
     expect(within(region).getByRole('radio', { name: 'Prompt Bank' })).toHaveAttribute('aria-checked', 'true');
     expect(within(region).getByRole('radio', { name: 'Custom prompt' })).toBeInTheDocument();
     expect(within(region).getByLabelText('Provider').tagName).toBe('SELECT');
     expect(within(region).getByLabelText('AI model').tagName).toBe('SELECT');
-    // The Synthesize call to action's template select: picking one fills the prompt.
+    // The template select (it also stands in for the old Synthesize strip): picking one fills the prompt.
     const template = await within(region).findByLabelText('Template');
     expect(within(template).getAllByRole('option').map((o) => o.textContent)).toEqual(['Select a prompt', 'Summarize', 'Key points']);
     fireEvent.change(template, { target: { value: 'p2' } });
     await waitFor(() => expect(within(region).getByLabelText('Prompt')).toHaveValue('Second prompt text'));
     expect(within(region).getByRole('button', { name: 'Save run only' })).toBeInTheDocument();
     expect(within(region).getByRole('button', { name: 'Save as new object' })).toBeInTheDocument();
+  });
+
+  it('"Run prompt" again while open keeps the output and goes to the panel heading', async () => {
+    renderPage();
+    const region = await openAi();
+    await runCustom(region);
+    fireEvent.click(screen.getByRole('button', { name: 'Run prompt' }));
+    expect(within(region).getByLabelText('Output')).toHaveValue('The answer');
+    expect(within(region).getByRole('heading', { name: 'Run a prompt' })).toHaveFocus();
+  });
+
+  it('emptying the output keeps the Output box, so new text can be typed', async () => {
+    renderPage();
+    const region = await openAi();
+    await runCustom(region);
+    const output = within(region).getByLabelText('Output');
+    output.focus();
+    fireEvent.change(output, { target: { value: '' } });
+    expect(within(region).getByLabelText('Output')).toBe(output);
+    expect(output).toHaveFocus();
+  });
+
+  it('a failed run shows its error once, in the panel, not in the page', async () => {
+    invoke.mockResolvedValue({ data: { error: 'Model is busy' }, error: null });
+    renderPage();
+    const region = await openAi();
+    await runCustom(region);
+    expect(within(region).getByRole('alert')).toHaveTextContent('Model is busy');
+    expect(document.querySelector('.ui-page-error')).toBeNull();
+  });
+
+  it('"View their version" from the AI mode closes it and shows History', async () => {
+    conflict = true;
+    renderPage();
+    const region = await openAi();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'New' } });
+    const copy = 'This object changed somewhere else. Nothing has been overwritten.';
+    expect(await screen.findByText(copy, undefined, { timeout: 5000 })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'View their version' }));
+    expect(region).not.toBeInTheDocument();
+    const history = screen.getByRole('tab', { name: 'History', selected: true });
+    expect(screen.getByRole('tabpanel', { name: 'History' })).toBeVisible();
+    expect(history).toBeInTheDocument();
+    await act(() => new Promise<void>((r) => { requestAnimationFrame(() => r()); }));
+    expect(scrollIntoView).toHaveBeenCalled();
+  });
+
+  it('below 1280 px the AI mode opens the drawer on its heading; closing the drawer closes it', async () => {
+    stubMatchMedia((q) => q.includes('1279px'));
+    renderPage('/objects/o1?runPrompt=p1');
+    const drawer = await screen.findByRole('dialog', { name: 'Details' });
+    const region = within(drawer).getByRole('region', { name: 'Run a prompt' });
+    await waitFor(() => expect(within(region).getByRole('heading', { name: 'Run a prompt' })).toHaveFocus());
+    // Two distinct closes: the drawer's and the AI mode's.
+    expect(within(region).getByRole('button', { name: 'Close Run a prompt' })).toBeInTheDocument();
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'Details' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Run a prompt' })).not.toBeInTheDocument();
   });
 
   it('?runPrompt=p1 opens the AI mode with p1 selected', async () => {
