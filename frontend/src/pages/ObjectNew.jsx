@@ -24,7 +24,8 @@ import Combobox from '../components/ui/Combobox';
 import Field from '../components/ui/Field';
 import Input, { Textarea } from '../components/ui/Input';
 import Select from '../components/ui/Select';
-import './ObjectForm.css';
+import SidePanel from '../features/object/SidePanel';
+import '../features/object/ObjectPage.css';
 
 export default function ObjectNew() {
   const { user } = useAuth();
@@ -219,28 +220,22 @@ export default function ObjectNew() {
   const availableDomains = domains.filter((d) => !form.domainIds.includes(d.id));
   const availableTags = tags.filter((t) => !form.tagIds.includes(t.id));
 
+  // On a phone the properties follow the editor, so it starts short (M10).
   const narrow = useMediaQuery(MOBILE_QUERY, false, { getInitialValueInEffect: false });
-  const [editorHeight, setEditorHeight] = useState(560);
-  useEffect(() => {
-    // On a phone the properties and the submit bar follow the editor, so it starts short (M10).
-    const updateHeight = () => setEditorHeight(narrow ? 192 : Math.max(520, (typeof window !== 'undefined' ? window.innerHeight : 800) - 340));
-    updateHeight();
-    window.addEventListener('resize', updateHeight);
-    return () => window.removeEventListener('resize', updateHeight);
-  }, [narrow]);
+  const editorHeight = narrow ? 192 : 320;
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const isBookmark = form.type === 'bookmark';
   const actions = (
     <>
       <ButtonLink to="/" variant="ghost">Cancel</ButtonLink>
-      <Button type="submit" variant="primary" disabled={saving}>{saving ? 'Creating…' : 'Create'}</Button>
+      <Button type="submit" variant="primary" loading={saving}>{saving ? 'Creating…' : 'Create'}</Button>
     </>
   );
   const chipPicker = (kind, all, ids, available, add, remove) => all.length > 0 && (
-    <div className="notion-prop notion-prop-chips">
-      <span className="notion-prop-label">{kind === 'domain' ? 'Domains' : 'Tags'}</span>
-      <div className="form-chips-row">
+    <div className="object-new-chips">
+      <span className="ui-field-label">{kind === 'domain' ? 'Domains' : 'Tags'}</span>
+      <div className="chips">
         {ids.map((id) => {
           const item = all.find((x) => x.id === id);
           return item ? <Chip key={id} onRemove={() => remove(id)} removeLabel={`Remove ${kind} ${item.name}`}>{item.name}</Chip> : null;
@@ -259,9 +254,15 @@ export default function ObjectNew() {
   const prop = (label, control) => (
     <Field label={label}>{(f) => control(f.id)}</Field>
   );
-  // The same properties in the sidebar (free form) and in a row under template fields.
+  // The Properties tab: template, type, status, dates, Domain & Tags, source.
   const properties = (
     <>
+      {prop('Template', (id) => (
+        <Select id={id} value={selectedTemplateId} onChange={(e) => setSelectedTemplateId(e.target.value)}>
+          <option value="">Free form</option>
+          {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+        </Select>
+      ))}
       {prop('Type', (id) => (
         <Select id={id} value={form.type} onChange={set('type')} required>
           {OBJECT_TYPES.map((t) => <option key={t} value={t}>{formatObjectTypeLabel(t)}</option>)}
@@ -279,115 +280,100 @@ export default function ObjectNew() {
       {prop(isBookmark ? 'URL' : 'Source', (id) => (
         <Input id={id} type={isBookmark ? 'url' : 'text'} value={form.source} onChange={set('source')} placeholder={isBookmark ? 'https://…' : 'URL or reference'} />
       ))}
+      {taxonomy.error && <QueryError what="domains and tags" error={taxonomy.error} onRetry={taxonomy.refetch} />}
+      {!taxonomy.error && domains.length === 0 && tags.length === 0 && (
+        <p className="detail-empty"><Link to="/settings">Settings</Link> → Add domains and tags to classify objects.</p>
+      )}
     </>
   );
 
+  const templateBody = templateFields.map((f) => {
+    const label = f.label || f.key;
+    const value = templateValues[f.key] ?? '';
+    const change = (val) => setTemplateValues((v) => ({ ...v, [f.key]: val }));
+    if (f.type === 'textarea' && (f.key === 'content' || f.key === 'body')) {
+      return (
+        <div key={f.key} className="object-body">
+          <span className="ui-field-label">{label}</span>
+          <BlockNoteEditor value={value} onChange={change} placeholder={label} minHeight={editorHeight} aria-label={label} />
+        </div>
+      );
+    }
+    return (
+      <Field key={f.key} label={f.required ? `${label} (required)` : label}>
+        {(ids) => f.type === 'textarea' ? (
+          <Textarea id={ids.id} value={value} onChange={(e) => change(e.target.value)} placeholder={label} rows={4} required={!!f.required} />
+        ) : f.type === 'select' ? (
+          <Select id={ids.id} value={value} onChange={(e) => change(e.target.value)} required={!!f.required}>
+            <option value="">—</option>
+            {(f.options || []).map((opt) => <option key={opt} value={opt}>{opt}</option>)}
+          </Select>
+        ) : (
+          <Input id={ids.id} type="text" value={value} onChange={(e) => change(e.target.value)} placeholder={label} required={!!f.required} />
+        )}
+      </Field>
+    );
+  });
+
+  // The object layout (board 03b): the editor column holds the title and body (or the template's
+  // fields); the side panel's one tab holds the properties, under Cancel and Create.
   return (
-    <div className="object-form-page notion-style">
-      <form onSubmit={handleSubmit} className="object-form">
-        {error && <div className="object-form-error" role="alert">{error}</div>}
-
-        <header className="notion-form-header">
-          <div className="notion-form-toolbar">
-            <Field label="Template">
-              {(f) => (
-                <Select id={f.id} value={selectedTemplateId} onChange={(e) => setSelectedTemplateId(e.target.value)}>
-                  <option value="">Free form</option>
-                  {templates.map((t) => (
-                    <option key={t.id} value={t.id}>{t.name}</option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-            {!narrow && <div className="notion-form-toolbar-right">{actions}</div>}
+    <form onSubmit={handleSubmit} className="object-page object-new">
+      <div className="object-editor">
+        {error && <div className="ui-page-error" role="alert">{error}</div>}
+        {templateFields.length > 0 ? (
+          <div className="object-new-fields">
+            {/* The template's title field is one of its fields, so the page heading names the template. */}
+            <h1 className="object-title">{selectedTemplate.name}</h1>
+            {templateBody}
           </div>
-        </header>
-
-        <div className="notion-form-body">
-          {templateFields.length > 0 ? (
-            <>
-              <div className="template-driven-fields">
-                {templateFields.map((f) => {
-                  const label = f.label || f.key;
-                  const value = templateValues[f.key] ?? '';
-                  const change = (val) => setTemplateValues((v) => ({ ...v, [f.key]: val }));
-                  if (f.type === 'textarea' && (f.key === 'content' || f.key === 'body')) {
-                    return (
-                      <div key={f.key} className="notion-field">
-                        <span className="notion-field-label">{label}</span>
-                        <BlockNoteEditor value={value} onChange={change} placeholder={label} minHeight={editorHeight} aria-label={label} />
-                      </div>
-                    );
-                  }
-                  return (
-                    <Field key={f.key} label={f.required ? `${label} (required)` : label}>
-                      {(ids) => f.type === 'textarea' ? (
-                        <Textarea id={ids.id} value={value} onChange={(e) => change(e.target.value)} placeholder={label} rows={4} required={!!f.required} />
-                      ) : f.type === 'select' ? (
-                        <Select id={ids.id} value={value} onChange={(e) => change(e.target.value)} required={!!f.required}>
-                          <option value="">—</option>
-                          {(f.options || []).map((opt) => <option key={opt} value={opt}>{opt}</option>)}
-                        </Select>
-                      ) : (
-                        <Input id={ids.id} type="text" value={value} onChange={(e) => change(e.target.value)} placeholder={label} required={!!f.required} />
-                      )}
-                    </Field>
-                  );
-                })}
-              </div>
-              <div className="notion-properties-row">{properties}</div>
-            </>
-          ) : (
-            <div className="notion-form-layout">
-              <div className="notion-form-main">
+        ) : (
+          <>
+            <div className="object-fields">
+              {/* Empty, the input gives the heading no text: name it as its placeholder does. */}
+              <h1 className="object-title" aria-label={form.title.trim() ? undefined : 'Untitled'}>
                 <input
                   type="text"
-                  className="notion-title-input"
+                  className="object-title-input notion-title-input"
                   value={form.title}
                   onChange={set('title')}
                   placeholder="Untitled"
                   required
                   aria-label="Title"
                 />
-                {isBookmark && (
-                  <Field label="Bookmark URL">
-                    {(f) => <Input id={f.id} type="url" value={form.source} onChange={set('source')} placeholder="https://…" />}
-                  </Field>
-                )}
-                <input
-                  type="text"
-                  className="notion-summary-input"
-                  value={form.summary}
-                  onChange={set('summary')}
-                  placeholder="Add a short summary…"
-                  aria-label="Summary"
-                />
-                <div className="notion-content-block">
-                  <BlockNoteEditor
-                    value={form.content}
-                    onChange={(val) => setForm((f) => ({ ...f, content: val }))}
-                    placeholder="Write your content… (press / for commands)"
-                    minHeight={editorHeight}
-                    aria-label="Content"
-                  />
-                </div>
-              </div>
-
-              <aside className="notion-form-sidebar" aria-label="Properties">
-                {properties}
-                {taxonomy.error && (
-                  <QueryError what="domains and tags" error={taxonomy.error} onRetry={taxonomy.refetch} />
-                )}
-                {!taxonomy.error && domains.length === 0 && tags.length === 0 && (
-                  <p className="notion-hint"><Link to="/settings">Settings</Link> → Add domains and tags to classify objects.</p>
-                )}
-              </aside>
+              </h1>
+              {isBookmark && (
+                <Field label="Bookmark URL">
+                  {(f) => <Input id={f.id} type="url" value={form.source} onChange={set('source')} placeholder="https://…" />}
+                </Field>
+              )}
+              <input
+                type="text"
+                className="object-summary-input"
+                value={form.summary}
+                onChange={set('summary')}
+                placeholder="Add a summary"
+                aria-label="Summary"
+              />
             </div>
-          )}
-        </div>
-
-        {narrow && <div className="object-form-submit-bar">{actions}</div>}
-      </form>
-    </div>
+            <div className="object-body">
+              <BlockNoteEditor
+                value={form.content}
+                onChange={(val) => setForm((f) => ({ ...f, content: val }))}
+                placeholder="Write your content… (press / for commands)"
+                minHeight={editorHeight}
+                aria-label="Content"
+              />
+            </div>
+          </>
+        )}
+      </div>
+      <aside className="object-side" aria-label="Details">
+        <SidePanel actions={narrow ? null : actions} tabs={[{ id: 'properties', label: 'Properties', panel: properties }]} />
+      </aside>
+      {/* On a phone the panel follows the editor, so Create would drift down the page: it sits in
+          a bar at the end of the form instead, sticky above the bottom nav (M10). */}
+      {narrow && <div className="object-new-submit-bar">{actions}</div>}
+    </form>
   );
 }

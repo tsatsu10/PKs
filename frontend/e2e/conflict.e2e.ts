@@ -5,7 +5,7 @@ import {
 
 /**
  * Spec 2c exit test 3: two browsers edit the same object. The second save hits a newer revision
- * and gets the conflict bar. Keep mine and Load theirs each end with the expected text, and the
+ * and gets the conflict bar. Keep mine and Take theirs each end with the expected text, and the
  * side that lost is kept in version history.
  */
 
@@ -35,7 +35,7 @@ async function setUpConflict(a: Page, b: Page, label: string) {
 
   await typeAtEnd(b, textB);
   await expect(b.locator('.conflict-bar')).toBeVisible({ timeout: SERVER_TIMEOUT_MS });
-  await expect(b.locator('.conflict-bar')).toContainText('This changed elsewhere.');
+  await expect(b.locator('.conflict-bar')).toContainText('This object changed somewhere else. Nothing has been overwritten.');
   // Autosave is paused: B's text has not reached the server.
   expect(await serverContentText(id)).not.toContain(textB);
 
@@ -52,7 +52,7 @@ test('conflict: Keep mine saves my text and keeps theirs in history', async ({ p
   await expect.poll(() => serverContentText(id), { timeout: SERVER_TIMEOUT_MS }).toContain(textB);
   // B's editor never had A's line, so "mine" replaces it.
   expect(await serverContentText(id)).not.toContain(textA);
-  await expect(saveIndicator(b)).not.toHaveText(/Not saved/);
+  await expect(saveIndicator(b)).toHaveText('✓ Saved');
 
   const kept = (await serverVersions(id)).find((v) => v.change_reason === KEEP_MINE_REASON);
   expect(kept, 'their version is in history').toBeTruthy();
@@ -60,15 +60,17 @@ test('conflict: Keep mine saves my text and keeps theirs in history', async ({ p
 
   await b.reload();
   await expect(editorSurface(b)).toContainText(textB);
+  // Version history is in the side panel's History tab; inactive tabs are hidden.
+  await b.getByRole('tab', { name: 'History' }).click();
   await expect(b.locator('#version-history li').first()).toBeVisible();
   await b.context().close();
 });
 
-test('conflict: Load theirs shows their text and keeps mine in history', async ({ page: a, browser }) => {
+test('conflict: Take theirs shows their text and keeps mine in history', async ({ page: a, browser }) => {
   const b = await secondBrowser(browser);
   const { id, textA, textB } = await setUpConflict(a, b, 'load');
 
-  await b.getByRole('button', { name: 'Load theirs' }).click();
+  await b.getByRole('button', { name: 'Take theirs' }).click();
   await expect(b.locator('.conflict-bar')).toHaveCount(0);
   await expect(b.getByText('Your version was saved to history')).toBeVisible();
 
@@ -86,6 +88,8 @@ test('conflict: Load theirs shows their text and keeps mine in history', async (
   await b.reload();
   await expect(editorSurface(b)).toContainText(textA);
   await expect(editorSurface(b)).not.toContainText(textB);
+  // Version history is in the side panel's History tab; inactive tabs are hidden.
+  await b.getByRole('tab', { name: 'History' }).click();
   await expect(b.locator('#version-history li').first()).toBeVisible();
   await b.context().close();
 });

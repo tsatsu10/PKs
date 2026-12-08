@@ -1,9 +1,12 @@
-import { useState, type ChangeEvent } from 'react';
+import { useState } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { useNotifyError } from '../../../lib/useNotifyError';
 import { getErrorMessage } from '../../../lib/errors';
+import { reportError } from '../../../lib/reportError';
 import { openInNewTab } from '../../../lib/download';
-import { FILES_BUCKET, getStoragePath } from '../../../lib/storage';
+import { FILES_BUCKET, MAX_FILE_BYTES, getStoragePath, isAttachmentType } from '../../../lib/storage';
+import { formatBytes } from '../../../lib/formatBytes';
+import { uuid } from '../../../lib/uuid';
 import { invalidateObjectLists } from '../../../data/objects';
 import { useQueryClient } from '@tanstack/react-query';
 import { optimistic } from '../../../data/optimistic';
@@ -13,19 +16,21 @@ import type { ObjectRow, FileRow, SetError } from '../types';
 
 type Options = { object: ObjectRow | null; userId: string | undefined; setError: SetError };
 
-/** Attach a file (upload + link), download it through a signed URL, or detach it (at once, with Undo). */
+/** A file on its way up (`error: null`), or one that didn't make it. */
+export type Upload = { key: string; name: string; size: number; error: string | null };
+
+/** Attach files (upload + link, each with a row until it lands), download through a signed URL, or detach (at once, with Undo). */
 export function useAttachments({ object, userId, setError }: Options) {
   const client = useQueryClient();
   const notifyError = useNotifyError();
   const undoToast = useUndoToast();
-  const [uploading, setUploading] = useState(false);
+  const [uploads, setUploads] = useState<Upload[]>([]);
+  const update = (key: string, error: string | null) => setUploads((prev) => prev.map((u) => (u.key === key ? { ...u, error } : u)));
+  const dismissUpload = (key: string) => setUploads((prev) => prev.filter((u) => u.key !== key));
 
-  async function attach(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file || !object || !userId) return;
-    e.target.value = '';
-    setError('');
-    setUploading(true);
+  /** Upload one file and link it; its row shows until it lands, or turns into an error row. */
+  async function upload(file: File, key: string) {
+    if (!object || !userId) return;
     try {
       const { data: fileRow, error: insertErr } = await supabase.from('files').insert({
         user_id: userId,
@@ -46,11 +51,33 @@ export function useAttachments({ object, userId, setError }: Options) {
       client.setQueryData<FileRow[]>(qk.object.files(object.id), (prev = []) =>
         [...prev, { id: fileRow.id, filename: file.name, mime_type: file.type, size_bytes: file.size, storage_key: path }]);
       invalidateObjectLists();
+      dismissUpload(key);
     } catch (err) {
-      setError(notifyError(err, 'Upload failed'));
-    } finally {
-      setUploading(false);
+      // The row shows the message; no toast on top of it.
+      reportError(err);
+      update(key, getErrorMessage(err, 'Upload failed'));
     }
+  }
+
+  /** Why a file can't be attached, or null. Dropped files skip the picker's `accept`, so the type is checked here. */
+  const refusal = (file: File) => {
+    if (!isAttachmentType(file)) return 'Not a supported file type. Use PDF, DOCX or TXT.';
+    if (file.size > MAX_FILE_BYTES) return `Too large (${formatBytes(file.size)}). Max is ${formatBytes(MAX_FILE_BYTES)}.`;
+    return null;
+  };
+
+  /** Attach files (browse or drop). One of another type or over the size limit becomes an error row and is never sent. */
+  async function attach(files: File[]) {
+    if (!object || !userId || files.length === 0) return;
+    setError('');
+    const rows = files.map((file) => ({
+      key: uuid(),
+      name: file.name,
+      size: file.size,
+      error: refusal(file),
+    }));
+    setUploads((prev) => [...prev, ...rows]);
+    await Promise.all(rows.map((row, i) => (row.error ? undefined : upload(files[i], row.key))));
   }
 
   /**
@@ -103,5 +130,5 @@ export function useAttachments({ object, userId, setError }: Options) {
     }
   }
 
-  return { uploading, attach, download, detach };
+  return { uploads, attach, dismissUpload, download, detach };
 }

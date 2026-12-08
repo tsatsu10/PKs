@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { stubMatchMedia } from '../test/matchMedia';
-import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor, within } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { createTestQueryClient } from '../test/queryTestUtils';
@@ -29,7 +32,23 @@ import { getDraft, DRAFT_KEYS, DRAFT_OWNER_KEY } from '../lib/draftStorage';
 import { qk } from '../data/keys';
 
 const OK = { data: [], error: null };
+const now = new Date().toISOString();
 const isObjectInsert = (call) => call.table === 'knowledge_objects' && call.ops.some(([m]) => m === 'insert');
+
+/** The bodies of every `@media <query> { … }` block in `css`, braces matched. */
+function mediaBlocks(css, query) {
+  const blocks = [];
+  let at = css.indexOf(`@media ${query} {`);
+  while (at !== -1) {
+    const start = css.indexOf('{', at) + 1;
+    let depth = 1;
+    let i = start;
+    for (; i < css.length && depth > 0; i += 1) depth += css[i] === '{' ? 1 : css[i] === '}' ? -1 : 0;
+    blocks.push(css.slice(start, i - 1));
+    at = css.indexOf(`@media ${query} {`, i);
+  }
+  return blocks;
+}
 
 function renderNew(client = createTestQueryClient(), path = '/objects/new') {
   render(
@@ -153,20 +172,81 @@ describe('ObjectNew form (A6, M10, A11)', () => {
     expect(screen.getAllByRole('link', { name: 'Cancel' })).toHaveLength(1);
   });
 
-  it('puts the submit bar after the properties on narrow screens', () => {
+  it('on narrow screens Create sits in a bar at the end of the form, stuck above the bottom nav (M10)', () => {
     narrow();
     renderNew();
-    const submit = screen.getByRole('button', { name: 'Create' });
-    const lastProperty = screen.getByLabelText('Source');
-    expect(lastProperty.compareDocumentPosition(submit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const create = screen.getByRole('button', { name: 'Create' });
+    const bar = create.closest('.object-new-submit-bar');
+    expect(bar).not.toBeNull();
+    expect(bar).toContainElement(screen.getByRole('link', { name: 'Cancel' }));
+    // The form's last child, after the properties: sticky, it stays in reach over the whole form.
+    expect(bar.parentElement.lastElementChild).toBe(bar);
+    expect(bar.parentElement.tagName).toBe('FORM');
+    expect(screen.getByLabelText('Source').compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('complementary', { name: 'Details' })).not.toContainElement(create);
+    // jsdom applies no CSS: check the rules in the 768 px block that keep it in reach.
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../features/object/ObjectPage.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const mobile = mediaBlocks(css, '(max-width: 768px)').join('\n');
+    const rule = mobile.match(/\.object-new-submit-bar\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/position:\s*sticky/);
+    expect(rule).toMatch(/bottom:\s*var\(--mobile-nav-offset\)/);
+    // Not a grid there: a sticky grid item is held to its own row, so the bar could never move.
+    expect(mobile.match(/\.object-new\s*\{([^}]*)\}/)?.[1] ?? '').toMatch(/display:\s*block/);
+    // A focused field scrolls clear of the bar.
+    expect(mobile).toMatch(/\.object-new [^{]*input[^{]*\{[^}]*scroll-margin-bottom:\s*calc\(var\(--mobile-nav-offset\)/);
   });
 
-  it('keeps submit in the header on wide screens', () => {
+  it('keeps Create in the panel action row on wide screens', () => {
     stubMatchMedia(() => false);
     renderNew();
-    const submit = screen.getByRole('button', { name: 'Create' });
+    expect(document.querySelector('.object-new-submit-bar')).toBeNull();
+    expect(screen.getByRole('complementary', { name: 'Details' })).toContainElement(screen.getByRole('button', { name: 'Create' }));
+  });
+
+  it('an empty title still gives the page heading a name; typing one names it', () => {
+    stubMatchMedia(() => false);
+    renderNew();
+    expect(screen.getByRole('heading', { level: 1, name: 'Untitled' })).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Plans' } });
+    expect(screen.getByRole('heading', { level: 1, name: 'Plans' })).toBeInTheDocument();
+  });
+
+  it('uses the object layout: title and body in the editor column, a Properties tab, Create in the panel action row', () => {
+    stubMatchMedia(() => false);
+    renderNew();
     const title = screen.getByRole('textbox', { name: 'Title' });
-    expect(submit.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(title).toHaveClass('notion-title-input');
+    expect(screen.getAllByRole('heading', { level: 1 })).toEqual([title.closest('h1')]);
+    expect(screen.getByLabelText('Body')).toBeInTheDocument();
+    // Named as on the object page: a "Details" panel whose one tab is Properties.
+    const side = screen.getByRole('complementary', { name: 'Details' });
+    expect(within(side).getByRole('tablist', { name: 'Details' })).toBeInTheDocument();
+    expect(within(side).getByRole('tab', { name: 'Properties' })).toHaveAttribute('aria-selected', 'true');
+    const panel = within(side).getByRole('tabpanel', { name: 'Properties' });
+    for (const label of ['Type', 'Template', 'Status', 'Source']) expect(within(panel).getByLabelText(label)).toBeInTheDocument();
+    const create = within(side).getByRole('button', { name: 'Create' });
+    expect(create).toHaveClass('ui-button--primary');
+    expect(create).toHaveAttribute('type', 'submit');
+    expect(create.compareDocumentPosition(within(side).getByRole('tablist')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('?template= selects the template and shows its fields in the editor column', async () => {
+    const schema = { titleField: 'name', fields: [{ key: 'name', label: 'Meeting', type: 'text', required: true }, { key: 'agenda', label: 'Agenda', type: 'textarea' }] };
+    sb.current.respond = (call) => (call.table === 'templates'
+      ? { data: [{ id: 'tpl1', name: 'Meeting notes', description: null, schema, created_at: now, updated_at: now }], error: null }
+      : OK);
+    renderNew(undefined, '/objects/new?template=tpl1');
+    expect(await screen.findByLabelText('Meeting (required)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Template')).toHaveValue('tpl1');
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Meeting notes']);
+    expect(screen.getByLabelText('Agenda').tagName).toBe('TEXTAREA');
+    expect(screen.queryByRole('textbox', { name: 'Title' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Meeting (required)'), { target: { value: 'Standup' } });
+    fireEvent.change(screen.getByLabelText('Agenda'), { target: { value: 'Plans' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    const sent = sb.current.calls.find(isObjectInsert).ops.find(([m]) => m === 'insert')[1][0];
+    expect(sent).toMatchObject({ title: 'Standup', content: 'Agenda:\nPlans' });
   });
 
   it("asks for a bookmark URL right under the title", () => {

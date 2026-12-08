@@ -13,7 +13,7 @@ import { createObject, settleAnimations } from './support';
  */
 
 const THEMES = ['dark', 'light'] as const;
-const AUTH_ROUTES = ['/', '/objects', '/today', '/notifications', '/search', '/settings', '/trash', '/prompts'] as const;
+const AUTH_ROUTES = ['/', '/objects', '/objects/new', '/today', '/notifications', '/search', '/settings', '/trash', '/prompts'] as const;
 /** The page each overlay pass opens its overlay over. */
 const OVERLAY_ROUTE = '/trash';
 const STRICT = process.env.A11Y_STRICT === '1';

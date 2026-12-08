@@ -78,6 +78,38 @@ describe('useAttachments', () => {
     expect(reinsert?.ops).toContainEqual(['insert', [{ knowledge_object_id: 'o1', file_id: 'f1' }]]);
   });
 
+  it('a file over the limit becomes an error row ("Too large") and is never sent; Dismiss clears it', async () => {
+    sb.current!.calls.length = 0;
+    const { result } = setup();
+    const big = new File(['x'], 'huge.pdf', { type: 'application/pdf' });
+    Object.defineProperty(big, 'size', { value: 60 * 1024 * 1024 });
+    await act(() => result.current.attach([big]));
+    expect(result.current.uploads).toEqual([expect.objectContaining({ name: 'huge.pdf', error: 'Too large (60 MB). Max is 50 MB.' })]);
+    expect(sb.current!.calls.filter((c) => c.table === 'files')).toHaveLength(0);
+    act(() => result.current.dismissUpload(result.current.uploads[0].key));
+    expect(result.current.uploads).toEqual([]);
+  });
+
+  it('a file of another type (e.g. dropped) becomes an error row and is never sent', async () => {
+    sb.current!.calls.length = 0;
+    const { result } = setup();
+    await act(() => result.current.attach([new File(['x'], 'chart.png', { type: 'image/png' })]));
+    expect(result.current.uploads).toEqual([expect.objectContaining({ name: 'chart.png', error: 'Not a supported file type. Use PDF, DOCX or TXT.' })]);
+    expect(sb.current!.calls.filter((c) => c.table === 'files')).toHaveLength(0);
+  });
+
+  it('an upload shows as a row while it runs, then joins the files', async () => {
+    sb.current!.respond = (call) => ({ data: call.table === 'files' ? { id: 'f2' } : [], error: null });
+    const { result, files } = setup();
+    const d = holdNext(sb.current!);
+    let p!: Promise<void>;
+    act(() => { p = result.current.attach([new File(['hello'], 'b.txt', { type: 'text/plain' })]); });
+    expect(result.current.uploads).toEqual([expect.objectContaining({ name: 'b.txt', error: null })]);
+    await act(async () => { d.resolve({ data: { id: 'f2' }, error: null }); await p; });
+    expect(result.current.uploads).toEqual([]);
+    expect(files()).toEqual(['f1', 'f2']);
+  });
+
   it('a failed detach brings the file back', async () => {
     sb.current!.respond = () => ({ data: null, error: { code: 'PGRST000', message: 'down' } });
     const { result, files, setError } = setup();

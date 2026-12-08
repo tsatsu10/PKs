@@ -3,7 +3,10 @@ import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Taxonomy from './Taxonomy';
 import Links from './Links';
+import LinkSearch from './LinkSearch';
 import History from './History';
+import { HeaderActions } from './Header';
+import { TEST_OBJECT } from './testUtils';
 import type { OutgoingLink, IncomingLink, VersionRow } from './types';
 
 // useNotifyError imports reportError, which builds the real Supabase client (CI has no env).
@@ -74,29 +77,22 @@ describe('Links', () => {
     const removeLink = vi.fn();
     render(
       <MemoryRouter>
-        <Links isOwner canLink outgoing={outgoing} incoming={incoming} availableToLink={[]} suggested={[]} error={null}
+        <Links isOwner canLink outgoing={outgoing} incoming={incoming} suggested={[]} error={null}
           onRetry={vi.fn()} links={{ addLink: vi.fn(), removeLink }} prefetch={prefetch} />
       </MemoryRouter>,
     );
     expect(screen.getByRole('link', { name: 'Two' })).toHaveAttribute('data-prefetch', 'o2');
     expect(screen.getByRole('link', { name: 'Three' })).toHaveAttribute('href', '/objects/o3');
-    const removes = screen.getAllByRole('button', { name: 'Remove link' });
-    expect(removes).toHaveLength(2);
-    fireEvent.click(removes[1]);
+    expect(screen.getByRole('button', { name: 'Remove link to Two' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove link to Three' }));
     expect(removeLink).toHaveBeenCalledWith('e2', false);
   });
 
-  it('can link to an object beyond the first 50', () => {
+  it('links to whatever the server search finds (no 50-object list): Enter on the option adds it', () => {
     const addLink = vi.fn();
-    const targets = Array.from({ length: 60 }, (_, i) => ({ id: `t${i + 1}`, title: `Target ${i + 1}`, type: 'note' }));
-    render(
-      <MemoryRouter>
-        <Links isOwner canLink outgoing={[]} incoming={[]} availableToLink={targets} suggested={[]} error={null}
-          onRetry={vi.fn()} links={{ addLink, removeLink: vi.fn() }} prefetch={prefetch} />
-      </MemoryRouter>,
-    );
-    const input = screen.getByRole('combobox', { name: 'Link to object' });
-    expect(input).toHaveAttribute('placeholder', 'Search objects…');
+    const links = { addLink, search: { query: 'Target 60', setQuery: vi.fn(), results: [{ id: 't60', title: 'Target 60', type: 'note' }] } } as never;
+    render(<LinkSearch links={links} outgoingLinks={[]} />);
+    const input = screen.getByRole('combobox', { name: 'Search objects to link' });
     fireEvent.change(input, { target: { value: 'Target 60' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(addLink).toHaveBeenCalledWith('t60');
@@ -104,25 +100,101 @@ describe('Links', () => {
 });
 
 describe('History', () => {
-  const versions: VersionRow[] = Array.from({ length: 12 }, (_, i) => ({ id: `v${i}`, version: i + 1, title: `T${i}`, created_at: '2026-10-01T00:00:00Z' }));
+  const versions: VersionRow[] = Array.from({ length: 12 }, (_, i) => ({ id: `v${i}`, version: 12 - i, title: `T${i}`, created_at: '2026-10-01T00:00:00Z' }));
+  const base = {
+    versions, versionsError: null, onRetryVersions: vi.fn(), promptRuns: [], promptTemplates: [], runsError: null, onRetryRuns: vi.fn(),
+    restoreVersion: vi.fn(), restoringVersion: null, saveVersion: vi.fn(), savingVersion: false, userId: 'owner',
+  };
 
-  it('readonly variant lists at most 10 versions', () => {
-    const { container } = render(
-      <History variant="readonly" isOwner={false} versions={versions} versionsError={null} onRetryVersions={vi.fn()}
-        promptRuns={[]} promptTemplates={[]} runsError={null} onRetryRuns={vi.fn()} restoreVersion={vi.fn()} restoringVersion={null} />,
-    );
-    const list = container.querySelector('.version-list') as HTMLElement;
+  it('others see at most 10 versions and no Restore or Save version', () => {
+    const { container } = render(<History {...base} isOwner={false} canEdit={false} />);
+    const list = container.querySelector('#version-history ul') as HTMLElement;
     expect(within(list).getAllByRole('listitem')).toHaveLength(10);
+    expect(screen.queryByRole('button', { name: /^Restore/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save version' })).not.toBeInTheDocument();
   });
 
-  it('owner variant lists every version with Restore', () => {
-    const restoreVersion = vi.fn();
-    render(
-      <History variant="owner" isOwner versions={versions.slice(0, 2)} versionsError={null} onRetryVersions={vi.fn()}
-        promptRuns={[]} promptTemplates={[]} runsError={null} onRetryRuns={vi.fn()} restoreVersion={restoreVersion} restoringVersion={null} />,
-    );
-    fireEvent.click(screen.getAllByRole('button', { name: 'Restore' })[0]);
-    expect(restoreVersion).toHaveBeenCalledWith(versions[0]);
+  it('the owner sees every version, Save version and the recent runs', () => {
+    const saveVersion = vi.fn();
+    const { container } = render(<History {...base} isOwner canEdit saveVersion={saveVersion} />);
+    expect(within(container.querySelector('#version-history ul') as HTMLElement).getAllByRole('listitem')).toHaveLength(12);
+    fireEvent.click(screen.getByRole('button', { name: 'Save version' }));
+    expect(saveVersion).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('heading', { name: 'Recent runs' })).toBeInTheDocument();
     expect(screen.getByText('No runs yet.')).toBeInTheDocument();
+  });
+});
+
+describe('Action row', () => {
+  const makeActions = (over = {}) => ({ togglePin: vi.fn(), pinning: false, duplicate: vi.fn(), duplicating: false, remove: vi.fn(), deleting: false, ...over });
+  const props = {
+    object: TEST_OBJECT, isOwner: true, onShare: vi.fn(), onRunPrompt: vi.fn(), onExport: vi.fn(), onMoreExport: vi.fn(), onOpenPanel: vi.fn(),
+  };
+  const open = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+  it('the ⋯ menu has Duplicate, Version history (H), Files (F), then "Move to Trash" last as the danger item', () => {
+    const actions = makeActions();
+    const onOpenPanel = vi.fn();
+    render(<HeaderActions {...props} actions={actions as never} onOpenPanel={onOpenPanel} />);
+    open('More actions');
+    const items = screen.getAllByRole('menuitem');
+    expect(items.map((i) => i.textContent?.replace(/[HF]$/, ''))).toEqual(['Duplicate', 'Version history', 'Files', 'Move to Trash']);
+    expect(screen.getByRole('menuitem', { name: 'Version history' })).toHaveAttribute('aria-keyshortcuts', 'H');
+    const last = items[items.length - 1];
+    expect(last).toHaveClass('ui-menu-item--danger');
+    expect(last.previousElementSibling).toHaveAttribute('role', 'separator');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicate' }));
+    expect(actions.duplicate).toHaveBeenCalledTimes(1);
+    open('More actions');
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'h' });
+    expect(onOpenPanel).toHaveBeenLastCalledWith('history');
+    open('More actions');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Files' }));
+    expect(onOpenPanel).toHaveBeenLastCalledWith('files');
+    open('More actions');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move to Trash' }));
+    expect(actions.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('Export offers six formats, then "More export options…"', () => {
+    const onExport = vi.fn();
+    const onMoreExport = vi.fn();
+    render(<HeaderActions {...props} actions={makeActions() as never} onExport={onExport} onMoreExport={onMoreExport} />);
+    open('Export');
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(
+      ['Markdown', 'HTML', 'PDF (print)', 'Word', 'JSON', 'Text', 'More export options…'],
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Word' }));
+    expect(onExport).toHaveBeenCalledWith('docx');
+    open('Export');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'More export options…' }));
+    expect(onMoreExport).toHaveBeenCalledTimes(1);
+  });
+
+  it('Pin is a toggle: aria-pressed follows the object', () => {
+    const actions = makeActions();
+    const { rerender } = render(<HeaderActions {...props} actions={actions as never} />);
+    expect(screen.getByRole('button', { name: 'Pin' })).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'Pin' }));
+    expect(actions.togglePin).toHaveBeenCalledTimes(1);
+    rerender(<HeaderActions {...props} object={{ ...TEST_OBJECT, is_pinned: true }} actions={actions as never} />);
+    expect(screen.getByRole('button', { name: 'Pin' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('"Run prompt" is the primary action, also Ctrl+Shift+R', () => {
+    const onRunPrompt = vi.fn();
+    render(<HeaderActions {...props} actions={makeActions() as never} onRunPrompt={onRunPrompt} />);
+    const run = screen.getByRole('button', { name: 'Run prompt' });
+    expect(run).toHaveClass('ui-button--primary');
+    expect(run).toHaveAttribute('aria-keyshortcuts', 'Control+Shift+R');
+    fireEvent.click(run);
+    expect(onRunPrompt).toHaveBeenCalledTimes(1);
+  });
+
+  it('others get Export and ⋯ with the tabs only', () => {
+    render(<HeaderActions {...props} isOwner={false} actions={makeActions() as never} />);
+    for (const name of ['Pin', 'Share', 'Run prompt']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    open('More actions');
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent?.replace(/[HF]$/, ''))).toEqual(['Version history', 'Files']);
   });
 });

@@ -6,7 +6,8 @@ export type SaveFields = Partial<{
   due_at: string | null; remind_at: string | null; cover_url: string | null;
 }>;
 export type SaveStatus = 'idle' | 'pending' | 'saving' | 'saved' | 'retrying' | 'offline' | 'conflict' | 'blocked';
-export type SaveState = { status: SaveStatus; message: string | null };
+/** `retryAt`: while 'retrying' on a backoff timer, when the next attempt is due (epoch ms). */
+export type SaveState = { status: SaveStatus; message: string | null; retryAt?: number };
 export interface SaveQueue {
   readonly objectId: string;
   getState(): SaveState;

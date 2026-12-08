@@ -38,21 +38,6 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('useLinks', () => {
-  it('search closes on Escape and on an outside click', () => {
-    const { result } = setup();
-    const container = document.createElement('div');
-    document.body.appendChild(container);
-    result.current.search.containerRef.current = container;
-    act(() => result.current.search.setOpen(true));
-    act(() => { container.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
-    expect(result.current.search.open).toBe(true);
-    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
-    expect(result.current.search.open).toBe(false);
-    act(() => result.current.search.setOpen(true));
-    act(() => { document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
-    expect(result.current.search.open).toBe(false);
-  });
-
   it('search waits 300 ms and offers only own objects other than this one', async () => {
     vi.useFakeTimers();
     sb.current!.rpc.mockResolvedValue({ data: [{ id: 'o1', user_id: 'owner' }, { id: 'o9', user_id: 'owner' }, { id: 'o7', user_id: 'someone' }], error: null });

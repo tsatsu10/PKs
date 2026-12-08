@@ -138,12 +138,12 @@ test('edit offline with the tab open, reconnect: it saves without a reload', asy
   await openObject(page, id);
   await goOffline(page);
   await typeAtEnd(page, text);
-  await expect(saveIndicator(page)).toHaveText('Not saved: offline');
+  await expect(saveIndicator(page)).toHaveText('Offline: saved on this device');
   expect(await serverContentText(id)).not.toContain(text);
 
   await context.setOffline(false);
   await expect.poll(() => serverContentText(id), { timeout: SERVER_TIMEOUT_MS }).toContain(text);
-  await expect(saveIndicator(page)).not.toHaveText(/Not saved/);
+  await expect(saveIndicator(page)).toHaveText('✓ Saved');
 
   await page.reload();
   await expect(editorSurface(page)).toContainText(text);

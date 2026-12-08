@@ -55,6 +55,20 @@ describe('saveQueue: network errors', () => {
     expect(queue.getState().status).toBe('retrying');
   });
 
+  it('says when the next attempt is due while retrying, and drops it once saved', async () => {
+    const down = { data: null, error: { message: 'Failed to fetch' } };
+    h.script(down, down);
+    const { queue } = await open();
+    queue.change({ title: 'A' });
+    await vi.advanceTimersByTimeAsync(800);
+    expect(queue.getState()).toMatchObject({ status: 'retrying', retryAt: Date.now() + 1000 });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(queue.getState()).toMatchObject({ status: 'retrying', retryAt: Date.now() + 2000 });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(queue.getState().status).toBe('saved');
+    expect(queue.getState().retryAt).toBeUndefined();
+  });
+
   it('waits while offline and sends when back online', async () => {
     const { queue } = await open();
     onlineManager.setOnline(false);

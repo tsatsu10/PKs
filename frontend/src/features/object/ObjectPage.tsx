@@ -1,6 +1,9 @@
 import Button from '../../components/ui/Button';
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import AdaptiveDialog from '../../components/ui/AdaptiveDialog';
+import Banner from '../../components/ui/Banner';
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { PanelRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { touchObjectView } from '../../lib/objectView';
 import { usePrefetchObject } from '../../data/usePrefetchObject';
@@ -13,9 +16,11 @@ import { useAttachments } from './hooks/useAttachments';
 import { useShares } from './hooks/useShares';
 import { useRunPrompt } from './hooks/useRunPrompt';
 import { useObjectExport } from './hooks/useObjectExport';
-import Header from './Header';
+import Header, { HeaderActions } from './Header';
 import LinkSearch from './LinkSearch';
-import MetaLine from './MetaLine';
+import MetaChips from './MetaChips';
+import SidePanel, { PANELS, type PanelId } from './SidePanel';
+import { useDetailsDrawer } from './useDetailsDrawer';
 import ReadOnlyBody from './ReadOnlyBody';
 import Editor, { type EditorHandle } from './Editor';
 import InPlaceFields from './InPlaceFields';
@@ -28,7 +33,7 @@ import { adoptLegacyDraft } from './legacyDraft';
 import { useCreateState } from '../../data/createObject';
 import { getErrorMessage } from '../../lib/errors';
 import type { ObjectRow } from './types';
-import { SynthesizeCta, RunPromptPanel } from './AiPanel';
+import { RunPromptPanel } from './AiPanel';
 import Taxonomy from './Taxonomy';
 import Attachments from './Attachments';
 import Links from './Links';
@@ -38,13 +43,13 @@ import ExportPanel from './ExportPanel';
 import './ObjectPage.css';
 import '../../components/ui/Page.css';
 
-/** Empty space around the content: the hero, the editor area and the editor's own frame below its last block. */
-const EMPTY_AREA = '.detail-hero, .detail-editor-area, .blocknote-editor-wrapper, .bn-container';
+/** Empty space around the content: the editor area and the editor's own frame below its last block. */
+const EMPTY_AREA = '.object-body, .blocknote-editor-wrapper, .bn-container';
 
 /** The object page (`/objects/:id`). The route remounts it per id, so no state carries over. */
 export default function ObjectPage() {
   const { id } = useParams();
-  const { user } = useAuth() as { user: { id: string } | null };
+  const { user } = useAuth() as { user: { id: string; email?: string; timezone?: string | null } | null };
   const userId = user?.id ?? undefined;
   const page = useObjectPage({ id, userId });
   const {
@@ -81,7 +86,7 @@ export default function ObjectPage() {
     if (queue && serverRevision !== undefined) queue.adoptServerRevision(serverRevision);
   }, [queue, serverRevision]);
 
-  // Fields and the editor seed once per object and per reload (Load theirs, restore): the server
+  // Fields and the editor seed once per object and per reload (Take theirs, restore): the server
   // row with any unsent edits on top. Background refetches never replace what is being typed.
   const seedKey = `${id}:${save.seed}`;
   const [seeded, setSeeded] = useState<{ key: string; value: ObjectRow } | null>(null);
@@ -103,10 +108,32 @@ export default function ObjectPage() {
   const taxonomy = useTaxonomyActions({ object, allDomains, allTags, setError });
   const links = useLinks({ object, userId, otherObjects, setError });
   const attachments = useAttachments({ object, userId, setError });
-  const shares = useShares({ object, userId, setError });
-  const run = useRunPrompt({ object, userId, promptTemplates, setPromptRuns, setError });
+  // Share and the AI panel show their own errors, once each, where they happened.
+  const [shareError, setShareError] = useState('');
+  const [runError, setRunError] = useState('');
+  const shares = useShares({ object, userId, setError: setShareError });
+  const run = useRunPrompt({ object, userId, promptTemplates, setPromptRuns, setError: setRunError });
   const exportState = useObjectExport({ object, userId, objectDomains, objectTags, outgoingLinks, incomingLinks, setError });
-  const [showSharePanel, setShowSharePanel] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const runPromptRef = useRef<HTMLButtonElement>(null);
+  const aiHeadingRef = useRef<HTMLHeadingElement>(null);
+
+  // The side panel: docked at 1280 px and up, a drawer below. Its tab lives in ?panel=.
+  const { drawer, open: drawerOpen, setOpen: setDrawerOpen, openPanel } = useDetailsDrawer();
+  // A tab can't show under the AI mode: close it first (asking when there is output to lose).
+  // Closed for a tab (View their version, a chip), focus goes to that tab, not to Run prompt.
+  const closeToTabRef = useRef(false);
+  const selectPanel = (panel: PanelId) => {
+    if (run.showRunPanel) {
+      closeToTabRef.current = true;
+      run.requestCloseRunPanel();
+    }
+    openPanel(panel);
+  };
+  // Opened again, or kept open at the discard question: closing goes back to Run prompt.
+  useEffect(() => {
+    if (run.showRunPanel && !run.confirmDiscard) closeToTabRef.current = false;
+  }, [run.showRunPanel, run.confirmDiscard]);
 
   const objectId = object?.id;
   const ownerId = object?.user_id;
@@ -123,118 +150,196 @@ export default function ObjectPage() {
     performance.mark('pks:object-visible');
   }, [objectId]);
 
-  if (loading) return <div className="object-detail loading"><p className="sr-only" role="status" aria-live="polite">Loading…</p><SkeletonDetail /></div>;
-  if (error && !object) return <div className="object-detail"><p className="detail-error" role="alert">{error}</p><Link to="/">Back to Dashboard</Link></div>;
+  if (loading) return <div className="object-editor"><p className="sr-only" role="status" aria-live="polite">Loading…</p><SkeletonDetail /></div>;
+  if (error && !object) return <div className="object-editor object-load-error"><p role="alert">{error}</p><Link to="/">Back to Dashboard</Link></div>;
   if (!object) return null;
 
   const availableDomains = allDomains.filter((d) => !objectDomains.some((od) => od.id === d.id));
   const availableTags = allTags.filter((t) => !objectTags.some((ot) => ot.id === t.id));
-  const availableToLink = otherObjects.filter((o) => !outgoingLinks.some((l) => l.to_object_id === o.id));
-  const historyProps = {
-    isOwner, versions, versionsError: panelErrors.versions, onRetryVersions: () => retryPanel('versions'),
-    promptRuns, promptTemplates, runsError: panelErrors.runs ?? panelErrors.prompts,
-    onRetryRuns: () => retryPanel(panelErrors.runs ? 'runs' : 'prompts'),
-    restoreVersion: actions.restoreVersion, restoringVersion: actions.restoringVersion,
-  };
 
   // Until the row exists, actions on it (pin, delete, tags, links, versions...) would fail or wait
   // forever on the save queue. The editor stays usable: its edits wait for the insert.
   const creating = create.status !== 'none';
 
-  return (
-    <div className="object-detail">
-      <Header
+  const taxonomyRows = (
+    <Taxonomy
+      isOwner={isOwner}
+      objectDomains={objectDomains}
+      objectTags={objectTags}
+      availableDomains={availableDomains}
+      availableTags={availableTags}
+      suggestedTags={suggestedTags}
+      panelErrors={panelErrors}
+      retryPanel={retryPanel}
+      actions={taxonomy}
+    />
+  );
+  const bodies: Record<PanelId, ReactNode> = {
+    connections: (
+      <Links
+        isOwner={isOwner}
+        // Anyone who can edit; useLinks offers only the user's own objects (B13).
+        search={canEdit ? <LinkSearch links={links} outgoingLinks={outgoingLinks} /> : null}
+        canLink={isOwner}
+        outgoing={outgoingLinks}
+        incoming={incomingLinks}
+        suggested={suggestedLinkedObjects}
+        error={panelErrors.links}
+        onRetry={() => retryPanel('links')}
+        links={links}
+        prefetch={prefetch}
+      />
+    ),
+    properties: canEdit && queue && initial ? (
+      // Uncontrolled: it reads its values once. The drawer mounts it on each open,
+      // so there it starts from the latest row and unsent edits, not the first seed.
+      <Properties
+        key={`props:${seedKey}`}
         object={object}
+        initial={drawer ? { ...object, ...queue.pending() } : initial}
+        isOwner={isOwner}
+        onChange={change}
+        taxonomy={taxonomyRows}
+        profileTimeZone={user?.timezone}
+      />
+    ) : <dl className="object-props">{taxonomyRows}</dl>,
+    files: <Attachments isOwner={isOwner} files={attachedFiles} error={panelErrors.files} onRetry={() => retryPanel('files')} attachments={attachments} />,
+    history: (
+      <History
         isOwner={isOwner}
         canEdit={canEdit}
-        canLink={canEdit}
-        linkSearch={<LinkSearch links={links} outgoingLinks={outgoingLinks} prefetch={prefetch} />}
-        actions={actions}
-        onToggleExport={() => exportState.setShow((v) => !v)}
-        onToggleShare={() => { setShowSharePanel((v) => !v); if (!showSharePanel) shares.load(); }}
-        inert={creating}
+        userId={userId}
+        versions={versions}
+        versionsError={panelErrors.versions}
+        onRetryVersions={() => retryPanel('versions')}
+        promptRuns={promptRuns}
+        promptTemplates={promptTemplates}
+        runsError={panelErrors.runs ?? panelErrors.prompts}
+        onRetryRuns={() => retryPanel(panelErrors.runs ? 'runs' : 'prompts')}
+        restoreVersion={actions.restoreVersion}
+        restoringVersion={actions.restoringVersion}
+        saveVersion={actions.saveVersion}
+        savingVersion={actions.savingVersion}
       />
-      {error && <div className="ui-page-error" role="alert">{error}</div>}
-      {create.status === 'failed' && (
-        // The editor stays usable: its edits wait in the save queue until the object exists.
-        <div className="conflict-bar" role="alert">
-          <p className="conflict-bar-text">Couldn&apos;t create this object: {getErrorMessage(create.error)}</p>
-          <div className="conflict-bar-actions">
-            <Button variant="primary" size="sm" onClick={create.retry}>Retry</Button>
-          </div>
-        </div>
-      )}
+    ),
+  };
 
-      {showSharePanel && isOwner && <SharePanel shares={shares} onClose={() => setShowSharePanel(false)} />}
-      {exportState.show && <ExportPanel exportState={exportState} />}
+  const panel = (
+    <div inert={creating}>
+      <SidePanel
+        actions={(
+          <HeaderActions
+            object={object}
+            isOwner={isOwner}
+            actions={actions}
+            onShare={() => { setShareError(''); setShareOpen(true); void shares.load(); }}
+            // Already open: don't start over (that would drop the output), just go to it.
+            onRunPrompt={() => (run.showRunPanel ? aiHeadingRef.current?.focus() : run.openRunPanel())}
+            runPromptRef={runPromptRef}
+            onExport={(format) => { void exportState.run({ format }); }}
+            onMoreExport={() => exportState.setShow(true)}
+            onOpenPanel={selectPanel}
+          />
+        )}
+        tabs={PANELS.map((p) => ({ ...p, panel: bodies[p.id] }))}
+        mode={run.showRunPanel ? (
+          <RunPromptPanel
+            object={object}
+            run={run}
+            promptTemplates={promptTemplates}
+            error={runError}
+            // No Run prompt (a shared editor), or closed for a tab: the panel falls back to the selected tab.
+            returnFocus={() => (closeToTabRef.current ? null : runPromptRef.current)}
+            headingRef={aiHeadingRef}
+          />
+        ) : undefined}
+      />
+    </div>
+  );
 
-      <div className="detail-layout">
-        <div className="detail-main" aria-label="Object content" onClick={canEdit ? onMainClick : undefined}>
-          <div className="detail-hero">
-            {canEdit && queue && save.state.status === 'conflict' && <ConflictBar queue={queue} />}
-            {canEdit && (save.restored || legacy) && (
-              <p className="detail-restored-notice" role="status">Restored unsaved changes</p>
-            )}
-            <MetaLine object={object} />
-            {!canEdit ? (
-              <ReadOnlyBody object={object} synthesize={isOwner ? <SynthesizeCta run={run} /> : null} />
-            ) : initial ? (
-              <>
-                <InPlaceFields
-                  key={`fields:${seedKey}`}
-                  object={object}
-                  initial={initial}
-                  editable
-                  onChange={change}
-                  autoFocusTitle={object.title === '' && !object.content && !object.content_json?.length}
-                  titleAddon={<SaveIndicator state={save.state} create={create.status} />}
-                />
-                <Properties key={`props:${seedKey}`} object={object} initial={initial} isOwner={isOwner} onChange={change} />
-                {isOwner && <SynthesizeCta run={run} />}
-                <div className="detail-editor-area">
-                  <Editor
-                    key={`editor:${seedKey}`}
-                    ref={editorRef}
-                    initialJson={initial.content_json}
-                    initialMarkdown={initial.content ?? ''}
-                    onChange={change}
-                  />
-                </div>
-              </>
-            ) : null}
-          </div>
-        </div>
-        <aside className="detail-sidebar" inert={creating}>
-          <Taxonomy
-            isOwner={isOwner}
-            objectDomains={objectDomains}
-            objectTags={objectTags}
-            availableDomains={availableDomains}
-            availableTags={availableTags}
-            suggestedTags={suggestedTags}
-            panelErrors={panelErrors}
-            retryPanel={retryPanel}
-            actions={taxonomy}
-          />
-          <Attachments isOwner={isOwner} files={attachedFiles} error={panelErrors.files} onRetry={() => retryPanel('files')} attachments={attachments} />
-          <History variant="owner" {...historyProps} />
-          <Links
-            isOwner={isOwner}
-            canLink={isOwner}
-            outgoing={outgoingLinks}
-            incoming={incomingLinks}
-            availableToLink={availableToLink}
-            suggested={suggestedLinkedObjects}
-            error={panelErrors.links}
-            onRetry={() => retryPanel('links')}
-            links={links}
-            prefetch={prefetch}
-          />
-          <History variant="readonly" {...historyProps} />
-        </aside>
+  const chips = <MetaChips object={object} domains={objectDomains} tags={objectTags} onAdd={selectPanel} readOnly={!canEdit} />;
+
+  return (
+    <div className="object-page">
+      <div className="object-editor" role="presentation" onClick={canEdit ? onMainClick : undefined}>
+        <Header
+          object={object}
+          status={<SaveIndicator state={save.state} create={create.status} readOnly={!canEdit} ready={save.ready} />}
+          details={drawer ? (
+            <Button aria-haspopup="dialog" onClick={() => setDrawerOpen(true)}>
+              <PanelRight size={16} aria-hidden="true" />
+              Details
+            </Button>
+          ) : null}
+        />
+        {error && <div className="ui-page-error" role="alert">{error}</div>}
+        {create.status === 'failed' && (
+          // The editor stays usable: its edits wait in the save queue until the object exists.
+          <Banner tone="warning" className="conflict-bar" action={<Button variant="primary" size="sm" onClick={create.retry}>Retry</Button>}>
+            Couldn&apos;t create this object: {getErrorMessage(create.error)}
+          </Banner>
+        )}
+        {canEdit && queue && save.state.status === 'conflict' && <ConflictBar queue={queue} onViewHistory={() => selectPanel('history')} />}
+        {canEdit && (save.restored || legacy) && (
+          <p className="object-restored-notice" role="status">Restored unsaved changes</p>
+        )}
+
+        {!canEdit ? (
+          <ReadOnlyBody object={object} chips={chips} />
+        ) : initial ? (
+          <>
+            <InPlaceFields
+              key={`fields:${seedKey}`}
+              object={object}
+              initial={initial}
+              editable
+              onChange={change}
+              autoFocusTitle={object.title === '' && !object.content && !object.content_json?.length}
+            />
+            {chips}
+            <div className="object-body">
+              <Editor
+                key={`editor:${seedKey}`}
+                ref={editorRef}
+                initialJson={initial.content_json}
+                initialMarkdown={initial.content ?? ''}
+                onChange={change}
+              />
+            </div>
+          </>
+        ) : null}
       </div>
 
-      {run.showRunPanel && <RunPromptPanel object={object} run={run} promptTemplates={promptTemplates} error={error} />}
+      {drawer ? (
+        // The AI mode opens the drawer (Ctrl+Shift+R, ?runPrompt=); closing the drawer closes it,
+        // asking first when there is output to lose. On phones the drawer is a large sheet.
+        <AdaptiveDialog
+          open={drawerOpen || run.showRunPanel}
+          onClose={() => { setDrawerOpen(false); if (run.showRunPanel) run.requestCloseRunPanel(); }}
+          title="Details"
+          // Opened for the AI mode, the drawer starts on its heading.
+          initialFocusRef={run.showRunPanel ? aiHeadingRef : undefined}
+          variant="drawer"
+          detent="large"
+          className="object-drawer"
+        >
+          {panel}
+        </AdaptiveDialog>
+      ) : (
+        <aside className="object-side" aria-label="Details">{panel}</aside>
+      )}
+
+      <ExportPanel exportState={exportState} />
+      {isOwner && (
+        <SharePanel
+          open={shareOpen}
+          onClose={() => setShareOpen(false)}
+          shares={shares}
+          title={object.title.trim() || 'Untitled'}
+          ownerEmail={user?.email}
+          error={shareError}
+        />
+      )}
     </div>
   );
 }

@@ -1,73 +1,101 @@
-import type { ReactNode } from 'react';
-import { useMediaQuery } from '@mantine/hooks';
-import { MOBILE_QUERY } from '../../breakpoints';
-import { MoreHorizontal, Pin } from 'lucide-react';
+import type { ReactNode, Ref } from 'react';
+import { Copy, Ellipsis, History as HistoryIcon, Paperclip, Pin, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import IconButton from '../../components/ui/IconButton';
-import Popover from '../../components/ui/Popover';
+import Menu, { type MenuItem } from '../../components/ui/Menu';
+import { ariaKeyshortcuts } from '../../lib/keyboardMap';
+import TypeMark from '../../components/TypeMark';
 import { useSetCrumb } from '../shell/CrumbContext';
 import type { useObjectActions } from './hooks/useObjectActions';
+import type { ExportFormat } from './hooks/useObjectExport';
+import type { PanelId } from './SidePanel';
 import type { ObjectRow } from './types';
 
-type Props = {
+type HeaderProps = {
   object: ObjectRow;
-  isOwner: boolean;
-  canEdit: boolean;
-  /** Shows the link-search slot (anyone who can edit; useLinks offers only the user's own objects, B13). */
-  canLink: boolean;
-  linkSearch: ReactNode;
-  actions: ReturnType<typeof useObjectActions>;
-  onToggleExport: () => void;
-  onToggleShare: () => void;
-  /** The object doesn't exist on the server yet (create pending or failed): nothing here can act on it. */
-  inert?: boolean;
+  /** The save state (`SaveIndicator`), top right. */
+  status: ReactNode;
+  /** Below 1280 px: the "Details" button that opens the side panel drawer. */
+  details?: ReactNode;
 };
 
 /**
- * The link-search slot and the action buttons; the title goes to the top bar's crumbs.
- * Editing happens in place (no Edit/Save).
- * At 768px and below (the app's mobile layout) the actions sit behind one "More actions" button, so the header stays one row (M6).
+ * The top of the editor column (board 03): the type's mark and, on the right, the save state.
+ * The title goes to the top bar's crumbs as well.
  */
-export default function Header({ object, isOwner, canEdit, canLink, linkSearch, actions, onToggleExport, onToggleShare, inert = false }: Props) {
-  const { togglePin, pinning, duplicate, duplicating, remove, deleting, saveVersion, savingVersion } = actions;
-  const narrow = useMediaQuery(MOBILE_QUERY, false, { getInitialValueInEffect: false });
+export default function Header({ object, status, details }: HeaderProps) {
   useSetCrumb(object.title);
-
-  const buttons = (after: () => void = () => {}) => {
-    const run = (fn: () => void) => () => { fn(); after(); };
-    return (
-      <>
-        {isOwner && (
-          <Button onClick={run(togglePin)} disabled={pinning} title={object.is_pinned ? 'Unpin from top' : 'Pin to top'}>
-            <Pin size={16} aria-hidden="true" />
-            {object.is_pinned ? 'Unpin' : 'Pin'}
-          </Button>
-        )}
-        <Button onClick={run(onToggleExport)}>Export</Button>
-        {isOwner && (
-          <Button onClick={run(duplicate)} disabled={duplicating} title="Duplicate (copy domains and tags)">{duplicating ? 'Duplicating…' : 'Duplicate'}</Button>
-        )}
-        {isOwner && <Button onClick={run(onToggleShare)}>Share</Button>}
-        {canEdit && (
-          <Button onClick={run(saveVersion)} disabled={savingVersion} title="Keep the current text in version history">
-            {savingVersion ? 'Saving version…' : 'Save version'}
-          </Button>
-        )}
-        {isOwner && <Button variant="danger" onClick={run(remove)} disabled={deleting}>{deleting ? 'Deleting…' : 'Delete'}</Button>}
-      </>
-    );
-  };
-
   return (
-    <header className={`object-detail-header${narrow ? '' : ' object-detail-header--sticky'}`} inert={inert}>
-      {canLink && linkSearch}
-      {narrow ? (
-        <Popover label="More actions" align="end" trigger={(p) => <IconButton label="More actions" icon={MoreHorizontal} variant="secondary" {...p} />}>
-          {(close) => <div className="detail-actions detail-actions--menu">{buttons(close)}</div>}
-        </Popover>
-      ) : (
-        <div className="detail-actions">{buttons()}</div>
+    <div className="object-header">
+      <TypeMark type={object.type} size={40} />
+      <div className="object-header-end">
+        {status}
+        {details}
+      </div>
+    </div>
+  );
+}
+
+type ActionsProps = {
+  object: ObjectRow;
+  isOwner: boolean;
+  actions: Pick<ReturnType<typeof useObjectActions>, 'togglePin' | 'pinning' | 'duplicate' | 'duplicating' | 'remove' | 'deleting'>;
+  onShare: () => void;
+  /** Opens the run-prompt panel (also Ctrl+Shift+R, handled by useRunPrompt). */
+  onRunPrompt: () => void;
+  /** "Run prompt" itself: the AI panel gives focus back to it when it closes. */
+  runPromptRef?: Ref<HTMLButtonElement>;
+  /** Exports at once in this format, with the current include choices. */
+  onExport: (format: ExportFormat) => void;
+  /** "More export options…": the format, template and include choices. */
+  onMoreExport: () => void;
+  onOpenPanel: (panel: PanelId) => void;
+};
+
+const EXPORT_FORMATS: Array<[ExportFormat, string]> = [
+  ['md', 'Markdown'], ['html', 'HTML'], ['pdf', 'PDF (print)'], ['docx', 'Word'], ['json', 'JSON'], ['txt', 'Text'],
+];
+const RUN_PROMPT_KEYS = ['mod', 'shift', 'R'];
+
+/**
+ * The side panel's action row (boards 03, 18): Pin, Share, Run prompt, the Export menu and the ⋯
+ * menu. Pin, Share, Run prompt, Duplicate and Move to Trash are the owner's.
+ */
+export function HeaderActions({ object, isOwner, actions, onShare, onRunPrompt, runPromptRef, onExport, onMoreExport, onOpenPanel }: ActionsProps) {
+  const { togglePin, pinning, duplicate, duplicating, remove, deleting } = actions;
+  const exportItems: MenuItem[] = [
+    ...EXPORT_FORMATS.map(([format, label]) => ({ id: format, label, onSelect: () => onExport(format) })),
+    { id: 'more', label: 'More export options…', icon: SlidersHorizontal, onSelect: onMoreExport },
+  ];
+  const moreItems: (MenuItem | 'separator')[] = [
+    ...(isOwner ? [{ id: 'duplicate', label: duplicating ? 'Duplicating…' : 'Duplicate', icon: Copy, onSelect: () => { if (!duplicating) duplicate(); } }] : []),
+    { id: 'history', label: 'Version history', icon: HistoryIcon, shortcut: ['H'], onSelect: () => onOpenPanel('history') },
+    { id: 'files', label: 'Files', icon: Paperclip, shortcut: ['F'], onSelect: () => onOpenPanel('files') },
+    ...(isOwner ? [{ id: 'trash', label: 'Move to Trash', icon: Trash2, danger: true, onSelect: () => { if (!deleting) remove(); } }] : []),
+  ];
+  return (
+    <>
+      {isOwner && (
+        <IconButton
+          label="Pin"
+          icon={Pin}
+          iconSize={16}
+          variant="secondary"
+          className="object-pin"
+          aria-pressed={!!object.is_pinned}
+          onClick={togglePin}
+          disabled={pinning}
+        />
       )}
-    </header>
+      {isOwner && <Button onClick={onShare}>Share</Button>}
+      {isOwner && (
+        <Button ref={runPromptRef} variant="primary" onClick={onRunPrompt} aria-keyshortcuts={ariaKeyshortcuts(RUN_PROMPT_KEYS)}>
+          <Sparkles size={16} aria-hidden="true" />
+          Run prompt
+        </Button>
+      )}
+      <Menu trigger={(p) => <Button {...p}>Export</Button>} items={exportItems} align="end" />
+      <Menu trigger={(p) => <IconButton {...p} label="More actions" icon={Ellipsis} iconSize={16} variant="secondary" />} items={moreItems} align="end" />
+    </>
   );
 }
