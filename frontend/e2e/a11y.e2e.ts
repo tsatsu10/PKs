@@ -19,6 +19,11 @@ const AUTH_ROUTES = [
   '/settings/profile', '/settings/appearance', '/settings/domains-tags', '/settings/ai',
   '/settings/integrations', '/settings/activity', '/settings/data', '/settings/data/import',
 ] as const;
+/**
+ * Phone only: the You hub (M11). On desktop /you redirects to /settings/profile, which
+ * AUTH_ROUTES already covers.
+ */
+const MOBILE_ROUTES = ['/you'] as const;
 /** The page each overlay pass opens its overlay over. */
 const OVERLAY_ROUTE = '/trash';
 const STRICT = process.env.A11Y_STRICT === '1';
@@ -92,14 +97,16 @@ function expectStrict(results: AxeSummary[]) {
   expect(failed.length, `axe serious/critical violations in ${failed.length} pass(es):\n${report}`).toBe(0);
 }
 
-test('authenticated routes, both themes', async ({ page }) => {
-  // About 40 passes (21 routes x 2 themes).
+test('authenticated routes, both themes', async ({ page, isMobile }) => {
+  // About 44 passes (21 routes, + /you on a phone, x 2 themes).
   test.setTimeout(240_000);
   const { id } = await createObject('Axe smoke target');
   const results: AxeSummary[] = [];
   for (const theme of THEMES) {
-    for (const route of ['/', `/objects/${id}`, ...AUTH_ROUTES]) {
+    for (const route of ['/', `/objects/${id}`, ...AUTH_ROUTES, ...(isMobile ? MOBILE_ROUTES : [])]) {
       await runAxe(page, route, theme, results);
+      // The hub itself was checked, not the desktop redirect.
+      if (route === '/you') await expect(page.getByRole('link', { name: 'Domains & tags' })).toBeVisible();
     }
   }
   await test.info().attach('axe-report', {

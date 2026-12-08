@@ -2,6 +2,7 @@
 
 **Source:** roadmap `docs/plans/2026-09-26-ultimate-knowledge-base-roadmap.md` ("Phase 0b"), audit rows in `docs/plans/2026-09-26-codebase-audit.md` (A5–A15, M5–M11, U2–U14, S14, P6).
 **Status of every item re-verified against `main` at 9990354 on 2026-11-16.** The audit's file:line references predate the 0a split; the current locations are below.
+**Status (2026-12-08):** Phase 0b is done and the Penpot redesign (M1–M6) built on it: `eslint.a11y-baseline.js` is `[]` and guarded at `[]`; axe runs with `A11Y_STRICT=1` in CI (`chromium` and `a11y-mobile`, both themes); CSS ends at 141,594 B (`css-budget.json` maxBytes 142,000), 11,137 B under the 152,731 B baseline. The board-by-board status is in `docs/design/penpot/README.md`.
 
 ## Exit criteria (roadmap, unchanged)
 
