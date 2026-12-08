@@ -52,7 +52,8 @@ type Props = {
 export default function SaveIndicator({ state, create = 'none', readOnly = false }: Props) {
   const waiting = readOnly ? null : waitingText(state.status, create);
   const text = readOnly ? 'View only' : (waiting ?? saveIndicatorText(state));
-  const problem = !readOnly && (state.status === 'retrying' || state.status === 'offline' || state.status === 'blocked'
+  // Offline is kept on this device: its own (warning) look, not the danger one.
+  const problem = !readOnly && (state.status === 'retrying' || state.status === 'blocked'
     || (waiting !== null && waiting !== '' && create === 'failed'));
   const modifier = readOnly ? 'read-only' : waiting !== null ? `create-${create}` : state.status;
   return (

@@ -1,8 +1,7 @@
 import Button from '../../components/ui/Button';
 import AdaptiveDialog from '../../components/ui/AdaptiveDialog';
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
-import { useParams, useSearchParams, Link } from 'react-router-dom';
-import { useMediaQuery } from '@mantine/hooks';
+import { useParams, Link } from 'react-router-dom';
 import { PanelRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { touchObjectView } from '../../lib/objectView';
@@ -20,6 +19,7 @@ import Header, { HeaderActions } from './Header';
 import LinkSearch from './LinkSearch';
 import MetaChips from './MetaChips';
 import SidePanel from './SidePanel';
+import { useDetailsDrawer } from './useDetailsDrawer';
 import ReadOnlyBody from './ReadOnlyBody';
 import Editor, { type EditorHandle } from './Editor';
 import InPlaceFields from './InPlaceFields';
@@ -44,9 +44,6 @@ import '../../components/ui/Page.css';
 
 /** Empty space around the content: the editor area and the editor's own frame below its last block. */
 const EMPTY_AREA = '.object-body, .blocknote-editor-wrapper, .bn-container';
-
-/** Below this width the side panel is a drawer, opened by "Details". */
-const DRAWER_QUERY = '(max-width: 1279px)';
 
 /** The object page (`/objects/:id`). The route remounts it per id, so no state carries over. */
 export default function ObjectPage() {
@@ -116,17 +113,7 @@ export default function ObjectPage() {
   const [showSharePanel, setShowSharePanel] = useState(false);
 
   // The side panel: docked at 1280 px and up, a drawer below. Its tab lives in ?panel=.
-  const drawer = useMediaQuery(DRAWER_QUERY, false, { getInitialValueInEffect: false });
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [, setSearchParams] = useSearchParams();
-  const openPanel = useCallback((panel: string) => {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.set('panel', panel);
-      return next;
-    }, { replace: true });
-    if (drawer) setDrawerOpen(true);
-  }, [drawer, setSearchParams]);
+  const { drawer, open: drawerOpen, setOpen: setDrawerOpen, openPanel } = useDetailsDrawer();
 
   const objectId = object?.id;
   const ownerId = object?.user_id;

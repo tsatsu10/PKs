@@ -24,6 +24,13 @@ describe('SaveIndicator', () => {
     expect(region.textContent).toBe(text);
   });
 
+  it('offline is a warning, not a problem: its look does not depend on rule order', () => {
+    render(<SaveIndicator state={{ status: 'offline', message: null }} />);
+    const region = screen.getByRole('status');
+    expect(region).toHaveClass('save-indicator--offline');
+    expect(region).not.toHaveClass('save-indicator--problem');
+  });
+
   it('a viewer sees "View only", whatever the queue says', () => {
     render(<SaveIndicator state={{ status: 'idle', message: null }} readOnly />);
     expect(screen.getByRole('status').textContent).toBe('View only');
@@ -62,8 +69,8 @@ const createCases: Array<[SaveState['status'], 'pending' | 'failed', string, boo
   // Nothing typed: the failed-create bar speaks for itself, and nothing is saved yet either.
   ['idle', 'pending', '', false],
   ['idle', 'failed', '', false],
-  // The connection is the more specific reason.
-  ['offline', 'pending', 'Offline: saved on this device', true],
+  // The connection is the more specific reason; offline has its own (warning) look, not the problem one.
+  ['offline', 'pending', 'Offline: saved on this device', false],
 ];
 
 describe('SaveIndicator while the object is being created', () => {

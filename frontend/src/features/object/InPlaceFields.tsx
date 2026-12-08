@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SaveFields } from './save/saveQueue';
 import type { ObjectRow } from './types';
 
@@ -19,10 +19,13 @@ const keyPointsList = (text: string) => text.split('\n').map((s) => s.trim()).fi
 
 /**
  * Title (the page's h1), summary and key points, edited in place. Uncontrolled (defaultValue), so
- * typing never re-renders the page; the parent remounts them (via key) when the object reloads.
+ * typing never re-renders the page (only the title's tooltip here); the parent remounts them (via
+ * key) when the object reloads.
  */
 export default function InPlaceFields({ object, initial, editable, onChange, autoFocusTitle }: Props) {
   const titleRef = useRef<HTMLInputElement>(null);
+  // A long title ellipsizes: its full text goes in `title`, kept up to date as it is typed.
+  const [titleText, setTitleText] = useState(initial.title ?? '');
   // Only a brand-new, empty object takes focus (phones must not pop the keyboard on open).
   const focusOnMount = useRef(autoFocusTitle);
   useEffect(() => {
@@ -39,8 +42,9 @@ export default function InPlaceFields({ object, initial, editable, onChange, aut
           aria-label="Title"
           placeholder="Untitled"
           defaultValue={initial.title ?? ''}
+          title={titleText || undefined}
           readOnly={!editable}
-          onChange={(e) => onChange({ title: e.target.value.trim() })}
+          onChange={(e) => { setTitleText(e.target.value); onChange({ title: e.target.value.trim() }); }}
           maxLength={500}
         />
       </h1>

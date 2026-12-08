@@ -7,7 +7,7 @@ import MetaChips from './MetaChips';
 
 describe('MetaChips', () => {
   const tags = Array.from({ length: 15 }, (_, i) => ({ id: `t${i + 1}`, name: `tag${i + 1}` }));
-  const base = { status: 'active', due_at: null };
+  const base = { status: 'active', due_at: null, remind_at: null };
 
   it('shows status, domains, #tags and the due day, then "+ Add"', () => {
     const object = { ...base, due_at: '2026-10-16T17:00:00Z' };
@@ -36,5 +36,11 @@ describe('MetaChips', () => {
   it('the due day is in the profile timezone: 2026-10-16T17:00Z in Africa/Accra is "Due Fri 16 Oct"', () => {
     render(<MetaChips object={{ ...base, due_at: '2026-10-16T17:00Z' }} domains={[]} tags={[]} onAdd={vi.fn()} />);
     expect(screen.getByText('Due Fri 16 Oct')).toBeInTheDocument();
+  });
+
+  it('a reminder shows its day and time in the profile timezone, to viewers too', () => {
+    render(<MetaChips object={{ ...base, remind_at: '2026-10-16T17:30:00Z' }} domains={[]} tags={[]} onAdd={vi.fn()} readOnly />);
+    expect(screen.getByText('Remind Fri 16 Oct 17:30')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '+ Add' })).not.toBeInTheDocument();
   });
 });
