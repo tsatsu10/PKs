@@ -155,3 +155,102 @@ describe('Trash selection', () => {
     await waitFor(() => expect(screen.queryByRole('table')).not.toBeInTheDocument());
   });
 });
+
+const FAIL = { data: null, error: { code: 'PGRST000', message: 'down' } };
+const errorToast = () => document.querySelector('.ui-toast--error');
+const rpcFailsFor = (badId) => sb.current.rpc.mockImplementation((_name, args) =>
+  Promise.resolve(args.p_object_id === badId ? FAIL : { data: [{ id: `f-${args.p_object_id}`, filename: 'a.pdf', storage_key: `owner/${args.p_object_id}/a.pdf` }], error: null }));
+
+describe('Trash failures', () => {
+  it('a failed Undo says so', async () => {
+    renderTrash();
+    await screen.findByText('Gone');
+    fireEvent.click(within(rowOf('Gone')).getByRole('button', { name: 'Restore' }));
+    const toast = (await screen.findByText('“Gone” restored')).closest('.ui-toast');
+    sb.current.respond = (call) => (call.ops.some(([m, [v]]) => m === 'update' && v.is_deleted) ? FAIL : { data: [], error: null });
+    fireEvent.click(within(toast).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(errorToast()).not.toBeNull());
+  });
+
+  it('a failed delete says so and keeps the row', async () => {
+    sb.current.rpc.mockImplementation(() => Promise.resolve(FAIL));
+    renderTrash();
+    await screen.findByText('Gone');
+    fireEvent.click(within(rowOf('Gone')).getByRole('button', { name: 'Delete forever' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete forever' }));
+    await waitFor(() => expect(errorToast()).not.toBeNull());
+    expect(screen.getByText('Gone')).toBeInTheDocument();
+    expect(sb.current.bucket.remove).not.toHaveBeenCalled();
+  });
+
+  it('a bulk delete that fails partway counts what went and keeps the rest selected', async () => {
+    rpcFailsFor('o2');
+    renderTrash();
+    await screen.findByText('Gone');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete 2 selected forever' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete forever' }));
+    expect(await screen.findByText('1 of 2 deleted forever; 1 failed')).toBeInTheDocument();
+    expect(sb.current.bucket.remove).toHaveBeenCalledWith(['owner/o1/a.pdf']);
+    await waitFor(() => expect(screen.queryByText('Gone')).not.toBeInTheDocument());
+    expect(screen.getByRole('checkbox', { name: 'Select Old plan' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Delete 1 selected forever' })).toBeInTheDocument();
+  });
+
+  it('warns when the attached files could not be removed', async () => {
+    rpcFailsFor(null);
+    sb.current.bucket.remove = vi.fn(() => Promise.resolve({ data: null, error: { message: 'storage down' } }));
+    renderTrash();
+    await screen.findByText('Gone');
+    fireEvent.click(within(rowOf('Gone')).getByRole('button', { name: 'Delete forever' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete forever' }));
+    expect(await screen.findByText('Deleted, but some attached files couldn’t be removed.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Gone')).not.toBeInTheDocument());
+    expect(errorToast()).toBeNull();
+  });
+});
+
+describe('Trash selection across pages', () => {
+  it('rows from Load more arrive unselected and the selection holds', async () => {
+    const first = Array.from({ length: 50 }, (_, i) => ({ id: `p${i}`, type: 'note', title: `Item ${i}`, updated_at: new Date(Date.UTC(2026, 10, 30) - i * 60000).toISOString() }));
+    const extra = { id: 'later', type: 'note', title: 'Later item', updated_at: '2026-01-01T00:00:00Z' };
+    sb.current.respond = (call) => ({ data: call.ops.some(([m]) => m === 'or') ? [extra] : first, error: null });
+    renderTrash();
+    await screen.findByText('Item 0');
+    fireEvent.click(screen.getByLabelText('Select all'));
+    fireEvent.click(screen.getByText('Load more'));
+    await screen.findByText('Later item');
+    expect(screen.getByLabelText('Select Later item')).not.toBeChecked();
+    expect(screen.getByLabelText('Select Item 49')).toBeChecked();
+    expect(screen.getByLabelText('Select all')).not.toBeChecked();
+    expect(screen.getByText('Restore 50 selected')).toBeInTheDocument();
+  }, 15000);
+});
+
+describe('Trash focus', () => {
+  it('Restore moves focus to the next row', async () => {
+    renderTrash();
+    await screen.findByText('Gone');
+    fireEvent.click(within(rowOf('Gone')).getByRole('button', { name: 'Restore' }));
+    await waitFor(() => expect(within(rowOf('Old plan')).getByRole('button', { name: 'Restore' })).toHaveFocus());
+  });
+
+  it('Delete forever on the last row moves focus to the previous row, then to the heading', async () => {
+    renderTrash();
+    await screen.findByText('Gone');
+    fireEvent.click(within(rowOf('Old plan')).getByRole('button', { name: 'Delete forever' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete forever' }));
+    await waitFor(() => expect(within(rowOf('Gone')).getByRole('button', { name: 'Restore' })).toHaveFocus());
+    fireEvent.click(within(rowOf('Gone')).getByRole('button', { name: 'Delete forever' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete forever' }));
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Trash' })).toHaveFocus());
+  });
+
+  it('keeps the dialog title while it closes', async () => {
+    renderTrash();
+    await screen.findByText('Gone');
+    fireEvent.click(within(rowOf('Gone')).getByRole('button', { name: 'Delete forever' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText(/Delete 0 objects/)).not.toBeInTheDocument();
+  });
+});

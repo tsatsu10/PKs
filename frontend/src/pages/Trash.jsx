@@ -1,13 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
 
 import { useAuth } from '../context/AuthContext';
-import { supabase } from '../lib/supabase';
-import { FILES_BUCKET, getStoragePath } from '../lib/storage';
 import { formatRelativeTime } from '../lib/relativeTime';
 import { useNotifyError } from '../lib/useNotifyError';
+import { reportError } from '../lib/reportError';
 import { useToast, UNDO_TTL_MS } from '../components/ui/Toaster';
 import TypeMark from '../components/TypeMark';
 import QueryError from '../components/QueryError';
@@ -22,6 +21,7 @@ import { useTrashList, setTrashed } from '../data/trash';
 import { optimistic } from '../data/optimistic';
 import { qk } from '../data/keys';
 import { invalidateObjectLists } from '../data/objects';
+import { deleteObjectsForever } from './trash/deleteForever';
 import './Trash.css';
 
 const titleOf = (o) => o.title || 'Untitled';
@@ -35,9 +35,41 @@ export default function Trash() {
   const notifyError = useNotifyError();
   const { rows: objects, query, removeRow } = useTrashList(user?.id ?? null);
   const [selected, setSelected] = useState(() => new Set());
-  /** The rows "Delete forever" asks about: `{ ids, title }`. */
+  /** The rows "Delete forever" asks about: `{ ids, title }`. Kept after closing, so the title holds still. */
   const [confirm, setConfirm] = useState(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const tableRef = useRef(null);
+  /** After rows leave: `{ gone, target }`, the row whose Restore gets focus once `gone` is off the page. */
+  const pendingFocus = useRef(null);
+  const [focusTick, setFocusTick] = useState(0);
+
+  // The trigger's row is gone, so focus would fall to <body>: move it to the next row, else the
+  // previous one, else the heading. Queued after the dialog's own focus return.
+  useEffect(() => {
+    const plan = pendingFocus.current;
+    if (!plan || objects.some((o) => plan.gone.has(o.id))) return;
+    pendingFocus.current = null;
+    queueMicrotask(() => {
+      const row = plan.target && tableRef.current?.querySelector(`tr[data-id="${plan.target}"] .trash-restore`);
+      (row || document.querySelector('.trash .ui-page-title'))?.focus();
+    });
+  }, [objects, focusTick]);
+
+  /** Plan focus for when `ids` leave the list (`rows` is the list as it was). */
+  function focusAfterRemoving(ids, rows = objects) {
+    const gone = new Set(ids);
+    const at = rows.flatMap((o, i) => (gone.has(o.id) ? [i] : []));
+    const next = rows.slice(Math.max(...at) + 1).find((o) => !gone.has(o.id))
+      ?? rows.slice(0, Math.min(...at)).reverse().find((o) => !gone.has(o.id));
+    pendingFocus.current = { gone, target: next?.id ?? null };
+    setFocusTick((t) => t + 1);
+  }
+
+  function askDelete(ids, title) {
+    setConfirm({ ids, title });
+    setConfirmOpen(true);
+  }
 
   // Rows that left the list (restored, deleted) drop out of the selection on their own.
   const selectedRows = objects.filter((o) => selected.has(o.id));
@@ -65,6 +97,7 @@ export default function Trash() {
   /** The rows leave the list at once and come back if the update fails. */
   async function restore(rows) {
     const ids = rows.map((o) => o.id);
+    focusAfterRemoving(ids);
     try {
       await optimistic(client, {
         keys: [{ queryKey: qk.trash.list(), exact: true }],
@@ -80,38 +113,35 @@ export default function Trash() {
       }
       invalidateObjectLists(client);
     } catch (e) {
+      pendingFocus.current = null;
       notifyError(e, 'Restore failed');
     }
   }
 
-  /** Delete each object for good, then remove the stored files it leaves behind. */
+  /** Delete forever, then say what happened: every failure, and files that couldn't be removed. */
   async function deleteForever(ids) {
+    const before = objects;
     setDeleting(true);
-    try {
-      for (const id of ids) {
-        const { data: orphans, error: err } = await supabase.rpc('delete_object_permanently', { p_object_id: id });
-        if (err) throw err;
-        const paths = (orphans || []).map((f) => f.storage_key || getStoragePath(user.id, f.id, f.filename));
-        if (paths.length) {
-          const { error: storageErr } = await supabase.storage.from(FILES_BUCKET).remove(paths);
-          if (storageErr && import.meta.env.DEV) console.warn('Storage cleanup failed:', storageErr);
-        }
-        removeRow(id);
-      }
-      addToast('success', ids.length === 1 ? 'Deleted forever' : `${ids.length} objects deleted forever`);
-    } catch (e) {
-      notifyError(e, 'Delete failed');
-    } finally {
-      setDeleting(false);
-      setConfirm(null);
+    const { deleted, failed, firstError, filesLeft } = await deleteObjectsForever(ids, user.id, removeRow);
+    setDeleting(false);
+    setConfirmOpen(false);
+    if (deleted.length) focusAfterRemoving(deleted, before);
+    if (failed.length && ids.length === 1) {
+      notifyError(firstError, 'Delete failed');
+    } else if (failed.length) {
+      reportError(firstError);
+      addToast('error', `${deleted.length} of ${ids.length} deleted forever; ${failed.length} failed`);
+      setSelected(new Set(failed));
     }
+    if (filesLeft) addToast('info', 'Deleted, but some attached files couldn’t be removed.');
+    else if (!failed.length) addToast('success', ids.length === 1 ? 'Deleted forever' : `${ids.length} objects deleted forever`);
   }
 
   const n = selectedRows.length;
   const actions = n > 0 && (
     <>
       <Button size="sm" onClick={() => restore(selectedRows)}>Restore {n} selected</Button>
-      <Button size="sm" variant="danger" onClick={() => setConfirm({ ids: selectedRows.map((o) => o.id), title: titleOf(selectedRows[0]) })}>
+      <Button size="sm" variant="danger" onClick={() => askDelete(selectedRows.map((o) => o.id), titleOf(selectedRows[0]))}>
         Delete {n} selected forever
       </Button>
     </>
@@ -135,7 +165,7 @@ export default function Trash() {
       ) : (
         <>
           <div className="trash-card">
-            <table className="ui-table trash-table" aria-label="Objects in Trash">
+            <table ref={tableRef} className="ui-table trash-table" aria-label="Objects in Trash">
               <thead>
                 <tr>
                   <th className="trash-check">
@@ -154,7 +184,7 @@ export default function Trash() {
               </thead>
               <tbody>
                 {objects.map((o) => (
-                  <tr key={o.id} className="trash-item" data-selected={selected.has(o.id) || undefined}>
+                  <tr key={o.id} className="trash-item" data-id={o.id} data-selected={selected.has(o.id) || undefined}>
                     <td className="trash-check">
                       <Checkbox label={`Select ${titleOf(o)}`} labelHidden checked={selected.has(o.id)} onChange={(on) => toggle(o.id, on)} />
                     </td>
@@ -168,7 +198,7 @@ export default function Trash() {
                     <td>
                       <div className="trash-actions">
                         <Button variant="ghost" size="sm" className="trash-restore" onClick={() => restore([o])}>Restore</Button>
-                        <Button variant="ghost" size="sm" onClick={() => setConfirm({ ids: [o.id], title: titleOf(o) })}>Delete forever</Button>
+                        <Button variant="ghost" size="sm" onClick={() => askDelete([o.id], titleOf(o))}>Delete forever</Button>
                       </div>
                     </td>
                   </tr>
@@ -181,14 +211,14 @@ export default function Trash() {
       )}
 
       <ConfirmDialog
-        open={confirm !== null}
+        open={confirmOpen}
         danger
         title={confirm?.ids.length === 1 ? `Delete “${confirm.title}” forever?` : `Delete ${confirm?.ids.length ?? 0} objects forever?`}
         message={`This also deletes ${confirm?.ids.length === 1 ? 'its' : 'their'} attached files. You can’t undo this.`}
         confirmLabel="Delete forever"
         busy={deleting}
         onConfirm={() => deleteForever(confirm.ids)}
-        onCancel={() => setConfirm(null)}
+        onCancel={() => setConfirmOpen(false)}
       />
     </Page>
   );
