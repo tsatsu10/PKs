@@ -74,7 +74,9 @@ describe('routes pass the e2e axe rules in jsdom', () => {
 
   it('/today', async () => {
     mount('/today', <Journal />);
-    expect(await screen.findByLabelText(/^Calendar for /)).toBeInTheDocument();
+    await settle();
+    expect(await screen.findByRole('textbox', { name: 'Journal entry' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Axe smoke target' })).toBeInTheDocument();
     expect(await axeWcagViolations(document.body)).toEqual([]);
   });
 

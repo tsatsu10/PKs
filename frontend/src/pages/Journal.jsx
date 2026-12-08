@@ -1,109 +1,121 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useId } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { useNotifyError } from '../lib/useNotifyError';
+import { browserTimeZone } from '../lib/timezone';
+import { addDays, dayKey, keyDate, shortDate } from '../lib/homeDates';
 import { useToast } from '../components/ui/Toaster';
 import QueryError from '../components/QueryError';
+import TypeMark from '../components/TypeMark';
+import Button from '../components/ui/Button';
+import ConfirmDialog from '../components/ui/ConfirmDialog';
+import { Textarea } from '../components/ui/Input';
+import Page from '../components/ui/Page';
+import SegmentedControl from '../components/ui/SegmentedControl';
 import { useSetCrumb } from '../features/shell/CrumbContext';
 import { useJournalMonth, useJournalDay, invalidateJournal } from '../data/journal';
+import DayStrip, { STRIP_DAYS } from './today/DayStrip';
+import MonthGrid from './today/MonthGrid';
+import TodaySide from './today/TodaySide';
+import { dayLabel, daysInMonth } from './today/dayLabels';
 import './Journal.css';
-import Button from '../components/ui/Button';
-import Page from '../components/ui/Page';
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const VIEWS = [{ value: 'days', label: 'Days' }, { value: 'month', label: 'Month' }];
+/** Where the selected day sits in a fresh strip: six days back, three ahead (board 19). */
+const STRIP_LEAD = 6;
 
-function formatDateKey(d) {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+const monthOf = (day) => `${day.slice(0, 7)}-01`;
+function shiftMonth(first, n) {
+  const [y, m] = first.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 10);
 }
 
-function getDaysInMonth(year, month) {
-  const first = new Date(year, month, 1);
-  const last = new Date(year, month + 1, 0);
-  const days = [];
-  for (let d = 1; d <= last.getDate(); d++) days.push(d);
-  const startWeekday = first.getDay();
-  return { days, startWeekday, lastDate: last.getDate() };
-}
-
+/**
+ * Today (board 19): a ten-day strip (or the month grid), the selected day's plain-text entry with
+ * an explicit Save, and a side card of what is due and what changed today.
+ */
 export default function Journal() {
   const { user } = useAuth();
   const { addToast } = useToast();
   const queryClient = useQueryClient();
   const notifyError = useNotifyError();
-  const [view, setView] = useState('calendar'); // 'calendar' | 'entry'
-  const [year, setYear] = useState(() => new Date().getFullYear());
-  const [month, setMonth] = useState(() => new Date().getMonth());
-  const [selectedDate, setSelectedDate] = useState(null); // YYYY-MM-DD
-  // entry state kept in sync with loaded row; content is the editable copy
-  const [entry, setEntry] = useState(null); // eslint-disable-line no-unused-vars -- used for reset/sync
+  const userId = user?.id ?? null;
+  const tz = user?.timezone || browserTimeZone();
+  const today = dayKey(new Date(), tz);
+
+  const [view, setView] = useState('days');
+  const [selected, setSelected] = useState(today);
+  const [stripStart, setStripStart] = useState(() => addDays(today, -STRIP_LEAD));
+  const [month, setMonth] = useState(() => monthOf(today));
   const [content, setContent] = useState('');
+  /** The entry as last loaded or saved, to tell whether the textarea holds unsaved edits. */
+  const [baseline, setBaseline] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [pendingDay, setPendingDay] = useState(null);
+  const headingId = useId();
 
-  const { days, startWeekday } = useMemo(() => getDaysInMonth(year, month), [year, month]);
-  const startStr = formatDateKey(new Date(year, month, 1));
-  const endStr = formatDateKey(new Date(year, month + 1, 0));
+  const stripQ = useJournalMonth(userId, stripStart, addDays(stripStart, STRIP_DAYS - 1));
+  const monthQ = useJournalMonth(view === 'month' ? userId : null, month, addDays(month, daysInMonth(month) - 1));
+  const stripDates = useMemo(() => new Set(stripQ.data ?? []), [stripQ.data]);
+  const monthDates = useMemo(() => new Set(monthQ.data ?? []), [monthQ.data]);
 
-  const monthQ = useJournalMonth(user?.id ?? null, startStr, endStr);
-  const entryDates = useMemo(() => new Set(monthQ.data ?? []), [monthQ.data]);
-  const loadingDates = monthQ.isPending;
+  const dayQ = useJournalDay(userId, selected);
+  // Top bar: "Today / Tue 13 Oct 2026".
+  useSetCrumb(`${shortDate(keyDate(selected), 'UTC')} ${selected.slice(0, 4)}`);
 
-  const dayQ = useJournalDay(user?.id ?? null, view === 'entry' ? selectedDate : null);
-  // The top bar reads "Today / <date>" while a day is open.
-  useSetCrumb(view === 'entry' ? selectedDate : null);
-  const loadingEntry = dayQ.isPending;
-
-  // Seed the editable copy only when the date changes or the first successful load for that
-  // date arrives — never on later data changes (a refetch must not wipe what the user typed).
+  // Seed the editable copy once per day, when its first load arrives, never on a later refetch
+  // (including the one after Save): that must not wipe what the user typed.
   const seededRef = useRef(null);
   useEffect(() => {
-    if (view !== 'entry' || !selectedDate || !dayQ.isSuccess) return;
-    const data = dayQ.data ?? null;
-    const seedKey = `${selectedDate}|${data?.id ?? 'none'}`;
-    if (seededRef.current === seedKey) return;
-    seededRef.current = seedKey;
-    setEntry(data);
-    setContent(data?.content ?? '');
-  }, [view, selectedDate, dayQ.data, dayQ.isSuccess]);
+    if (!dayQ.isSuccess || seededRef.current === selected) return;
+    seededRef.current = selected;
+    setContent(dayQ.data?.content ?? '');
+    setBaseline(dayQ.data?.content ?? '');
+  }, [selected, dayQ.data, dayQ.isSuccess]);
 
-  function goPrevMonth() {
-    if (month === 0) {
-      setMonth(11);
-      setYear((y) => y - 1);
-    } else setMonth((m) => m - 1);
+  function openDay(day) {
+    setSelected(day);
+    setContent('');
+    setBaseline('');
+    setError('');
+    seededRef.current = null;
+    setView('days');
+    if (day < stripStart || day > addDays(stripStart, STRIP_DAYS - 1)) setStripStart(addDays(day, -STRIP_LEAD));
   }
 
-  function goNextMonth() {
-    if (month === 11) {
-      setMonth(0);
-      setYear((y) => y + 1);
-    } else setMonth((m) => m + 1);
+  function selectDay(day) {
+    if (day === selected) {
+      setView('days');
+      return;
+    }
+    if (content !== baseline) setPendingDay(day);
+    else openDay(day);
   }
 
-  function handleDayClick(dateStr) {
-    setSelectedDate(dateStr);
-    setView('entry');
+  function goToday() {
+    setStripStart(addDays(today, -STRIP_LEAD));
+    setMonth(monthOf(today));
+    selectDay(today);
   }
 
-  async function handleSaveEntry() {
-    if (!user?.id || !selectedDate) return;
+  function changeView(next) {
+    if (next === 'month') setMonth(monthOf(selected));
+    setView(next);
+  }
+
+  async function handleSave() {
+    if (!userId) return;
     setError('');
     setSaving(true);
     try {
       const { error: err } = await supabase.from('journal_entries').upsert(
-        {
-          user_id: user.id,
-          entry_date: selectedDate,
-          content: content.trim(),
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'user_id,entry_date' }
+        { user_id: userId, entry_date: selected, content: content.trim(), updated_at: new Date().toISOString() },
+        { onConflict: 'user_id,entry_date' },
       );
       if (err) throw err;
+      setBaseline(content);
       await invalidateJournal(queryClient);
       addToast('success', 'Entry saved');
     } catch (err) {
@@ -113,124 +125,80 @@ export default function Journal() {
     }
   }
 
-  function backToCalendar() {
-    setView('calendar');
-    setSelectedDate(null);
-    setEntry(null);
-    setContent('');
-    seededRef.current = null;
-  }
-
-  const monthLabel = useMemo(() => new Date(year, month).toLocaleString('default', { month: 'long', year: 'numeric' }), [year, month]);
-
   if (!user) return null;
 
-  if (view === 'entry') {
-    return (
-      <Page title="Journal" className="journal-page">
-        <header className="journal-header">
-          <div className="journal-header-actions">
-            <Button className="journal-back-btn" onClick={backToCalendar}>
-              ‹ Back to calendar
-            </Button>
-            <Button variant="primary" onClick={handleSaveEntry} disabled={saving}>
+  return (
+    <Page
+      title="Today"
+      titleHidden
+      width="wide"
+      className="today"
+      actions={(
+        <>
+          <Button size="sm" onClick={goToday}>Today</Button>
+          <SegmentedControl label="Calendar view" size="sm" value={view} onChange={changeView} options={VIEWS} />
+        </>
+      )}
+    >
+      {view === 'month' ? (
+        <MonthGrid
+          month={month}
+          selected={selected}
+          today={today}
+          entryDates={monthDates}
+          loading={monthQ.isPending}
+          onShiftMonth={(n) => setMonth((m) => shiftMonth(m, n))}
+          onSelect={selectDay}
+        />
+      ) : (
+        <DayStrip
+          start={stripStart}
+          selected={selected}
+          today={today}
+          entryDates={stripDates}
+          onShift={(n) => setStripStart((s) => addDays(s, n))}
+          onSelect={selectDay}
+        />
+      )}
+
+      <div className="today-layout">
+        <section className="today-editor" aria-labelledby={headingId}>
+          <div className="today-editor-head">
+            <TypeMark type="daily" size={36} />
+            <Button variant="primary" onClick={handleSave} disabled={saving || !dayQ.isSuccess}>
               {saving ? 'Saving…' : 'Save'}
             </Button>
           </div>
-        </header>
-        {error && <div className="ui-page-error" role="alert">{error}</div>}
-        <div className="journal-entry-block">
-          <h2 className="journal-entry-date-title">{selectedDate && new Date(selectedDate + 'T12:00:00').toLocaleDateString('default', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</h2>
+          <h2 id={headingId} className="today-date">{dayLabel(selected)}</h2>
+          {error && <div className="ui-page-error" role="alert">{error}</div>}
           {dayQ.error ? (
             <QueryError what="the entry" error={dayQ.error} onRetry={() => dayQ.refetch()} />
-          ) : loadingEntry ? (
-            <p className="journal-muted">Loading…</p>
+          ) : !dayQ.isSuccess ? (
+            <p className="today-muted">Loading…</p>
           ) : (
-            <textarea
-              className="journal-entry-textarea"
+            <Textarea
+              className="today-entry"
               value={content}
               onChange={(e) => setContent(e.target.value)}
-              placeholder="Write your journal entry for this day…"
-              rows={14}
+              placeholder="Write your note for this day…"
+              rows={16}
               aria-label="Journal entry"
             />
           )}
-        </div>
-      </Page>
-    );
-  }
-
-  const blankStart = Array.from({ length: startWeekday }, (_, i) => i);
-
-  const todayStr = formatDateKey(new Date());
-  const isViewingCurrentMonth = year === new Date().getFullYear() && month === new Date().getMonth();
-
-  return (
-    <Page title="Journal" className="journal-page">
-      <header className="journal-header">
-        {!loadingDates && entryDates.size > 0 && (
-          <span className="journal-header-meta">{entryDates.size} {entryDates.size === 1 ? 'entry' : 'entries'} this month</span>
-        )}
-      </header>
-
-      <div className="journal-calendar-card">
-        <div className="journal-calendar-nav">
-          <Button className="journal-nav-btn" onClick={goPrevMonth} aria-label="Previous month">
-            ‹
-          </Button>
-          <h2 className="journal-calendar-title">{monthLabel}</h2>
-          <Button className="journal-nav-btn" onClick={goNextMonth} aria-label="Next month">
-            ›
-          </Button>
-        </div>
-        {isViewingCurrentMonth && (
-          <Button
-            className="journal-today-btn"
-            onClick={() => handleDayClick(todayStr)}
-          >
-            Today
-          </Button>
-        )}
-
-        {loadingDates ? (
-          <p className="journal-muted journal-loading">Loading…</p>
-        ) : (
-          // A labelled group of day buttons, not an ARIA grid: a grid needs rows and arrow-key
-          // navigation. The weekday row is visual only; each day's name carries its weekday.
-          <div className="journal-calendar-grid" role="group" aria-label={`Calendar for ${monthLabel}`}>
-            {WEEKDAYS.map((wd) => (
-              <div key={wd} className="journal-calendar-cell journal-calendar-head" aria-hidden="true">
-                {wd}
-              </div>
-            ))}
-            {blankStart.map((i) => (
-              <div key={`blank-${i}`} className="journal-calendar-cell journal-calendar-blank" aria-hidden="true" />
-            ))}
-            {days.map((d) => {
-              const date = new Date(year, month, d);
-              const dateStr = formatDateKey(date);
-              const weekday = date.toLocaleString('default', { weekday: 'long' });
-              const hasEntry = entryDates.has(dateStr);
-              const isToday = dateStr === todayStr;
-              return (
-                <button
-                  key={d}
-                  type="button"
-                  className={`journal-calendar-cell journal-calendar-day ${hasEntry ? 'has-entry' : ''} ${isToday ? 'today' : ''}`}
-                  onClick={() => handleDayClick(dateStr)}
-                  aria-label={`${weekday} ${d} ${monthLabel}${hasEntry ? ', has entry' : ''}`}
-                  aria-current={isToday ? 'date' : undefined}
-                >
-                  <span className="journal-day-num">{d}</span>
-                  {hasEntry && <span className="journal-day-dot" aria-hidden />}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        <p className="journal-legend">Click a date to write. Dots show days with entries.</p>
+        </section>
+        <TodaySide userId={userId} today={today} tz={tz} />
       </div>
+
+      <ConfirmDialog
+        open={pendingDay !== null}
+        danger
+        title="Discard your changes?"
+        message="Your entry for this day hasn't been saved."
+        confirmLabel="Discard"
+        cancelLabel="Keep editing"
+        onConfirm={() => { const day = pendingDay; setPendingDay(null); openDay(day); }}
+        onCancel={() => setPendingDay(null)}
+      />
     </Page>
   );
 }

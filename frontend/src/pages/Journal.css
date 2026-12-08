@@ -1,233 +1,80 @@
+/* Today (board 19, M10): date strip or month grid, the day's entry, the side card. */
+.today .ui-page-header { justify-content: flex-end; margin-bottom: var(--pks-space-4); }
 
-
-.journal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-bottom: 1.5rem;
-}
-
-.journal-header-meta {
-  font-size: 0.8125rem;
-  color: var(--pks-text-muted);
-  font-weight: 500;
-}
-
-.journal-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.journal-back-btn {
-  color: var(--pks-text-secondary);
-}
-
-.journal-calendar-card {
-  max-width: 420px;
-  margin: 0 auto;
-  background: var(--pks-surface-card);
+.today-strip,
+.today-month {
+  margin-bottom: var(--pks-space-6);
   border: 1px solid var(--pks-border-divider);
-  border-radius: 16px;
-  padding: 1.5rem;
-}
-
-.journal-calendar-nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1rem;
-}
-
-.journal-nav-btn {
-  padding: 0.5rem 0.75rem;
-  min-width: 40px;
-  font-size: 1.25rem;
-  line-height: 1;
-  color: var(--pks-text-secondary);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  transition: color 0.15s ease, background 0.15s ease;
-}
-
-.journal-nav-btn:hover {
-  color: var(--pks-text-primary);
-  background: var(--pks-border-divider);
-}
-
-.journal-today-btn {
-  width: 100%;
-  margin-bottom: 1.25rem;
-  padding: 0.5rem 1rem;
-  font-size: 0.875rem;
-}
-
-.journal-loading {
-  text-align: center;
-  padding: 1rem 0;
-}
-
-.journal-calendar-grid {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 3px;
+  border-radius: 14px;
   background: var(--pks-surface-card);
-  border-radius: 10px;
-  overflow: hidden;
-  border: 1px solid var(--pks-border-divider);
 }
 
-.journal-calendar-cell {
-  background: var(--pks-surface-card);
-  min-height: 40px;
+.today-strip { display: flex; align-items: center; gap: var(--pks-space-2); padding: var(--pks-space-3); }
+.today-days { display: flex; flex: 1; gap: var(--pks-space-2); min-width: 0; overflow-x: auto; }
+
+.today-day {
+  position: relative;
   display: flex;
+  flex: 1 0 44px;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-size: 0.8125rem;
-}
-
-.journal-calendar-head {
-  color: var(--pks-text-muted);
-  font-weight: 600;
-  padding: 0.5rem;
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.journal-calendar-head:first-child,
-.journal-calendar-head:nth-child(7) {
-  color: var(--pks-text-secondary);
-}
-
-.journal-calendar-blank {
-  background: var(--pks-surface-card);
-  cursor: default;
-  opacity: 0.6;
-}
-
-.journal-calendar-day {
-  border: none;
+  min-height: 48px;
+  border: 1px solid transparent;
+  border-radius: var(--pks-radius-md);
+  background: none;
   color: var(--pks-text-primary);
+  font: inherit;
   cursor: pointer;
-  padding: 0.35rem;
-  flex-direction: column;
-  gap: 0.2rem;
-  transition: background 0.15s ease, transform 0.1s ease;
 }
 
-.journal-calendar-day:hover {
-  background: var(--pks-border-divider);
+.today-day:hover { background: var(--pks-surface-raised); }
+.today-day[aria-pressed="true"] { border-color: var(--pks-accent-primary); background: var(--pks-accent-selected-surface); }
+.today-day[aria-current="date"] .today-day-n { color: var(--pks-accent-link); }
+.today-day-wd { color: var(--pks-text-secondary); font-size: var(--pks-text-size-xs); font-weight: var(--pks-text-weight-semibold); }
+.today-day-n { font-size: var(--pks-text-size-input); font-weight: var(--pks-text-weight-bold); }
+
+.today-dot {
+  position: absolute;
+  bottom: 4px;
+  width: 4px;
+  height: 4px;
+  border-radius: var(--pks-radius-full);
+  background: var(--pks-accent-link);
 }
 
-.journal-calendar-day:active {
-  transform: scale(0.98);
+.today-month { padding: var(--pks-space-5); }
+.today-month-nav { display: flex; align-items: center; justify-content: center; gap: var(--pks-space-4); margin-bottom: var(--pks-space-4); }
+.today-month-title { margin: 0; min-width: 10em; font-size: var(--pks-text-size-heading); text-align: center; }
+.today-month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--pks-space-2); }
+.today-month-head { color: var(--pks-text-muted); font-size: var(--pks-text-size-xs); font-weight: var(--pks-text-weight-bold); text-align: center; }
+
+.today-layout { display: grid; grid-template-columns: minmax(0, 1fr) 344px; gap: var(--pks-space-7); align-items: start; }
+.today-editor-head { display: flex; align-items: center; justify-content: space-between; }
+.today-date { margin: var(--pks-space-4) 0 var(--pks-space-5); font-size: var(--pks-text-size-display-lg); line-height: 1.2; }
+.today-entry { min-height: 360px; line-height: 1.6; resize: vertical; }
+.today-muted { margin: 0; color: var(--pks-text-muted); font-size: var(--pks-text-size-meta); }
+
+.today-side { display: grid; gap: var(--pks-space-5); }
+.today-side-section + .today-side-section { padding-top: var(--pks-space-5); border-top: 1px solid var(--pks-border-divider); }
+
+.today-side-title {
+  margin: 0 0 var(--pks-space-3);
+  color: var(--pks-text-secondary);
+  font-size: var(--pks-text-size-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
-.journal-calendar-day.has-entry {
-  color: var(--pks-accent-link);
-  font-weight: 500;
-}
-
-.journal-calendar-day.today {
-  outline: 2px solid var(--pks-accent-primary);
-  outline-offset: -2px;
-  font-weight: 600;
-}
-
-.journal-day-num {
-  line-height: 1.2;
-}
-
-.journal-day-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
-  flex-shrink: 0;
-}
-
-.journal-legend {
-  font-size: 0.75rem;
-  color: var(--pks-text-muted);
-  margin: 1rem 0 0 0;
-  text-align: center;
-}
-
-.journal-muted {
-  font-size: 0.875rem;
-  color: var(--pks-text-muted);
-  margin: 0;
-}
-
-.journal-entry-block {
-  max-width: 640px;
-  margin: 0 auto;
-}
-
-.journal-entry-textarea {
-  display: block;
-  width: 100%;
-  min-height: 320px;
-  padding: 1.25rem;
-  background: var(--pks-surface-card);
-  border: 1px solid var(--pks-border-divider);
-  border-radius: 12px;
-  color: var(--pks-text-primary);
-  font-size: 1rem;
-  line-height: 1.65;
-  resize: vertical;
-  box-sizing: border-box;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.journal-entry-textarea::placeholder {
-  color: var(--pks-text-muted);
-}
-
-.journal-entry-textarea:focus {
-  outline: none;
-  border-color: var(--pks-accent-primary);
-}
+.today-side-list { display: grid; gap: var(--pks-space-3); margin: 0; padding: 0; font-size: var(--pks-text-size-body); list-style: none; }
+.today-side-list li { display: flex; gap: var(--pks-space-3); justify-content: space-between; }
+.today-side-list a { overflow: hidden; color: var(--pks-text-primary); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.today-side-list a:hover { text-decoration: underline; }
+.today-side-time { color: var(--pks-status-warning); font-size: var(--pks-text-size-meta); }
 
 @media (max-width: 768px) {
-  .journal-calendar-nav {
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-  .journal-calendar-cell {
-    min-height: 36px;
-    font-size: 0.75rem;
-    padding: 0.25rem;
-  }
-  .journal-calendar-head {
-    font-size: 0.6875rem;
-    padding: 0.35rem;
-  }
-  .journal-entry-block {
-    width: 100%;
-    max-width: 100%;
-  }
-}
-
-.journal-calendar-title {
-  font-size: 1.25rem;
-  font-weight: 600;
-  margin: 0;
-  color: var(--pks-text-primary);
-  letter-spacing: 0.02em;
-}
-
-.journal-entry-date-title {
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: var(--pks-text-primary);
-  margin: 0 0 1.25rem 0;
-  letter-spacing: 0.02em;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--pks-border-divider);
+  .today-layout { grid-template-columns: minmax(0, 1fr); }
+  .today-date { font-size: var(--pks-text-size-title-lg); }
+  .today-day { min-height: 64px; }
+  .today-side-list li { align-items: center; min-height: var(--pks-size-touch-target); }
 }

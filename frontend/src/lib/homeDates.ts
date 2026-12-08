@@ -28,11 +28,17 @@ export function dayStart(key: string, tz: string): Date {
   return new Date(t);
 }
 
-/** The day after `key` (YYYY-MM-DD). */
-export function nextDayKey(key: string): string {
+/** `key` (YYYY-MM-DD) moved by `n` days. */
+export function addDays(key: string, n: number): string {
   const [y, m, d] = key.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 }
+
+/** The day after `key` (YYYY-MM-DD). */
+export const nextDayKey = (key: string): string => addDays(key, 1);
+
+/** A day key as a Date at noon UTC, to format with the 'UTC' zone. */
+export const keyDate = (key: string): Date => new Date(`${key}T12:00:00Z`);
 
 export function hourIn(d: Date, tz: string): number {
   return Number(parts(d, tz, { hour: '2-digit', hourCycle: 'h23' }).hour);

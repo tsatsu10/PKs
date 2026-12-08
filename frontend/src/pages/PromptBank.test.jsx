@@ -61,8 +61,9 @@ const optionTitle = (o) => o.querySelector('.ui-combobox-option-label').textCont
 const openFirst = () => fireEvent.click(screen.getByRole('button', { name: /^Executive summary/ }));
 
 describe('PromptBank', () => {
-  it('has one h1 and no nested interactive rows', () => {
+  it('has one h1 and no nested interactive cards', () => {
     const { container } = renderPage();
+    expect(screen.getByRole('heading', { level: 1, name: 'Prompts' })).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(container.querySelector('[role="button"]')).toBeNull();
     for (const button of container.querySelectorAll('button')) {
@@ -70,16 +71,27 @@ describe('PromptBank', () => {
     }
   });
 
-  it('selects a row from its main button and runs actions from their own', () => {
+  it('a category chip filters the cards', () => {
+    renderPage();
+    const categories = screen.getByRole('group', { name: 'Filter by category' });
+    expect(screen.getByRole('button', { name: /^Action items/ })).toBeInTheDocument();
+    fireEvent.click(within(categories).getByRole('button', { name: 'writing' }));
+    expect(within(categories).getByRole('button', { name: 'writing' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /^Executive summary/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Action items/ })).not.toBeInTheDocument();
+    fireEvent.click(within(categories).getByRole('button', { name: 'All' }));
+    expect(screen.getByRole('button', { name: /^Action items/ })).toBeInTheDocument();
+  });
+
+  it('opens a card in the editor dialog and runs actions from their own buttons', () => {
     renderPage();
     const row = screen.getByRole('button', { name: /^Executive summary/ }).closest('li');
     fireEvent.click(within(row).getByRole('button', { name: 'Copy prompt' }));
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith('Summarise this.');
-    expect(screen.queryByRole('heading', { name: 'Edit prompt' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Edit prompt' })).not.toBeInTheDocument();
     openFirst();
-    expect(screen.getByRole('heading', { name: 'Edit prompt' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Name')).toHaveValue('Executive summary');
-    expect(screen.getByRole('button', { name: /^Executive summary/ })).toHaveAttribute('aria-current', 'true');
+    const editor = screen.getByRole('dialog', { name: 'Edit prompt' });
+    expect(within(editor).getByLabelText('Name')).toHaveValue('Executive summary');
   });
 
   it('asks before discarding edits', () => {
@@ -88,23 +100,23 @@ describe('PromptBank', () => {
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Exec summary v2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     const confirm = screen.getByRole('dialog', { name: 'Discard your changes?' });
-    expect(screen.getByRole('heading', { name: 'Edit prompt' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Edit prompt' })).toBeInTheDocument();
     fireEvent.click(within(confirm).getByRole('button', { name: 'Keep editing' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Discard your changes?' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Name')).toHaveValue('Exec summary v2');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
-    expect(screen.queryByRole('heading', { name: 'Edit prompt' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Edit prompt' })).not.toBeInTheDocument();
   });
 
-  it('asks before switching to another prompt with unsaved edits', () => {
+  it('asks before Escape drops unsaved edits', () => {
     renderPage();
     openFirst();
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Changed' } });
-    fireEvent.click(screen.getByRole('button', { name: /^Action items/ }));
+    const name = screen.getByLabelText('Name');
+    fireEvent.change(name, { target: { value: 'Changed' } });
+    fireEvent.keyDown(name, { key: 'Escape' });
     expect(screen.getByRole('dialog', { name: 'Discard your changes?' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
-    expect(screen.getByLabelText('Name')).toHaveValue('Action items');
+    expect(screen.getByRole('dialog', { name: 'Edit prompt' })).toBeInTheDocument();
   });
 
   it('closes at once when nothing changed', () => {
@@ -112,7 +124,6 @@ describe('PromptBank', () => {
     openFirst();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Edit prompt' })).not.toBeInTheDocument();
   });
 
   it('confirms a delete in a dialog', () => {
@@ -123,11 +134,11 @@ describe('PromptBank', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('shows tags as chips with named remove buttons', () => {
+  it('shows categories as chips with named remove buttons', () => {
     renderPage();
     openFirst();
-    fireEvent.click(screen.getByRole('button', { name: 'Remove tag writing' }));
-    expect(screen.queryByRole('button', { name: 'Remove tag writing' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove category writing' }));
+    expect(screen.queryByRole('button', { name: 'Remove category writing' })).not.toBeInTheDocument();
   });
 
   it('offers a first prompt when there are none', () => {
@@ -135,7 +146,7 @@ describe('PromptBank', () => {
     renderPage();
     expect(screen.getByText('No prompts yet')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save your first prompt' }));
-    expect(screen.getByRole('heading', { name: 'Save new prompt' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'New prompt' })).toBeInTheDocument();
   });
 
   it('"Use on…" picks an object and opens it with the prompt ready to run', () => {

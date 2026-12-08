@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
@@ -76,15 +76,16 @@ describe('Search (A10, M5)', () => {
   });
 });
 
-describe('PasteBin (A15)', () => {
+describe('PasteBin (A15, Snippets)', () => {
   beforeEach(() => {
     pastes.rows = [
-      { id: 'p1', title: 'Snippet one', content: 'a', updated_at: '2026-11-01T00:00:00Z' },
+      { id: 'p1', title: 'Snippet one', content: 'select 1;', updated_at: '2026-11-01T00:00:00Z' },
       { id: 'p2', title: 'Snippet two', content: 'b', updated_at: '2026-11-02T00:00:00Z' },
     ];
   });
+  afterEach(() => vi.unstubAllGlobals());
 
-  it('marks the selected paste as current', () => {
+  it('marks the selected snippet as current', () => {
     wrap(<PasteBin />);
     const one = screen.getByRole('button', { name: /Snippet one/ });
     const two = screen.getByRole('button', { name: /Snippet two/ });
@@ -94,10 +95,30 @@ describe('PasteBin (A15)', () => {
     expect(two).not.toHaveAttribute('aria-current');
   });
 
-  it('has one h1 and labelled editor fields', () => {
+  it('has one h1, a count and labelled editor fields', () => {
     wrap(<PasteBin />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Paste bin' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Paste title')).toBeInTheDocument();
-    expect(screen.getByLabelText('Paste content')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Snippets' })).toBeInTheDocument();
+    expect(screen.getByText('2 snippets')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'New snippet' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Snippet title')).toBeInTheDocument();
+    expect(screen.getByLabelText('Snippet content')).toBeInTheDocument();
+  });
+
+  it('Copy writes the snippet to the clipboard and says "Copied"', async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: { writeText } } }));
+    wrap(<PasteBin />);
+    fireEvent.click(screen.getByRole('button', { name: /Snippet one/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    expect(await screen.findByText('Copied')).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith('select 1;');
+  });
+
+  it('Copy without a clipboard says it failed', async () => {
+    vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: undefined } }));
+    wrap(<PasteBin />);
+    fireEvent.click(screen.getByRole('button', { name: /Snippet one/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    expect(await screen.findByText('Copy failed')).toBeInTheDocument();
   });
 });
