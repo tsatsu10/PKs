@@ -133,6 +133,8 @@ describe('Properties', () => {
   it('Status and Type are selects; Source stays hidden until "+ Add property" → Source', () => {
     const onChange = vi.fn();
     render(<Properties object={TEST_OBJECT} initial={TEST_OBJECT} isOwner onChange={onChange} />);
+    // Under the page's h1, a panel section is an h2: no skipped level.
+    expect(screen.getByRole('heading', { level: 2, name: 'Note properties' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Status' })).toHaveValue('active');
     expect(screen.getByRole('combobox', { name: 'Type' })).toHaveValue('note');
     expect(screen.queryByRole('textbox', { name: 'Source' })).not.toBeInTheDocument();
@@ -150,6 +152,17 @@ describe('Properties', () => {
     expect(screen.getByLabelText('Due')).toHaveAccessibleDescription('Africa/Accra (your timezone)');
     fireEvent.click(screen.getByRole('button', { name: '+ Add property' }));
     expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Reminder', 'Source', 'Cover URL']);
+  });
+
+  it.each([
+    // The chips beside it use the profile zone: when this device is elsewhere, say so.
+    ['Europe/Berlin', 'Africa/Accra (this device)'],
+    ['Africa/Accra', 'Africa/Accra (your timezone)'],
+    [null, 'Africa/Accra (your timezone)'],
+  ])('with the profile zone %s, the helper reads "%s"', (profileTimeZone, helper) => {
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ timeZone: 'Africa/Accra' } as Intl.ResolvedDateTimeFormatOptions);
+    render(<Properties object={TEST_OBJECT} initial={{ ...TEST_OBJECT, remind_at: '2026-10-16T17:00:00Z' }} isOwner onChange={noop} profileTimeZone={profileTimeZone} />);
+    expect(screen.getByLabelText('Reminder')).toHaveAccessibleDescription(helper);
   });
 });
 

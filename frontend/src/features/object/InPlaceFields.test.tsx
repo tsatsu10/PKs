@@ -18,3 +18,14 @@ describe('InPlaceFields: a long title', () => {
     expect(onChange).toHaveBeenLastCalledWith({ title: retyped });
   });
 });
+
+describe('InPlaceFields: an empty title', () => {
+  it('still gives the page heading a name ("Untitled"); typing a title names it', () => {
+    render(<InPlaceFields object={TEST_OBJECT} initial={{ ...TEST_OBJECT, title: '' }} editable onChange={vi.fn()} autoFocusTitle={false} />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Untitled' })).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Plans' } });
+    expect(screen.getByRole('heading', { level: 1, name: 'Plans' })).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: '  ' } });
+    expect(screen.getByRole('heading', { level: 1, name: 'Untitled' })).toBeInTheDocument();
+  });
+});

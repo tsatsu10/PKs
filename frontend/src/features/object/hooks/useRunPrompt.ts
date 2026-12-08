@@ -75,13 +75,15 @@ export function useRunPrompt({ object, userId, promptTemplates, setPromptRuns, s
         if (!object || !promptTemplates?.length) return;
         const applicable = promptTemplates.filter((t) => appliesTo(t, object.type));
         if (!applicable.length) return;
+        // Opening clears an earlier run's error, as Run prompt does; already open, it stays.
+        if (!showRunPanel) setError('');
         setShowRunPanel(true);
         setRunTemplateId((current) => current || applicable[0].id);
       }
     }
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [object, promptTemplates]);
+  }, [object, promptTemplates, showRunPanel, setError]);
 
   useEffect(() => {
     if (!showRunPanel || runPromptSource !== 'bank' || !runTemplateId || runPromptEditFromBank) return;
@@ -100,6 +102,7 @@ export function useRunPrompt({ object, userId, promptTemplates, setPromptRuns, s
     if (!runPromptFromUrl || !object || !promptTemplates?.length) return;
     const template = promptTemplates.find((t) => t.id === runPromptFromUrl);
     if (!template || !appliesTo(template, object.type)) return;
+    setError('');
     setRunTemplateId(runPromptFromUrl);
     setShowRunPanel(true);
     setSearchParams((prev) => {
@@ -107,7 +110,7 @@ export function useRunPrompt({ object, userId, promptTemplates, setPromptRuns, s
       next.delete('runPrompt');
       return next;
     }, { replace: true });
-  }, [runPromptFromUrl, object, promptTemplates, setSearchParams]);
+  }, [runPromptFromUrl, object, promptTemplates, setSearchParams, setError]);
 
   /** Opens the panel fresh. Already open, it does nothing, so unsaved output is never reset. */
   function openRunPanel() {

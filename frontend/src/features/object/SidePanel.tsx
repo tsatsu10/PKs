@@ -15,7 +15,7 @@ export type PanelId = (typeof PANELS)[number]['id'];
 type Props = {
   /** In order; each id is a `?panel=` value (connections, properties, files, history). */
   tabs: TabItem[];
-  /** The action row above the tabs. */
+  /** The action row above the tabs (none when null: New object's phone bar holds them instead). */
   actions: ReactNode;
   /** Replaces the tabs and their bodies (e.g. "Run a prompt"); the action row stays. */
   mode?: ReactNode;
@@ -38,7 +38,7 @@ export default function SidePanel({ tabs, actions, mode }: Props) {
   };
   return (
     <div className="object-side-panel">
-      <div className="object-side-actions">{actions}</div>
+      {actions != null && <div className="object-side-actions">{actions}</div>}
       {mode ?? <Tabs label="Details" tabs={tabs} value={active} onChange={select} />}
     </div>
   );
@@ -52,7 +52,7 @@ export function PanelSection({ title, actions, id, children }: SectionProps) {
   return (
     <section id={id} className="object-panel-section" aria-labelledby={headingId}>
       <div className="object-panel-head">
-        <h3 id={headingId} className="object-panel-title">{title}</h3>
+        <h2 id={headingId} className="object-panel-title">{title}</h2>
         {actions}
       </div>
       {children}

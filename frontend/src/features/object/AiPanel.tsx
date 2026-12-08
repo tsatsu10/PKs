@@ -56,8 +56,11 @@ type PanelProps = {
   run: Run;
   promptTemplates: PromptTemplate[];
   error: string;
-  /** "Run prompt": focus goes back to it when the panel closes. */
-  returnFocusRef?: RefObject<HTMLElement | null>;
+  /**
+   * Where focus goes when the panel closes, asked then: "Run prompt". Given nothing (a shared editor
+   * has no Run prompt; Ctrl+Shift+R opened it), focus goes to the side panel's selected tab.
+   */
+  returnFocus?: () => HTMLElement | null | undefined;
   /** The "Run a prompt" heading, for the page to focus (the drawer's initial focus, Run prompt again). */
   headingRef?: RefObject<HTMLHeadingElement | null>;
 };
@@ -66,7 +69,7 @@ type PanelProps = {
  * The side panel's AI mode (board 14): source, template, prompt, provider and model, Run, then the
  * output in an AI-written card. Nothing streams: the run returns one answer.
  */
-export function RunPromptPanel({ object, run, promptTemplates, error, returnFocusRef, headingRef: givenHeadingRef }: PanelProps) {
+export function RunPromptPanel({ object, run, promptTemplates, error, returnFocus, headingRef: givenHeadingRef }: PanelProps) {
   const {
     runPromptSource, setRunPromptSource, runTemplateId, setRunTemplateId, runPromptText, setRunPromptText,
     runPromptEditFromBank, setRunPromptEditFromBank, aiProviders, runAiProviderId, setRunAiProviderId,
@@ -82,6 +85,7 @@ export function RunPromptPanel({ object, run, promptTemplates, error, returnFocu
   if (runOutput !== '' && !hasOutput) setHasOutput(true);
   const sectionRef = useRef<HTMLElement>(null);
   const closeRef = useRef(requestCloseRunPanel);
+  const returnFocusRef = useRef(returnFocus);
   const { provider } = resolveRunSelection(runAiProviderId, aiProviders);
   const usingServerKey = isServerSelection(runAiProviderId);
   const allowedModels = modelsForProvider(provider, usingServerKey) as Array<{ id: string; label: string }>;
@@ -91,20 +95,26 @@ export function RunPromptPanel({ object, run, promptTemplates, error, returnFocu
     if (effectiveModel && effectiveModel !== runAiModel) setRunAiModel(effectiveModel);
   }, [effectiveModel, runAiModel, setRunAiModel]);
 
-  // Focus moves in on open and back to "Run prompt" on close. The heading is still connected
-  // after StrictMode's test unmount, so that one doesn't move focus. A layout effect, so a
-  // confirm dialog opening with the panel still takes focus after it. The button is read when
-  // the panel closes (not when it opened): the action row may have re-rendered it since.
+  // Focus moves in on open and back to "Run prompt" (or the selected tab) on close. The heading is
+  // still connected after StrictMode's test unmount, so that one doesn't move focus. A layout
+  // effect, so a confirm dialog opening with the panel still takes focus after it. The target is
+  // asked for when the panel closes (not when it opened): the action row may have re-rendered it.
+  useEffect(() => { returnFocusRef.current = returnFocus; });
   useLayoutEffect(() => {
     const heading = headingRef.current;
-    const returnTo = returnFocusRef;
+    // The side panel this mode stands in: its tabs are back once it closes.
+    const sidePanel = sectionRef.current?.closest<HTMLElement>('.object-side-panel');
     heading?.focus();
     return () => {
       queueMicrotask(() => {
-        if (!heading?.isConnected) returnTo?.current?.focus();
+        if (heading?.isConnected) return;
+        const target = returnFocusRef.current?.();
+        if (target?.isConnected) target.focus();
+        // Gone with a closing drawer, the drawer gives focus back itself.
+        else if (sidePanel?.isConnected) sidePanel.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
       });
     };
-  }, [returnFocusRef, headingRef]);
+  }, [headingRef]);
 
   // Escape from inside the panel closes it (in the drawer too, which stays open). A DOM listener:
   // keys from the confirm dialog, a portal, don't reach it, so they answer the dialog only.

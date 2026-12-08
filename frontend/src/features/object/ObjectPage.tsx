@@ -49,7 +49,7 @@ const EMPTY_AREA = '.object-body, .blocknote-editor-wrapper, .bn-container';
 /** The object page (`/objects/:id`). The route remounts it per id, so no state carries over. */
 export default function ObjectPage() {
   const { id } = useParams();
-  const { user } = useAuth() as { user: { id: string; email?: string } | null };
+  const { user } = useAuth() as { user: { id: string; email?: string; timezone?: string | null } | null };
   const userId = user?.id ?? undefined;
   const page = useObjectPage({ id, userId });
   const {
@@ -121,10 +121,19 @@ export default function ObjectPage() {
   // The side panel: docked at 1280 px and up, a drawer below. Its tab lives in ?panel=.
   const { drawer, open: drawerOpen, setOpen: setDrawerOpen, openPanel } = useDetailsDrawer();
   // A tab can't show under the AI mode: close it first (asking when there is output to lose).
+  // Closed for a tab (View their version, a chip), focus goes to that tab, not to Run prompt.
+  const closeToTabRef = useRef(false);
   const selectPanel = (panel: PanelId) => {
-    if (run.showRunPanel) run.requestCloseRunPanel();
+    if (run.showRunPanel) {
+      closeToTabRef.current = true;
+      run.requestCloseRunPanel();
+    }
     openPanel(panel);
   };
+  // Opened again, or kept open at the discard question: closing goes back to Run prompt.
+  useEffect(() => {
+    if (run.showRunPanel && !run.confirmDiscard) closeToTabRef.current = false;
+  }, [run.showRunPanel, run.confirmDiscard]);
 
   const objectId = object?.id;
   const ownerId = object?.user_id;
@@ -191,6 +200,7 @@ export default function ObjectPage() {
         isOwner={isOwner}
         onChange={change}
         taxonomy={taxonomyRows}
+        profileTimeZone={user?.timezone}
       />
     ) : <dl className="object-props">{taxonomyRows}</dl>,
     files: <Attachments isOwner={isOwner} files={attachedFiles} error={panelErrors.files} onRetry={() => retryPanel('files')} attachments={attachments} />,
@@ -238,7 +248,8 @@ export default function ObjectPage() {
             run={run}
             promptTemplates={promptTemplates}
             error={runError}
-            returnFocusRef={runPromptRef}
+            // No Run prompt (a shared editor), or closed for a tab: the panel falls back to the selected tab.
+            returnFocus={() => (closeToTabRef.current ? null : runPromptRef.current)}
             headingRef={aiHeadingRef}
           />
         ) : undefined}
@@ -253,7 +264,7 @@ export default function ObjectPage() {
       <div className="object-editor" role="presentation" onClick={canEdit ? onMainClick : undefined}>
         <Header
           object={object}
-          status={<SaveIndicator state={save.state} create={create.status} readOnly={!canEdit} />}
+          status={<SaveIndicator state={save.state} create={create.status} readOnly={!canEdit} ready={save.ready} />}
           details={drawer ? (
             <Button aria-haspopup="dialog" onClick={() => setDrawerOpen(true)}>
               <PanelRight size={16} aria-hidden="true" />

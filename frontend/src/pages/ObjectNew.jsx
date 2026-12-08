@@ -330,7 +330,8 @@ export default function ObjectNew() {
         ) : (
           <>
             <div className="object-fields">
-              <h1 className="object-title">
+              {/* Empty, the input gives the heading no text: name it as its placeholder does. */}
+              <h1 className="object-title" aria-label={form.title.trim() ? undefined : 'Untitled'}>
                 <input
                   type="text"
                   className="object-title-input notion-title-input"
@@ -368,8 +369,11 @@ export default function ObjectNew() {
         )}
       </div>
       <aside className="object-side" aria-label="Details">
-        <SidePanel actions={actions} tabs={[{ id: 'properties', label: 'Properties', panel: properties }]} />
+        <SidePanel actions={narrow ? null : actions} tabs={[{ id: 'properties', label: 'Properties', panel: properties }]} />
       </aside>
+      {/* On a phone the panel follows the editor, so Create would drift down the page: it sits in
+          a bar at the end of the form instead, sticky above the bottom nav (M10). */}
+      {narrow && <div className="object-new-submit-bar">{actions}</div>}
     </form>
   );
 }

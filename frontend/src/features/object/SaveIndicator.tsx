@@ -43,19 +43,25 @@ type Props = {
   create?: CreateStatus;
   /** The user can only view this object. */
   readOnly?: boolean;
+  /**
+   * The save queue has opened. Before that its state is a placeholder "idle", which would claim
+   * "✓ Saved" while a restored local copy may still hold unsent edits: say nothing until then.
+   */
+  ready?: boolean;
 };
 
 /**
  * Autosave status, top right of the object header. The live region stays mounted so changes are
  * announced; the retry countdown is hidden from it, so it isn't read out every second.
  */
-export default function SaveIndicator({ state, create = 'none', readOnly = false }: Props) {
-  const waiting = readOnly ? null : waitingText(state.status, create);
-  const text = readOnly ? 'View only' : (waiting ?? saveIndicatorText(state));
+export default function SaveIndicator({ state, create = 'none', readOnly = false, ready = true }: Props) {
+  const silent = !readOnly && !ready;
+  const waiting = readOnly || silent ? null : waitingText(state.status, create);
+  const text = readOnly ? 'View only' : silent ? '' : (waiting ?? saveIndicatorText(state));
   // Offline is kept on this device: its own (warning) look, not the danger one.
-  const problem = !readOnly && (state.status === 'retrying' || state.status === 'blocked'
+  const problem = !readOnly && !silent && (state.status === 'retrying' || state.status === 'blocked'
     || (waiting !== null && waiting !== '' && create === 'failed'));
-  const modifier = readOnly ? 'read-only' : waiting !== null ? `create-${create}` : state.status;
+  const modifier = readOnly ? 'read-only' : silent ? 'opening' : waiting !== null ? `create-${create}` : state.status;
   return (
     <span
       role="status"
@@ -63,7 +69,7 @@ export default function SaveIndicator({ state, create = 'none', readOnly = false
       className={`save-indicator save-indicator--${modifier}${problem ? ' save-indicator--problem' : ''}`}
     >
       {text}
-      {!readOnly && state.status === 'retrying' && state.retryAt !== undefined && (
+      {!readOnly && !silent && state.status === 'retrying' && state.retryAt !== undefined && (
         <RetryCountdown key={state.retryAt} at={state.retryAt} />
       )}
     </span>

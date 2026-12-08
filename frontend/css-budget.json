@@ -1,5 +1,5 @@
 {
-  "maxBytes": 150000,
+  "maxBytes": 142000,
   "allow": [
     "bn-container",
     "bn-editor",

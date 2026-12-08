@@ -673,3 +673,21 @@
     border-left: 0;
   }
 }
+
+/* Phone: Create in reach (M10), above nav and safe area. Block, as a sticky grid item keeps to its row. */
+@media (max-width: 768px) {
+  .object-new { display: block; }
+  .object-new-submit-bar {
+    position: sticky;
+    bottom: var(--mobile-nav-offset);
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--pks-space-3);
+    padding: var(--pks-space-3) var(--pks-space-5);
+    border-top: 1px solid var(--pks-border-divider);
+    background: var(--pks-bg-app);
+  }
+  .object-new :is(input, select, textarea, [contenteditable]) {
+    scroll-margin-bottom: calc(var(--mobile-nav-offset) + 72px);
+  }
+}

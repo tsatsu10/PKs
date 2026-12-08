@@ -6,12 +6,12 @@ import { ToastProvider } from '../../components/ui/Toaster';
 import type { ObjectRow } from './types';
 
 /** Query client + toasts + router, for rendering the object page's hooks and components in tests. */
-export function hookWrapper(client: QueryClient = createTestQueryClient()) {
+export function hookWrapper(client: QueryClient = createTestQueryClient(), initialEntries?: string[]) {
   return function Wrapper({ children }: { children: ReactNode }) {
     return (
       <QueryClientProvider client={client}>
         <ToastProvider>
-          <MemoryRouter>{children}</MemoryRouter>
+          <MemoryRouter initialEntries={initialEntries}>{children}</MemoryRouter>
         </ToastProvider>
       </QueryClientProvider>
     );

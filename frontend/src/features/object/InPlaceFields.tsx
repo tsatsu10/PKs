@@ -34,7 +34,8 @@ export default function InPlaceFields({ object, initial, editable, onChange, aut
 
   return (
     <div className="object-fields">
-      <h1 className="object-title">
+      {/* Empty, the input gives the heading no text: name it as its placeholder does. */}
+      <h1 className="object-title" aria-label={titleText.trim() ? undefined : 'Untitled'}>
         <input
           ref={titleRef}
           type="text"

@@ -41,13 +41,16 @@ const TRUNCATED = 'This object is long, so only its first 50,000 characters were
 const has = (call: Call, m: string) => call.ops.some(([op]) => op === m);
 /** When set, the next save hits a newer revision (as in ObjectPage.test's conflict test). */
 let conflict = false;
+/** Whose object it is, and the signed-in user's share on it (a shared editor has no Run prompt). */
+let objectOwner = 'owner';
+let myShare: unknown = null;
 function respond(call: Call) {
   if (conflict && call.table === 'knowledge_objects' && has(call, 'update')) return { data: [], error: null };
   if (conflict && call.table === 'knowledge_objects' && call.ops.some(([m, a]) => m === 'select' && a[0] === 'revision, user_id, is_deleted')) {
     return { data: { revision: 9, user_id: 'owner', is_deleted: false }, error: null };
   }
-  if (call.table === 'knowledge_objects' && has(call, 'maybeSingle')) return { data: OBJ, error: null };
-  if (call.table === 'share_permissions' && has(call, 'maybeSingle')) return { data: null, error: null };
+  if (call.table === 'knowledge_objects' && has(call, 'maybeSingle')) return { data: { ...OBJ, user_id: objectOwner }, error: null };
+  if (call.table === 'share_permissions' && has(call, 'maybeSingle')) return { data: myShare, error: null };
   if (call.table === 'prompt_templates') return { data: TEMPLATES, error: null };
   return { data: [], error: null };
 }
@@ -84,6 +87,8 @@ async function runCustom(region: HTMLElement) {
 beforeEach(async () => {
   await clear();
   conflict = false;
+  objectOwner = 'owner';
+  myShare = null;
   scrollIntoView = vi.fn<(arg?: boolean | ScrollIntoViewOptions) => void>();
   Element.prototype.scrollIntoView = scrollIntoView;
   stubMatchMedia(() => false);
@@ -189,7 +194,7 @@ describe('AI mode in the side panel (board 14)', { timeout: 15_000 }, () => {
     expect(document.querySelector('.ui-page-error')).toBeNull();
   });
 
-  it('"View their version" from the AI mode closes it and shows History', async () => {
+  it('"View their version" from the AI mode closes it, shows History and focuses its tab', async () => {
     conflict = true;
     renderPage();
     const region = await openAi();
@@ -201,8 +206,25 @@ describe('AI mode in the side panel (board 14)', { timeout: 15_000 }, () => {
     const history = screen.getByRole('tab', { name: 'History', selected: true });
     expect(screen.getByRole('tabpanel', { name: 'History' })).toBeVisible();
     expect(history).toBeInTheDocument();
+    // Not back to Run prompt: the user asked for History.
+    await waitFor(() => expect(history).toHaveFocus());
     await act(() => new Promise<void>((r) => { requestAnimationFrame(() => r()); }));
     expect(scrollIntoView).toHaveBeenCalled();
+  });
+
+  it('opened by Ctrl+Shift+R with no Run prompt to return to (a shared editor), closing focuses the selected tab', async () => {
+    objectOwner = 'someone';
+    myShare = { id: 's', role: 'editor' };
+    renderPage();
+    await screen.findByRole('tablist', { name: 'Details' });
+    expect(screen.queryByRole('button', { name: 'Run prompt' })).not.toBeInTheDocument();
+    // The shortcut needs the templates, which load after the page: press until it opens.
+    const region = await waitFor(() => {
+      fireEvent.keyDown(document, { ctrlKey: true, shiftKey: true, key: 'R' });
+      return screen.getByRole('region', { name: 'Run a prompt' });
+    });
+    fireEvent.click(within(region).getByRole('button', { name: 'Close Run a prompt' }));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Connections', selected: true })).toHaveFocus());
   });
 
   it('below 1280 px the AI mode opens the drawer on its heading; closing the drawer closes it', async () => {

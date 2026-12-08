@@ -16,10 +16,10 @@ const TEMPLATES = [
   { id: 'p2', name: 'Any', prompt_text: 'b', applies_to_types: null },
 ];
 
-function setup() {
+function setup(setError = vi.fn(), initialEntries?: string[]) {
   return renderHook(() => useRunPrompt({
-    object: TEST_OBJECT, userId: 'owner', promptTemplates: TEMPLATES, setPromptRuns: vi.fn(), setError: vi.fn(),
-  }), { wrapper: hookWrapper() });
+    object: TEST_OBJECT, userId: 'owner', promptTemplates: TEMPLATES, setPromptRuns: vi.fn(), setError,
+  }), { wrapper: hookWrapper(undefined, initialEntries) });
 }
 
 const shortcut = () => document.dispatchEvent(new KeyboardEvent('keydown', { ctrlKey: true, shiftKey: true, key: 'R', bubbles: true }));
@@ -37,6 +37,25 @@ describe('useRunPrompt', () => {
     act(shortcut);
     expect(result.current.showRunPanel).toBe(true);
     expect(result.current.runTemplateId).toBe('p2');
+  });
+
+  it('Ctrl+Shift+R clears an earlier run error, as Run prompt does; already open, it leaves the error', () => {
+    const setError = vi.fn();
+    const { result } = setup(setError);
+    act(shortcut);
+    expect(result.current.showRunPanel).toBe(true);
+    expect(setError).toHaveBeenCalledWith('');
+    setError.mockClear();
+    act(shortcut);
+    expect(setError).not.toHaveBeenCalled();
+  });
+
+  it('?runPrompt= clears an earlier run error too', () => {
+    const setError = vi.fn();
+    const { result } = setup(setError, ['/objects/o1?runPrompt=p2']);
+    expect(result.current.showRunPanel).toBe(true);
+    expect(result.current.runTemplateId).toBe('p2');
+    expect(setError).toHaveBeenCalledWith('');
   });
 
   it('Ctrl+Shift+R while typing in an input does nothing', () => {

@@ -31,8 +31,20 @@ describe('SaveIndicator', () => {
     expect(region).not.toHaveClass('save-indicator--problem');
   });
 
+  it('says nothing until the save queue is ready: a restored local copy may still hold unsent edits', () => {
+    const { rerender } = render(<SaveIndicator state={{ status: 'idle', message: null }} ready={false} />);
+    // The live region stays mounted, empty, so what it says next is announced.
+    const region = screen.getByRole('status');
+    expect(region).toHaveAttribute('aria-live', 'polite');
+    expect(region.textContent).toBe('');
+    rerender(<SaveIndicator state={{ status: 'pending', message: null }} ready />);
+    expect(screen.getByRole('status')).toBe(region);
+    expect(region.textContent).toBe('Saving…');
+  });
+
   it('a viewer sees "View only", whatever the queue says', () => {
-    render(<SaveIndicator state={{ status: 'idle', message: null }} readOnly />);
+    // A viewer has no save queue, so it is never ready.
+    render(<SaveIndicator state={{ status: 'idle', message: null }} readOnly ready={false} />);
     expect(screen.getByRole('status').textContent).toBe('View only');
   });
 });

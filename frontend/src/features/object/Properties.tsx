@@ -18,6 +18,8 @@ type Props = {
   onChange: (fields: SaveFields) => void;
   /** The Domain and Tags rows (Taxonomy), placed after Type. */
   taxonomy?: ReactNode;
+  /** The profile's timezone, which the chips under the title use. */
+  profileTimeZone?: string | null;
 };
 type Optional = 'due_at' | 'remind_at' | 'source' | 'cover_url';
 
@@ -31,10 +33,12 @@ const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
  * Shared editors may change the source only (the database guard rejects the rest), so they see
  * the others as text. Uncontrolled: it reads `initial` once.
  */
-export default function Properties({ object, initial, isOwner, onChange, taxonomy }: Props) {
+export default function Properties({ object, initial, isOwner, onChange, taxonomy, profileTimeZone }: Props) {
   const id = useId();
   const isBookmark = object.type === 'bookmark';
+  // datetime-local takes this device's time; the chips show the profile zone. Say which when they differ.
   const tz = browserTimeZone();
+  const tzHelp = `${tz} (${profileTimeZone && profileTimeZone !== tz ? 'this device' : 'your timezone'})`;
   const labels: Record<Optional, string> = { due_at: 'Due', remind_at: 'Reminder', source: isBookmark ? 'URL' : 'Source', cover_url: 'Cover URL' };
   const [added, setAdded] = useState<Optional[]>([]);
   const [focusField, setFocusField] = useState<Optional | null>(null);
@@ -59,7 +63,7 @@ export default function Properties({ object, initial, isOwner, onChange, taxonom
     <>
       <Input id={`${id}-${f}`} ref={ref(f)} type="datetime-local" aria-describedby={`${id}-${f}-tz`} defaultValue={isoToDateTimeLocal(initial[f])}
         onChange={(e) => onChange({ [f]: dateTimeLocalToIso(e.target.value) })} />
-      <p id={`${id}-${f}-tz`} className="object-prop-help">{`${tz} (your timezone)`}</p>
+      <p id={`${id}-${f}-tz`} className="object-prop-help">{tzHelp}</p>
     </>
   ) : localTime(initial[f])) : null);
 
