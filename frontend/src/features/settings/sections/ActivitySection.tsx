@@ -1,53 +1,155 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import LoadMore from '../../../components/LoadMore';
 import QueryError from '../../../components/QueryError';
 import { SkeletonList } from '../../../components/Skeleton';
 import Card from '../../../components/ui/Card';
+import Field from '../../../components/ui/Field';
+import Input from '../../../components/ui/Input';
+import Select from '../../../components/ui/Select';
 import { useAuth } from '../../../context/AuthContext';
 import { AUDIT_ACTION_LIST } from '../../../constants';
-import { useAuditLogs } from '../../../data/auditLogs';
+import { useAuditLogs, type AuditRow } from '../../../data/auditLogs';
+import { dayKey, daysBetween, shortDate, timeIn } from '../../../lib/homeDates';
+import { browserTimeZone } from '../../../lib/timezone';
 import { SETTINGS_SECTIONS } from '../../shell/routeMeta';
-import '../../../components/ui/Input.css';
-import '../../../components/ui/Field.css';
 
-type AuditPayload = { title?: unknown; format?: unknown };
+type AuditPayload = { title?: unknown; format?: unknown; objectCount?: unknown };
+type Range = 'all' | '7d' | '30d' | 'custom';
 
-function formatAction(action: string) {
-  return action.replace(/_/g, ' ');
+const ACTION_LABELS: Record<string, string> = {
+  object_create: 'Created',
+  object_update: 'Edited',
+  object_delete: 'Moved to Trash',
+  prompt_run: 'Prompt runs',
+  export_run: 'Exports',
+};
+
+const RANGE_DAYS: Partial<Record<Range, number>> = { '7d': 7, '30d': 30 };
+
+/** YYYY-MM-DD, `days` before `key`. */
+const daysBefore = (key: string, days: number) => new Date(Date.parse(`${key}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
+
+const payloadOf = (entry: AuditRow) => (entry.payload && typeof entry.payload === 'object' ? (entry.payload as AuditPayload) : {});
+
+function quotedTitle(entry: AuditRow): string | null {
+  const title = payloadOf(entry).title;
+  if (!title) return null;
+  const t = String(title);
+  return `“${t.length > 60 ? `${t.slice(0, 60)}…` : t}”`;
 }
 
-/** The audit log: key actions on your objects, filtered by action and date. */
+/** The part after "You": "created “Alpha”", "exported 3 objects as json". */
+function sentence(entry: AuditRow): string {
+  const p = payloadOf(entry);
+  const what = quotedTitle(entry) ?? 'an object';
+  switch (entry.action) {
+    case 'object_create': return `created ${what}`;
+    case 'object_update': return `edited ${what}`;
+    case 'object_delete': return `moved ${what} to Trash`;
+    case 'prompt_run': return `ran a prompt on ${what}`;
+    case 'export_run': {
+      const n = typeof p.objectCount === 'number' ? p.objectCount : null;
+      const target = entry.entity_type === 'export_job' && n !== null ? `${n} object${n === 1 ? '' : 's'}` : what;
+      return `exported ${target}${p.format ? ` as ${String(p.format)}` : ''}`;
+    }
+    default: return entry.action.replace(/_/g, ' ');
+  }
+}
+
+function dayLabel(key: string, todayKey: string, sample: Date, tz: string): string {
+  const diff = daysBetween(todayKey, key);
+  if (diff === 0) return 'Today';
+  if (diff === -1) return 'Yesterday';
+  const label = shortDate(sample, tz);
+  return key.slice(0, 4) === todayKey.slice(0, 4) ? label : `${label} ${key.slice(0, 4)}`;
+}
+
+function DayGroup({ label, entries, tz }: { label: string; entries: AuditRow[]; tz: string }) {
+  const id = useId();
+  return (
+    <section className="activity-day" aria-labelledby={id}>
+      <h3 id={id} className="activity-day-title">{label}</h3>
+      <Card>
+        <ul className="activity-rows">
+          {entries.map((entry) => {
+            const title = quotedTitle(entry);
+            return (
+              <li key={entry.id} className="activity-row">
+                <span className="activity-dot" aria-hidden="true" />
+                <span className="activity-text"><strong>You</strong> {sentence(entry)}</span>
+                {entry.entity_type === 'knowledge_object' && entry.entity_id && (
+                  <Link className="settings-link" to={`/objects/${entry.entity_id}`} aria-label={title ? `View ${title}` : 'View object'}>View</Link>
+                )}
+                <time className="activity-time" dateTime={entry.created_at}>{timeIn(new Date(entry.created_at), tz)}</time>
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
+    </section>
+  );
+}
+
+/** The audit log: key actions on your objects by day, filtered (server-side) by action and date. */
 export default function ActivitySection() {
-  const { user } = useAuth() as { user: { id: string } | null };
+  const { user } = useAuth() as { user: { id: string; timezone?: string | null } | null };
+  const tz = user?.timezone || browserTimeZone();
+  const todayKey = dayKey(new Date(), tz);
   const [actionFilter, setActionFilter] = useState('');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
+  const [range, setRange] = useState<Range>('all');
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState('');
+  const presetDays = RANGE_DAYS[range];
+  const dateFrom = range === 'custom' ? customFrom : presetDays ? daysBefore(todayKey, presetDays) : '';
+  const dateTo = range === 'custom' ? customTo : '';
   const { rows: list, query } = useAuditLogs(user?.id ?? null, { action: actionFilter, dateFrom, dateTo });
   const loading = query.isPending;
+
+  const groups: Array<{ key: string; label: string; entries: AuditRow[] }> = [];
+  for (const entry of list) {
+    const created = new Date(entry.created_at);
+    const key = dayKey(created, tz);
+    const last = groups[groups.length - 1];
+    if (last?.key === key) last.entries.push(entry);
+    else groups.push({ key, label: dayLabel(key, todayKey, created, tz), entries: [entry] });
+  }
 
   return (
     <div className="settings-section">
       <h2 className="settings-section-title">{SETTINGS_SECTIONS.activity}</h2>
-      <p className="settings-desc">History of key actions on your knowledge objects.</p>
+      <p className="settings-desc">Key actions on your knowledge objects. Times are in {tz}.</p>
       <div className="settings-filters">
-        <label className="ui-field">
-          Action
-          <select className="ui-select" value={actionFilter} onChange={(e) => setActionFilter(e.target.value)}>
-            <option value="">All</option>
-            {AUDIT_ACTION_LIST.map((a) => (
-              <option key={a} value={a}>{formatAction(a)}</option>
-            ))}
-          </select>
-        </label>
-        <label className="ui-field">
-          From
-          <input className="ui-input" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
-        </label>
-        <label className="ui-field">
-          To
-          <input className="ui-input" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
-        </label>
+        <Field label="Action" labelHidden>
+          {(ids) => (
+            <Select id={ids.id} value={actionFilter} onChange={(e) => setActionFilter(e.target.value)}>
+              <option value="">All actions</option>
+              {AUDIT_ACTION_LIST.map((a) => (
+                <option key={a} value={a}>{ACTION_LABELS[a] ?? a.replace(/_/g, ' ')}</option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <Field label="Date range" labelHidden>
+          {(ids) => (
+            <Select id={ids.id} value={range} onChange={(e) => setRange(e.target.value as Range)}>
+              <option value="7d">Last 7 days</option>
+              <option value="30d">Last 30 days</option>
+              <option value="all">All</option>
+              <option value="custom">Custom</option>
+            </Select>
+          )}
+        </Field>
+        {range === 'custom' && (
+          <>
+            <Field label="From">
+              {(ids) => <Input id={ids.id} type="date" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} />}
+            </Field>
+            <Field label="To">
+              {(ids) => <Input id={ids.id} type="date" value={customTo} onChange={(e) => setCustomTo(e.target.value)} />}
+            </Field>
+          </>
+        )}
       </div>
       {loading ? (
         <div role="status" aria-live="polite">
@@ -57,35 +159,13 @@ export default function ActivitySection() {
         <QueryError what="audit logs" error={query.error} onRetry={() => query.refetch()} />
       ) : list.length === 0 ? (
         <Card className="settings-card">
-          <p className="settings-muted">No audit entries match your filters.</p>
-          <Link to="/">Back to Dashboard</Link>
+          <p className="settings-muted">No activity matches your filters.</p>
         </Card>
       ) : (
-        <Card className="settings-card">
-          <ul className="settings-list">
-            {list.map((entry) => {
-              const payload = entry.payload && typeof entry.payload === 'object' ? (entry.payload as AuditPayload) : null;
-              const title = payload?.title ? String(payload.title) : '';
-              return (
-                <li key={entry.id} className="audit-item">
-                  <span className="audit-action">{formatAction(entry.action)}</span>
-                  <span className="audit-entity">{entry.entity_type}{entry.entity_id ? ` ${entry.entity_id.slice(0, 8)}…` : ''}</span>
-                  {payload && Object.keys(payload).length > 0 && (
-                    <span className="audit-payload">
-                      {title && `"${title.slice(0, 40)}${title.length > 40 ? '…' : ''}"`}
-                      {payload.format ? ` · ${String(payload.format)}` : null}
-                    </span>
-                  )}
-                  <span className="audit-time">{new Date(entry.created_at).toLocaleString()}</span>
-                  {entry.entity_type === 'knowledge_object' && entry.entity_id && (
-                    <Link to={`/objects/${entry.entity_id}`}>View</Link>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+        <>
+          {groups.map((g) => <DayGroup key={g.key} label={g.label} entries={g.entries} tz={tz} />)}
           <LoadMore query={query} />
-        </Card>
+        </>
       )}
     </div>
   );

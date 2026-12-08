@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { renderWithClient } from '../../test/queryTestUtils';
 import { stubMatchMedia } from '../../test/matchMedia';
@@ -83,13 +83,15 @@ describe('SettingsLayout (desktop)', () => {
     expect(screen.getByTestId('where').textContent).toBe('/settings/profile');
   });
 
-  it('/settings/integrations shows the integrations form', async () => {
+  it('/settings/integrations shows Webhooks, whose "Add webhook" opens the form', async () => {
     renderAt('/settings/integrations');
-    expect(await screen.findByRole('heading', { level: 2, name: 'Integrations' })).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Name' })).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Webhook URL' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Webhooks' })).toBeInTheDocument();
     expect(within(subNav()).getByRole('link', { name: 'Integrations' })).toHaveAttribute('aria-current', 'page');
+    fireEvent.click(screen.getByRole('button', { name: 'Add webhook' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add webhook' });
+    expect(within(dialog).getByRole('textbox', { name: 'Name' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('textbox', { name: 'Webhook URL' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Add webhook' })).toBeInTheDocument();
   });
 
   it('/settings/data/import shows the import controls with "Data & import" current', async () => {
@@ -97,7 +99,7 @@ describe('SettingsLayout (desktop)', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Import' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Markdown' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'CSV' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Import' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
     const current = within(subNav()).getAllByRole('link').filter((l) => l.getAttribute('aria-current') === 'page');
     expect(current.map((l) => l.textContent)).toEqual(['Data & import']);
   });
@@ -138,6 +140,16 @@ describe('SettingsLayout (desktop)', () => {
   it('passes the axe WCAG rules (serious and critical)', async () => {
     renderAt('/settings/profile');
     await screen.findByRole('heading', { level: 2, name: 'Profile' });
+    expect(await axeWcagViolations(document.body)).toEqual([]);
+  });
+
+  it.each([
+    ['/settings/integrations', 'Webhooks'],
+    ['/settings/activity', 'Activity log'],
+    ['/settings/data/import', 'Import'],
+  ])('%s passes the axe WCAG rules (serious and critical)', async (path, h2) => {
+    renderAt(path);
+    await screen.findByRole('heading', { level: 2, name: h2 });
     expect(await axeWcagViolations(document.body)).toEqual([]);
   });
 });

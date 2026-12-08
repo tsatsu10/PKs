@@ -1,18 +1,26 @@
-import { useState, type ChangeEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { Check } from 'lucide-react';
 import Button from '../../../components/ui/Button';
 import Card from '../../../components/ui/Card';
-import { useToast } from '../../../components/ui/Toaster';
+import Field from '../../../components/ui/Field';
+import { Textarea } from '../../../components/ui/Input';
+import ProgressBar from '../../../components/ui/ProgressBar';
+import RadioGroup from '../../../components/ui/Radio';
 import { useAuth } from '../../../context/AuthContext';
-import { OBJECT_TYPES } from '../../../constants';
+import { OBJECT_TYPES, formatObjectTypeLabel } from '../../../constants';
 import { invalidateObjectLists } from '../../../data/objects';
 import { parseCsvRows } from '../../../lib/csv';
 import { getErrorMessage } from '../../../lib/errors';
 import { supabase } from '../../../lib/supabase';
-import '../../../components/ui/Input.css';
+import '../../../components/ui/Table.css';
 
 type ImportItem = { title: string; content: string; type?: string };
 type ImportMode = 'md' | 'csv';
+
+const STEPS = ['Source', 'Upload', 'Preview', 'Import'] as const;
+const STEP_TITLES = ['Choose a source', 'Upload or paste', 'Preview', 'Import'];
+const PREVIEW_ROWS = 10;
 
 /** Allowlist: coerce type to a valid knowledge_object_type or 'note'. */
 function normalizeImportType(value: unknown) {
@@ -60,77 +68,98 @@ function parseCSV(text: string): ImportItem[] {
   return items;
 }
 
-/** Import objects from Markdown (## sections) or CSV. */
+/**
+ * Inserts in batches of 25. A failed first batch throws; a later failed batch counts as failed.
+ * `onBatch` gets the number of items handled so far.
+ */
+async function insertItems(userId: string, items: ImportItem[], onBatch: (done: number) => void) {
+  let created = 0;
+  let failed = 0;
+  const BATCH_SIZE = 25;
+  for (let i = 0; i < items.length; i += BATCH_SIZE) {
+    const chunk = items.slice(i, i + BATCH_SIZE);
+    const MAX_TITLE_LENGTH = 500;
+    const MAX_CONTENT_LENGTH = 500_000;
+    const rows = chunk.map((item) => ({
+      user_id: userId,
+      type: normalizeImportType(item.type),
+      title: (item.title || '').slice(0, MAX_TITLE_LENGTH),
+      content: (item.content || '').slice(0, MAX_CONTENT_LENGTH) || null,
+      summary: null,
+      source: null,
+    }));
+    const { error: err } = await supabase.from('knowledge_objects').insert(rows);
+    if (err) {
+      failed += chunk.length;
+      if (created === 0 && i === 0) {
+        throw err;
+      }
+    } else {
+      created += chunk.length;
+    }
+    onBatch(created + failed);
+  }
+  return { created, failed };
+}
+
+const notes = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'note' : 'notes'}`;
+
+/** Import objects from Markdown (## sections) or CSV: Source → Upload → Preview → Import. */
 export default function ImportWizardSection() {
   const { user } = useAuth() as { user: { id: string } | null };
-  const { addToast } = useToast();
-  const navigate = useNavigate();
-  const [mode, setMode] = useState<ImportMode>('md');
+  const [step, setStep] = useState(0);
+  const [mode, setMode] = useState<ImportMode | ''>('');
   const [text, setText] = useState('');
   const [file, setFile] = useState<File | null>(null);
+  const [items, setItems] = useState<ImportItem[]>([]);
   const [importing, setImporting] = useState(false);
+  const [done, setDone] = useState(0);
   const [result, setResult] = useState<{ created: number; failed: number; total: number } | null>(null);
   const [error, setError] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const moved = useRef(false);
 
-  async function handleImport() {
-    if (!user?.id) return;
+  // After Next or Back, move focus to the new step's heading so it is announced.
+  useEffect(() => {
+    if (moved.current) headingRef.current?.focus();
+  }, [step]);
+
+  function go(to: number) {
+    moved.current = true;
     setError('');
-    setResult(null);
-    let items: ImportItem[] = [];
+    setStep(to);
+  }
+
+  async function toPreview() {
+    let parsed: ImportItem[] = [];
     if (file) {
       const raw = await file.text();
-      items = mode === 'csv' ? parseCSV(raw) : parseMarkdown(raw);
+      parsed = mode === 'csv' ? parseCSV(raw) : parseMarkdown(raw);
     } else if (text.trim()) {
-      items = mode === 'csv' ? parseCSV(text) : parseMarkdown(text);
+      parsed = mode === 'csv' ? parseCSV(text) : parseMarkdown(text);
     }
-    if (items.length === 0) {
+    if (parsed.length === 0) {
       setError('No items to import. Add Markdown sections (## Title) or a CSV with title/content columns.');
       return;
     }
+    setItems(parsed);
+    go(2);
+  }
+
+  async function handleImport() {
+    if (!user?.id) return;
+    go(3);
+    setResult(null);
+    setDone(0);
     setImporting(true);
-    let created = 0;
-    let failed = 0;
-    const BATCH_SIZE = 25;
     try {
-      for (let i = 0; i < items.length; i += BATCH_SIZE) {
-        const chunk = items.slice(i, i + BATCH_SIZE);
-        const MAX_TITLE_LENGTH = 500;
-        const MAX_CONTENT_LENGTH = 500_000;
-        const rows = chunk.map((item) => ({
-          user_id: user.id,
-          type: normalizeImportType(item.type),
-          title: (item.title || '').slice(0, MAX_TITLE_LENGTH),
-          content: (item.content || '').slice(0, MAX_CONTENT_LENGTH) || null,
-          summary: null,
-          source: null,
-        }));
-        const { error: err } = await supabase.from('knowledge_objects').insert(rows);
-        if (err) {
-          failed += chunk.length;
-          if (created === 0 && i === 0) {
-            throw err;
-          }
-        } else {
-          created += chunk.length;
-        }
-      }
+      const { created, failed } = await insertItems(user.id, items, setDone);
       if (created > 0) await invalidateObjectLists();
       setResult({ created, failed, total: items.length });
-      if (created > 0 && failed === 0) {
-        addToast('success', `Imported ${created} object(s)`);
-        navigate('/', { replace: true });
-      } else if (created > 0) {
-        addToast('success', `Imported ${created} of ${items.length} object(s) (${failed} failed)`);
-        navigate('/', { replace: true });
-      } else {
-        const msg = 'Import failed. Check that you are signed in and try again.';
-        setError(msg);
-        addToast('error', msg);
-      }
+      if (created === 0) setError('Import failed. Check that you are signed in and try again.');
     } catch (e) {
-      const msg = getErrorMessage(e, 'Import failed');
-      setError(msg);
-      addToast('error', msg);
+      setError(getErrorMessage(e, 'Import failed'));
     } finally {
       setImporting(false);
     }
@@ -146,45 +175,112 @@ export default function ImportWizardSection() {
     }
   }
 
+  function removeFile() {
+    setFile(null);
+    if (fileRef.current) fileRef.current.value = '';
+  }
+
+  const hasContent = !!file || !!text.trim();
+  const failedImport = step === 3 && !importing && !!error;
+  const showBack = (step === 1 || step === 2 || failedImport);
+
   return (
     <div className="settings-section">
       <h2 className="settings-section-title">Import</h2>
-      <p className="settings-desc">Import from Markdown (sections with ##) or CSV (columns: title, content, optional type).</p>
+      <ol className="import-steps" aria-label="Import steps">
+        {STEPS.map((label, i) => (
+          <li key={label} className={i < step ? 'is-done' : undefined} aria-current={i === step ? 'step' : undefined}>
+            <span className="import-step-mark" aria-hidden="true">{i < step ? <Check size={14} /> : i + 1}</span>
+            {label}
+            {i < step && <span className="ui-visually-hidden"> (done)</span>}
+          </li>
+        ))}
+      </ol>
 
-      <Card className="settings-card">
-        <div className="import-mode">
-          <label><input type="radio" name="mode" checked={mode === 'md'} onChange={() => setMode('md')} /> Markdown</label>
-          <label><input type="radio" name="mode" checked={mode === 'csv'} onChange={() => setMode('csv')} /> CSV</label>
-        </div>
-        <div className="import-inputs">
-          <label>
-            <span className="ui-button ui-button--secondary ui-button--md">Choose file</span>
-            <input type="file" accept=".md,.csv,.txt" onChange={onFileChange} className="import-file-input" />
-          </label>
-          <span className="settings-muted">or paste below</span>
-          <textarea
-            className="ui-input import-textarea"
-            placeholder={mode === 'md' ? '## First note\nContent here...\n\n## Second note\n...' : 'title,content,type\nMy note,Content here,note'}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            rows={10}
-            disabled={!!file}
-          />
-        </div>
-        {error && <div className="ui-page-error" role="alert">{error}</div>}
-        {result && (
-          <p className="settings-muted">
-            Created {result.created} of {result.total} object(s).{result.failed ? ` ${result.failed} failed.` : ''}
-          </p>
+      <Card className="settings-card import-panel">
+        <h3 ref={headingRef} tabIndex={-1} className="ui-card-title">{STEP_TITLES[step]}</h3>
+
+        {step === 0 && (
+          <>
+            <RadioGroup
+              legend="Source"
+              name="import-source"
+              value={mode}
+              onChange={(v) => setMode(v as ImportMode)}
+              options={[{ value: 'md', label: 'Markdown' }, { value: 'csv', label: 'CSV' }]}
+            />
+            <p className="settings-muted">Markdown: one note per ## section. CSV: columns title, content and an optional type.</p>
+          </>
         )}
-        <Button variant="primary" onClick={handleImport} disabled={importing || (!text.trim() && !file)}>
-          {importing ? 'Importing…' : 'Import'}
-        </Button>
+
+        {step === 1 && (
+          <>
+            <input ref={fileRef} type="file" accept=".md,.csv,.txt" onChange={onFileChange} hidden />
+            <div className="settings-actions">
+              <Button onClick={() => fileRef.current?.click()}>Choose file</Button>
+              {file && (
+                <>
+                  <span className="settings-row-name">{file.name}</span>
+                  <Button variant="ghost" size="sm" onClick={removeFile}>Remove file</Button>
+                </>
+              )}
+            </div>
+            <Field label="Paste text" hint={file ? 'Remove the file to paste instead.' : undefined}>
+              {(ids) => (
+                <Textarea
+                  id={ids.id}
+                  aria-describedby={ids.describedBy}
+                  className="import-textarea"
+                  placeholder={mode === 'csv' ? 'title,content,type\nMy note,Content here,note' : '## First note\nContent here...\n\n## Second note\n...'}
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  rows={10}
+                  disabled={!!file}
+                />
+              )}
+            </Field>
+          </>
+        )}
+
+        {step === 2 && (
+          <>
+            <p className="import-count">{notes(items.length)} found</p>
+            <table className="ui-table import-preview">
+              <thead><tr><th scope="col">Title</th><th scope="col">Type</th></tr></thead>
+              <tbody>
+                {items.slice(0, PREVIEW_ROWS).map((item, i) => (
+                  <tr key={i}><td>{item.title}</td><td>{formatObjectTypeLabel(normalizeImportType(item.type))}</td></tr>
+                ))}
+              </tbody>
+            </table>
+            {items.length > PREVIEW_ROWS && <p className="settings-muted">Showing the first {PREVIEW_ROWS}.</p>}
+          </>
+        )}
+
+        {step === 3 && (
+          <>
+            {importing && <ProgressBar label="Importing" value={(done / items.length) * 100} valueText={`${done} of ${items.length}`} />}
+            {result && result.created > 0 && (
+              <div role="status">
+                <p className="import-count">Created {result.created} of {notes(result.total)}.{result.failed ? ` ${result.failed} failed.` : ''}</p>
+                <Link className="settings-link" to="/objects">Go to All objects</Link>
+              </div>
+            )}
+          </>
+        )}
+
+        {error && <div className="ui-page-error" role="alert">{error}</div>}
       </Card>
 
-      <p className="settings-muted">
-        <Link to="/">← Back to Dashboard</Link>
-      </p>
+      {(showBack || step < 3) && (
+        <div className="import-footer">
+          {showBack && <Button onClick={() => go(failedImport ? 2 : step - 1)}>Back</Button>}
+          {step < 2 && (
+            <Button variant="primary" disabled={step === 0 ? !mode : !hasContent} onClick={step === 0 ? () => go(1) : toPreview}>Next</Button>
+          )}
+          {step === 2 && <Button variant="primary" onClick={handleImport}>Import {notes(items.length)}</Button>}
+        </div>
+      )}
     </div>
   );
 }
