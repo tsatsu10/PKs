@@ -156,21 +156,19 @@ export default function ObjectPage() {
   );
   const bodies: Record<PanelId, ReactNode> = {
     connections: (
-      <>
-        {/* Anyone who can edit; useLinks offers only the user's own objects (B13). */}
-        {canEdit && <LinkSearch links={links} outgoingLinks={outgoingLinks} />}
-        <Links
-          isOwner={isOwner}
-          canLink={isOwner}
-          outgoing={outgoingLinks}
-          incoming={incomingLinks}
-          suggested={suggestedLinkedObjects}
-          error={panelErrors.links}
-          onRetry={() => retryPanel('links')}
-          links={links}
-          prefetch={prefetch}
-        />
-      </>
+      <Links
+        isOwner={isOwner}
+        // Anyone who can edit; useLinks offers only the user's own objects (B13).
+        search={canEdit ? <LinkSearch links={links} outgoingLinks={outgoingLinks} /> : null}
+        canLink={isOwner}
+        outgoing={outgoingLinks}
+        incoming={incomingLinks}
+        suggested={suggestedLinkedObjects}
+        error={panelErrors.links}
+        onRetry={() => retryPanel('links')}
+        links={links}
+        prefetch={prefetch}
+      />
     ),
     properties: canEdit && queue && initial ? (
       // Uncontrolled: it reads its values once. The drawer mounts it on each open,

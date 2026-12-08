@@ -45,7 +45,14 @@
 
 .object-drawer.ui-dialog-panel--drawer { width: min(var(--pks-layout-object-panel), 92vw); }
 
-.object-pin[aria-pressed="true"] { color: var(--pks-accent-link); }
+/* Pinned: a filled icon on the selected surface with an accent border, not colour alone. */
+.object-pin[aria-pressed="true"] {
+  border-color: var(--pks-accent-primary);
+  background: var(--pks-accent-selected-surface);
+  color: var(--pks-accent-link);
+}
+
+.object-pin[aria-pressed="true"] svg { fill: currentColor; }
 
 /* ---- Tab bodies (boards 03, 13, 17, 18) ---- */
 

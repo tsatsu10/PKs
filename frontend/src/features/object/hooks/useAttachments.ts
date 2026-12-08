@@ -4,7 +4,7 @@ import { useNotifyError } from '../../../lib/useNotifyError';
 import { getErrorMessage } from '../../../lib/errors';
 import { reportError } from '../../../lib/reportError';
 import { openInNewTab } from '../../../lib/download';
-import { FILES_BUCKET, MAX_FILE_BYTES, getStoragePath } from '../../../lib/storage';
+import { FILES_BUCKET, MAX_FILE_BYTES, getStoragePath, isAttachmentType } from '../../../lib/storage';
 import { formatBytes } from '../../../lib/formatBytes';
 import { uuid } from '../../../lib/uuid';
 import { invalidateObjectLists } from '../../../data/objects';
@@ -59,7 +59,14 @@ export function useAttachments({ object, userId, setError }: Options) {
     }
   }
 
-  /** Attach files (browse or drop). One over the size limit becomes an error row and is never sent. */
+  /** Why a file can't be attached, or null. Dropped files skip the picker's `accept`, so the type is checked here. */
+  const refusal = (file: File) => {
+    if (!isAttachmentType(file)) return 'Not a supported file type. Use PDF, DOCX or TXT.';
+    if (file.size > MAX_FILE_BYTES) return `Too large (${formatBytes(file.size)}). Max is ${formatBytes(MAX_FILE_BYTES)}.`;
+    return null;
+  };
+
+  /** Attach files (browse or drop). One of another type or over the size limit becomes an error row and is never sent. */
   async function attach(files: File[]) {
     if (!object || !userId || files.length === 0) return;
     setError('');
@@ -67,7 +74,7 @@ export function useAttachments({ object, userId, setError }: Options) {
       key: uuid(),
       name: file.name,
       size: file.size,
-      error: file.size > MAX_FILE_BYTES ? `Too large (${formatBytes(file.size)}). Max is ${formatBytes(MAX_FILE_BYTES)}.` : null,
+      error: refusal(file),
     }));
     setUploads((prev) => [...prev, ...rows]);
     await Promise.all(rows.map((row, i) => (row.error ? undefined : upload(files[i], row.key))));

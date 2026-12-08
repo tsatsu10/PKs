@@ -83,9 +83,8 @@ describe('Links', () => {
     );
     expect(screen.getByRole('link', { name: 'Two' })).toHaveAttribute('data-prefetch', 'o2');
     expect(screen.getByRole('link', { name: 'Three' })).toHaveAttribute('href', '/objects/o3');
-    const removes = screen.getAllByRole('button', { name: 'Remove link' });
-    expect(removes).toHaveLength(2);
-    fireEvent.click(removes[1]);
+    expect(screen.getByRole('button', { name: 'Remove link to Two' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove link to Three' }));
     expect(removeLink).toHaveBeenCalledWith('e2', false);
   });
 

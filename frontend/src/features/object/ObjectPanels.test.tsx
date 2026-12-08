@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, within, act, waitFor } from '@testing-library/react';
+import { ToastProvider } from '../../components/ui/Toaster';
 import { MemoryRouter } from 'react-router-dom';
 import Header, { HeaderActions } from './Header';
 import SidePanel, { PANELS } from './SidePanel';
@@ -16,7 +17,7 @@ import type { IncomingLink, VersionRow } from './types';
 
 vi.mock('../../lib/reportError', () => ({ reportError: vi.fn() }));
 
-afterEach(() => { vi.restoreAllMocks(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 const actions = {
   togglePin: vi.fn(), pinning: false, duplicate: vi.fn(), duplicating: false, remove: vi.fn(), deleting: false,
@@ -92,6 +93,19 @@ describe('Connections', () => {
     expect(screen.getByText('Suggested link: “RRF”')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss suggestion' }));
     expect(screen.queryByText(/Suggested link/)).not.toBeInTheDocument();
+  });
+
+  it('when the last suggestion goes (Add or ✕), focus moves to "+ Link to…"', () => {
+    for (const name of ['Add', 'Dismiss suggestion']) {
+      const { unmount } = renderLinks({
+        suggested: [{ id: 's1', title: 'Hybrid search', type: 'note' }],
+        search: <input aria-label="Search objects to link" />,
+      });
+      fireEvent.click(screen.getByRole('button', { name }));
+      expect(screen.queryByText(/Suggested link/)).not.toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: 'Search objects to link' })).toHaveFocus();
+      unmount();
+    }
   });
 
   it('"+ Link to…" is a combobox of the search results, already linked ones left out', () => {
@@ -213,6 +227,24 @@ describe('Files', () => {
     expect(attachments.download).toHaveBeenCalledWith(FILE);
   });
 
+  it('after Remove, focus goes to the next row, else the previous one, else the file input', async () => {
+    const OTHER = { ...FILE, id: 'f2', filename: 'notes.txt' };
+    const attachments = make({ uploads: [] });
+    const view = (files: typeof FILE[]) => <Attachments isOwner files={files} error={null} onRetry={noop} attachments={attachments as never} />;
+    const remove = async (name: string) => {
+      fireEvent.click(screen.getByRole('button', { name: `Remove ${name}` }));
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }));
+      await act(async () => {}); // the dialog's focus restore runs in a microtask
+    };
+    const { rerender } = render(view([FILE, OTHER]));
+    await remove('benchmark.pdf');
+    rerender(view([OTHER]));
+    expect(screen.getByRole('button', { name: 'Download notes.txt' })).toHaveFocus();
+    await remove('notes.txt');
+    rerender(view([]));
+    expect(document.activeElement).toBe(document.querySelector('input[type="file"]'));
+  });
+
   it('Remove asks first; dropping files attaches them', () => {
     const attachments = make({ uploads: [] });
     render(<Attachments isOwner files={[FILE]} error={null} onRetry={noop} attachments={attachments as never} />);
@@ -233,7 +265,7 @@ describe('History', () => {
     restoringVersion: null, saveVersion: noop, savingVersion: false, userId: 'owner', isOwner: true, canEdit: true,
   };
 
-  it('rows with author; the selected row offers "Restore version N" and "Copy text"', () => {
+  it('rows with author; the selected row offers "Restore version N" and "Copy text"', async () => {
     const restoreVersion = vi.fn();
     const { container } = render(<History {...props} restoreVersion={restoreVersion} />);
     expect(container.querySelector('#version-history')).toHaveTextContent('Version history');
@@ -244,9 +276,16 @@ describe('History', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Version 2/ }));
     expect(screen.queryByRole('button', { name: 'Restore version 3' })).not.toBeInTheDocument();
     const writeText = vi.fn(() => Promise.resolve());
-    Object.assign(navigator, { clipboard: { writeText } });
+    vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: { writeText } } }));
     fireEvent.click(screen.getByRole('button', { name: 'Copy text' }));
-    expect(writeText).toHaveBeenCalledWith('text 2');
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('text 2'));
+  });
+
+  it('Copy text without a clipboard (insecure context) says "Copy failed"', async () => {
+    vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: undefined } }));
+    render(<ToastProvider><History {...props} restoreVersion={noop} /></ToastProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy text' }));
+    expect(await screen.findByText('Copy failed')).toBeInTheDocument();
   });
 });
 

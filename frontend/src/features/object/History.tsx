@@ -41,7 +41,9 @@ export default function History({
   const selected = rows.find((v) => v.id === selectedId) ?? rows[0];
   const author = (v: VersionRow) => (!v.edited_by ? null : v.edited_by === userId ? 'You' : 'Someone else');
   const copy = (v: VersionRow) => {
-    navigator.clipboard.writeText(v.content ?? v.title ?? '')
+    // Without a clipboard (an insecure context) writeText would throw before any promise exists.
+    Promise.resolve()
+      .then(() => navigator.clipboard.writeText(v.content ?? v.title ?? ''))
       .then(() => addToast('success', 'Copied to clipboard'))
       .catch(() => addToast('error', 'Copy failed'));
   };
