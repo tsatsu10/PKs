@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import Button from '../ui/Button';
 
 /** Small mail icon (design: a letter in a gradient circle). Inline SVG, no icon dependency. */
 function MailIcon() {
@@ -54,17 +55,12 @@ export default function CheckInbox({
       <p className="auth-inbox-text">
         We sent a confirmation link to <strong>{email}</strong>. Open it to finish signing up.
       </p>
-      <a className="auth-button auth-button-primary" href={`mailto:${email}`}>
+      <a className="ui-button ui-button--primary ui-button--lg" href={`mailto:${email}`}>
         Open mail app
       </a>
-      <button
-        type="button"
-        className="auth-button auth-button-secondary"
-        disabled={secondsLeft > 0 || busy}
-        onClick={resend}
-      >
+      <Button size="lg" disabled={secondsLeft > 0 || busy} onClick={resend}>
         {secondsLeft > 0 ? `Resend link (in ${secondsLeft} s)` : busy ? 'Sending…' : 'Resend link'}
-      </button>
+      </Button>
       {resendError && (
         <p className="auth-field-error" role="alert">
           {resendError}

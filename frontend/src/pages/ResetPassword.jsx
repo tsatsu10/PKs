@@ -6,6 +6,7 @@ import AuthLayout from '../components/AuthLayout';
 import AuthField from '../components/auth/AuthField';
 import PasswordInput from '../components/auth/PasswordInput';
 import PasswordStrength from '../components/auth/PasswordStrength';
+import Button from '../components/ui/Button';
 import './Auth.css';
 
 export default function ResetPassword() {
@@ -129,14 +130,15 @@ export default function ResetPassword() {
             describedBy={confirmError ? 'reset-confirm-error' : undefined}
           />
         </AuthField>
-        <button
+        <Button
           type="submit"
-          className="auth-button auth-button-primary"
+          variant="primary"
+          size="lg"
           disabled={submitting}
           aria-busy={submitting}
         >
           {submitting ? 'Saving…' : 'Save and sign in'}
-        </button>
+        </Button>
       </form>
     </AuthLayout>
   );
