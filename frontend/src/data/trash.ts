@@ -26,3 +26,8 @@ export function useTrashList(userId: string | null) {
 export async function restoreFromTrash(id: string, userId: string): Promise<void> {
   unwrap(await db.from('knowledge_objects').update({ is_deleted: false }).eq('id', id).eq('user_id', userId));
 }
+
+/** Move objects into Trash (`trashed`) or take them out: bulk Restore, and Undo after a Restore. */
+export async function setTrashed(ids: string[], userId: string, trashed: boolean): Promise<void> {
+  unwrap(await db.from('knowledge_objects').update({ is_deleted: trashed }).in('id', ids).eq('user_id', userId));
+}

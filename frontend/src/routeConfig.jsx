@@ -25,17 +25,14 @@ const AllObjectsPage = lazy(() => import('./features/objects/AllObjectsPage'));
 const ObjectNew = lazy(() => import('./pages/ObjectNew'));
 const QuickCapture = lazy(() => import('./pages/QuickCapture'));
 const ObjectPage = lazy(() => import('./features/object/ObjectPage'));
-const Settings = lazy(() => import('./pages/Settings'));
+const SettingsLayout = lazy(() => import('./features/settings/SettingsLayout'));
 const PromptBank = lazy(() => import('./pages/PromptBank'));
 const Templates = lazy(() => import('./pages/Templates'));
 const Notifications = lazy(() => import('./pages/Notifications'));
-const AuditLogs = lazy(() => import('./pages/AuditLogs'));
-const Integrations = lazy(() => import('./pages/Integrations'));
 const PasteBin = lazy(() => import('./pages/PasteBin'));
 const Journal = lazy(() => import('./pages/Journal'));
 const Search = lazy(() => import('./pages/Search'));
 const Trash = lazy(() => import('./pages/Trash'));
-const Import = lazy(() => import('./pages/Import'));
 const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
@@ -81,8 +78,8 @@ function HomeRoute() {
 }
 
 /**
- * Authenticated child routes under a single AppShell (no remount on navigation). Explicit
- * /settings/* paths are listed before /settings/:section?, so they win.
+ * Authenticated child routes under a single AppShell (no remount on navigation). Settings routes
+ * its own sections (/settings/profile … /settings/data/import) under SettingsLayout.
  */
 /* eslint-disable-next-line react-refresh/only-export-components */
 export const protectedChildRoutes = [
@@ -98,10 +95,7 @@ export const protectedChildRoutes = [
   { path: '/notifications', element: withErrorBoundary(<Notifications />) },
   { path: '/search', element: withErrorBoundary(<Search />) },
   { path: '/trash', element: withErrorBoundary(<Trash />) },
-  { path: '/settings/integrations', element: withErrorBoundary(<Integrations />) },
-  { path: '/settings/activity', element: withErrorBoundary(<AuditLogs />) },
-  { path: '/settings/data/import', element: withErrorBoundary(<Import />) },
-  { path: '/settings/:section?', element: withErrorBoundary(<Settings />) },
+  { path: '/settings/*', element: withErrorBoundary(<SettingsLayout />) },
   ...Object.entries(LEGACY_REDIRECTS).map(([from, to]) => ({ path: from, element: <LegacyRedirect to={to} /> })),
 ];
 

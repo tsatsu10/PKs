@@ -18,17 +18,23 @@ vi.mock('../features/home/HomePage', () => stub('Home'));
 vi.mock('../pages/ObjectNew', () => stub('New object'));
 vi.mock('../pages/QuickCapture', () => stub('Quick capture'));
 vi.mock('../features/object/ObjectPage', () => stub('Object'));
-vi.mock('../pages/Settings', () => stub('Settings'));
 vi.mock('../pages/PromptBank', () => stub('Prompts'));
 vi.mock('../pages/Templates', () => stub('Templates'));
 vi.mock('../pages/Notifications', () => stub('Notifications'));
-vi.mock('../pages/AuditLogs', () => stub('Audit logs'));
-vi.mock('../pages/Integrations', () => stub('Integrations'));
 vi.mock('../pages/PasteBin', () => stub('Paste bin'));
 vi.mock('../pages/Journal', () => stub('Journal'));
 vi.mock('../pages/Search', () => stub('Search objects'));
 vi.mock('../pages/Trash', () => stub('Trash'));
-vi.mock('../pages/Import', () => stub('Import objects'));
+// Settings: the real layout (one "Settings" h1 and the sub-nav); each section is a stub h2.
+const section = (name: string) => ({ default: () => <h2>{name}</h2> });
+vi.mock('../features/settings/sections/ProfileSection', () => section('Profile'));
+vi.mock('../features/settings/sections/AppearanceSection', () => section('Appearance'));
+vi.mock('../features/settings/sections/DomainsTagsSection', () => section('Domains & tags'));
+vi.mock('../features/settings/sections/AiSection', () => section('AI'));
+vi.mock('../features/settings/sections/IntegrationsSection', () => section('Integrations'));
+vi.mock('../features/settings/sections/ActivitySection', () => section('Activity log'));
+vi.mock('../features/settings/sections/DataSection', () => section('Data & import'));
+vi.mock('../features/settings/sections/ImportWizardSection', () => section('Import'));
 
 import { protectedLayoutRoute } from '../routeConfig';
 
@@ -59,8 +65,8 @@ describe('legacy redirects', () => {
     ['/journal', '/today', 'Journal'],
     ['/paste', '/snippets', 'Paste bin'],
     ['/integrations', '/settings/integrations', 'Integrations'],
-    ['/audit-logs', '/settings/activity', 'Audit logs'],
-    ['/import', '/settings/data/import', 'Import objects'],
+    ['/audit-logs', '/settings/activity', 'Activity log'],
+    ['/import', '/settings/data/import', 'Import'],
   ])('%s lands on %s with the query and hash kept', async (from, to, heading) => {
     renderAt(`${from}?x=1#h`);
     expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
@@ -96,17 +102,25 @@ describe('home route', () => {
 });
 
 describe('new routes', () => {
-  it('/settings/integrations renders Integrations, not Settings', async () => {
-    renderAt('/settings/integrations');
-    expect(await screen.findByRole('heading', { name: 'Integrations' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Settings' })).toBeNull();
+  it.each([
+    ['/settings/integrations', 'Integrations'],
+    ['/settings/activity', 'Activity log'],
+    ['/settings/data/import', 'Import'],
+    ['/settings/ai', 'AI'],
+  ])('%s renders the %s section under the one "Settings" h1', async (path, heading) => {
+    renderAt(path);
+    expect(await screen.findByRole('heading', { level: 2, name: heading })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Settings']);
+    expect(screen.getByTestId('where').textContent).toBe(path);
+  });
+
+  it('/settings goes to the Profile section on desktop', async () => {
+    renderAt('/settings');
+    expect(await screen.findByRole('heading', { level: 2, name: 'Profile' })).toBeInTheDocument();
+    expect(screen.getByTestId('where').textContent).toBe('/settings/profile');
   });
 
   it.each([
-    ['/settings/activity', 'Audit logs'],
-    ['/settings/data/import', 'Import objects'],
-    ['/settings/ai', 'Settings'],
-    ['/settings', 'Settings'],
     ['/today', 'Journal'],
     ['/snippets', 'Paste bin'],
     ['/objects', 'All objects'],

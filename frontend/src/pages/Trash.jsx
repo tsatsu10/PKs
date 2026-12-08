@@ -1,85 +1,157 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { Trash2 } from 'lucide-react';
 
 import { useAuth } from '../context/AuthContext';
-import { supabase } from '../lib/supabase';
-import { FILES_BUCKET, getStoragePath } from '../lib/storage';
-import { useToast } from '../components/ui/Toaster';
+import { formatRelativeTime } from '../lib/relativeTime';
 import { useNotifyError } from '../lib/useNotifyError';
+import { reportError } from '../lib/reportError';
+import { useToast, UNDO_TTL_MS } from '../components/ui/Toaster';
 import TypeMark from '../components/TypeMark';
 import QueryError from '../components/QueryError';
 import LoadMore from '../components/LoadMore';
 import { SkeletonList } from '../components/Skeleton';
-import { useQueryClient } from '@tanstack/react-query';
-import { useTrashList, restoreFromTrash } from '../data/trash';
+import Button, { ButtonLink } from '../components/ui/Button';
+import Checkbox from '../components/ui/Checkbox';
+import ConfirmDialog from '../components/ui/ConfirmDialog';
+import EmptyState from '../components/ui/EmptyState';
+import Page from '../components/ui/Page';
+import { useTrashList, setTrashed } from '../data/trash';
 import { optimistic } from '../data/optimistic';
 import { qk } from '../data/keys';
 import { invalidateObjectLists } from '../data/objects';
+import { deleteObjectsForever } from './trash/deleteForever';
 import './Trash.css';
-import Button, { ButtonLink } from '../components/ui/Button';
-import Page from '../components/ui/Page';
-import { Trash2 } from 'lucide-react';
-import EmptyState from '../components/ui/EmptyState';
 
+const titleOf = (o) => o.title || 'Untitled';
+
+/** Trash (board 28): a table of trashed objects to restore or delete forever, one at a time or selected. */
 export default function Trash() {
   const { user } = useAuth();
   const client = useQueryClient();
+  const navigate = useNavigate();
   const { addToast } = useToast();
   const notifyError = useNotifyError();
   const { rows: objects, query, removeRow } = useTrashList(user?.id ?? null);
-  const loading = query.isPending;
-  const [error, setError] = useState('');
-  const [restoringId, setRestoringId] = useState(null);
-  const [deletingId, setDeletingId] = useState(null);
+  const [selected, setSelected] = useState(() => new Set());
+  /** The rows "Delete forever" asks about: `{ ids, title }`. Kept after closing, so the title holds still. */
+  const [confirm, setConfirm] = useState(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const tableRef = useRef(null);
+  /** After rows leave: `{ gone, target }`, the row whose Restore gets focus once `gone` is off the page. */
+  const pendingFocus = useRef(null);
+  const [focusTick, setFocusTick] = useState(0);
 
-  /** The row leaves the list at once and comes back if the update fails. */
-  async function handleRestore(id) {
-    setRestoringId(id);
-    setError('');
+  // The trigger's row is gone, so focus would fall to <body>: move it to the next row, else the
+  // previous one, else the heading. Queued after the dialog's own focus return.
+  useEffect(() => {
+    const plan = pendingFocus.current;
+    if (!plan || objects.some((o) => plan.gone.has(o.id))) return;
+    pendingFocus.current = null;
+    queueMicrotask(() => {
+      const row = plan.target && tableRef.current?.querySelector(`tr[data-id="${plan.target}"] .trash-restore`);
+      (row || document.querySelector('.trash .ui-page-title'))?.focus();
+    });
+  }, [objects, focusTick]);
+
+  /** Plan focus for when `ids` leave the list (`rows` is the list as it was). */
+  function focusAfterRemoving(ids, rows = objects) {
+    const gone = new Set(ids);
+    const at = rows.flatMap((o, i) => (gone.has(o.id) ? [i] : []));
+    const next = rows.slice(Math.max(...at) + 1).find((o) => !gone.has(o.id))
+      ?? rows.slice(0, Math.min(...at)).reverse().find((o) => !gone.has(o.id));
+    pendingFocus.current = { gone, target: next?.id ?? null };
+    setFocusTick((t) => t + 1);
+  }
+
+  function askDelete(ids, title) {
+    setConfirm({ ids, title });
+    setConfirmOpen(true);
+  }
+
+  // Rows that left the list (restored, deleted) drop out of the selection on their own.
+  const selectedRows = objects.filter((o) => selected.has(o.id));
+  const allSelected = objects.length > 0 && selectedRows.length === objects.length;
+
+  function toggle(id, on) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  /** Undo after Restore: put the objects back in Trash. */
+  async function retrash(ids) {
+    try {
+      await setTrashed(ids, user.id, true);
+      await invalidateObjectLists(client);
+    } catch (e) {
+      notifyError(e, 'Undo failed');
+    }
+  }
+
+  /** The rows leave the list at once and come back if the update fails. */
+  async function restore(rows) {
+    const ids = rows.map((o) => o.id);
+    focusAfterRemoving(ids);
     try {
       await optimistic(client, {
         keys: [{ queryKey: qk.trash.list(), exact: true }],
-        apply: () => removeRow(id),
-        run: () => restoreFromTrash(id, user.id),
+        apply: () => ids.forEach(removeRow),
+        run: () => setTrashed(ids, user.id, false),
       });
-      addToast('success', 'Restored');
-      invalidateObjectLists();
+      const undo = { label: 'Undo', onClick: () => { void retrash(ids); } };
+      if (rows.length === 1) {
+        const open = { label: 'Open', onClick: () => navigate(`/objects/${ids[0]}`) };
+        addToast('success', `“${titleOf(rows[0])}” restored`, { ttlMs: UNDO_TTL_MS, actions: [open, undo] });
+      } else {
+        addToast('success', `${rows.length} objects restored`, { ttlMs: UNDO_TTL_MS, action: undo });
+      }
+      invalidateObjectLists(client);
     } catch (e) {
+      pendingFocus.current = null;
       notifyError(e, 'Restore failed');
-    } finally {
-      setRestoringId(null);
     }
   }
 
-  async function handlePermanentDelete(id) {
-    if (!window.confirm('Permanently delete this object? This cannot be undone.')) return;
-    setDeletingId(id);
-    setError('');
-    try {
-      const { data: orphans, error: err } = await supabase.rpc('delete_object_permanently', { p_object_id: id });
-      if (err) throw err;
-      const paths = (orphans || []).map((f) => f.storage_key || getStoragePath(user.id, f.id, f.filename));
-      if (paths.length) {
-        const { error: storageErr } = await supabase.storage.from(FILES_BUCKET).remove(paths);
-        if (storageErr && import.meta.env.DEV) console.warn('Storage cleanup failed:', storageErr);
-      }
-      addToast('success', 'Permanently deleted');
-      removeRow(id);
-    } catch (e) {
-      notifyError(e, 'Delete failed');
-    } finally {
-      setDeletingId(null);
+  /** Delete forever, then say what happened: every failure, and files that couldn't be removed. */
+  async function deleteForever(ids) {
+    const before = objects;
+    setDeleting(true);
+    const { deleted, failed, firstError, filesLeft } = await deleteObjectsForever(ids, user.id, removeRow);
+    setDeleting(false);
+    setConfirmOpen(false);
+    if (deleted.length) focusAfterRemoving(deleted, before);
+    if (failed.length && ids.length === 1) {
+      notifyError(firstError, 'Delete failed');
+    } else if (failed.length) {
+      reportError(firstError);
+      addToast('error', `${deleted.length} of ${ids.length} deleted forever; ${failed.length} failed`);
+      setSelected(new Set(failed));
     }
+    if (filesLeft) addToast('info', 'Deleted, but some attached files couldn’t be removed.');
+    else if (!failed.length) addToast('success', ids.length === 1 ? 'Deleted forever' : `${ids.length} objects deleted forever`);
   }
+
+  const n = selectedRows.length;
+  const actions = n > 0 && (
+    <>
+      <Button size="sm" onClick={() => restore(selectedRows)}>Restore {n} selected</Button>
+      <Button size="sm" variant="danger" onClick={() => askDelete(selectedRows.map((o) => o.id), titleOf(selectedRows[0]))}>
+        Delete {n} selected forever
+      </Button>
+    </>
+  );
 
   return (
-    <Page title="Trash" width="narrow" className="trash-page">
-      <header className="trash-header">
-        <p className="trash-desc">Soft-deleted objects. Restore or permanently delete.</p>
-      </header>
+    <Page title="Trash" width="wide" className="trash" actions={actions}>
+      <p className="trash-desc">Objects you moved to Trash</p>
 
-      {error && <div className="trash-error" role="alert">{error}</div>}
-
-      {loading ? (
+      {query.isPending ? (
         <SkeletonList lines={6} />
       ) : query.error ? (
         <QueryError what="trash" error={query.error} onRetry={() => query.refetch()} />
@@ -87,39 +159,67 @@ export default function Trash() {
         <EmptyState
           icon={Trash2}
           title="Nothing in trash"
-          description="Deleted objects will appear here. You can restore or permanently delete them."
-          action={<ButtonLink to="/" variant="primary">Back to Dashboard</ButtonLink>}
+          description="Deleted objects will appear here. You can restore them or delete them forever."
+          action={<ButtonLink to="/" variant="primary">Back to Home</ButtonLink>}
         />
       ) : (
         <>
-        <ul className="trash-list" aria-label="Deleted objects">
-          {objects.map((o) => (
-            <li key={o.id} className="trash-item">
-              <TypeMark type={o.type} size="sm" className="trash-item-type-mark" />
-              <span className="trash-item-title">{o.title || 'Untitled'}</span>
-              <span className="trash-item-meta">{new Date(o.updated_at).toLocaleDateString()}</span>
-              <div className="trash-item-actions">
-                <Button
-                  variant="primary" size="sm"
-                  onClick={() => handleRestore(o.id)}
-                  disabled={restoringId === o.id || deletingId === o.id}
-                >
-                  {restoringId === o.id ? 'Restoring…' : 'Restore'}
-                </Button>
-                <Button
-                  variant="danger" size="sm"
-                  onClick={() => handlePermanentDelete(o.id)}
-                  disabled={restoringId === o.id || deletingId === o.id}
-                >
-                  {deletingId === o.id ? 'Deleting…' : 'Delete permanently'}
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-        <LoadMore query={query} />
+          <div className="trash-card">
+            <table ref={tableRef} className="ui-table trash-table" aria-label="Objects in Trash">
+              <thead>
+                <tr>
+                  <th className="trash-check">
+                    <Checkbox
+                      label="Select all"
+                      labelHidden
+                      checked={allSelected}
+                      indeterminate={n > 0 && !allSelected}
+                      onChange={(on) => setSelected(new Set(on ? objects.map((o) => o.id) : []))}
+                    />
+                  </th>
+                  <th>Title</th>
+                  <th>Moved to Trash</th>
+                  <th><span className="ui-visually-hidden">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {objects.map((o) => (
+                  <tr key={o.id} className="trash-item" data-id={o.id} data-selected={selected.has(o.id) || undefined}>
+                    <td className="trash-check">
+                      <Checkbox label={`Select ${titleOf(o)}`} labelHidden checked={selected.has(o.id)} onChange={(on) => toggle(o.id, on)} />
+                    </td>
+                    <td className="trash-name">
+                      <div className="trash-object">
+                        <TypeMark type={o.type} size={24} />
+                        <span className="trash-title" title={titleOf(o)}>{titleOf(o)}</span>
+                      </div>
+                    </td>
+                    <td className="trash-when">{formatRelativeTime(o.updated_at)}</td>
+                    <td>
+                      <div className="trash-actions">
+                        <Button variant="ghost" size="sm" className="trash-restore" onClick={() => restore([o])}>Restore</Button>
+                        <Button variant="ghost" size="sm" onClick={() => askDelete([o.id], titleOf(o))}>Delete forever</Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <LoadMore query={query} />
         </>
       )}
+
+      <ConfirmDialog
+        open={confirmOpen}
+        danger
+        title={confirm?.ids.length === 1 ? `Delete “${confirm.title}” forever?` : `Delete ${confirm?.ids.length ?? 0} objects forever?`}
+        message={`This also deletes ${confirm?.ids.length === 1 ? 'its' : 'their'} attached files. You can’t undo this.`}
+        confirmLabel="Delete forever"
+        busy={deleting}
+        onConfirm={() => deleteForever(confirm.ids)}
+        onCancel={() => setConfirmOpen(false)}
+      />
     </Page>
   );
 }

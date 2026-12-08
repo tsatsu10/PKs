@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
 import '../pages/Auth.css';
 
-const HEADLINE = 'Capture in 2 seconds. Find anything instantly. Ask it with sources.';
+/** Board 01 sets the headline on three lines, one sentence each. */
+const HEADLINE = ['Capture in 2 seconds.', 'Find anything instantly.', 'Ask it with sources.'];
 const COPY =
   'Your personal knowledge system: notes and typed objects, linked together, searchable in milliseconds, with AI answers that cite your own notes.';
 
@@ -29,7 +30,9 @@ export default function AuthLayout({ title, subtitle, footer, variant = 'split',
             </Link>
           </div>
           <div className="auth-brand-middle">
-            <p className="auth-brand-headline">{HEADLINE}</p>
+            <p className="auth-brand-headline">
+              {HEADLINE.map((line) => <span key={line} className="auth-brand-line">{line} </span>)}
+            </p>
             <p className="auth-brand-copy">{COPY}</p>
             <ul className="auth-brand-chips">
               {CHIPS.map((chip) => (

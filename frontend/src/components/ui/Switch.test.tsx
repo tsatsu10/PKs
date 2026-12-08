@@ -36,4 +36,10 @@ describe('Switch', () => {
     rerender(<Switch checked label="A" onChange={() => {}} />);
     expect(screen.queryByText('On')).toBeNull();
   });
+
+  it('labelHidden keeps the name for assistive tech only', () => {
+    render(<Switch checked label="Send events to Zapier" labelHidden onChange={() => {}} stateLabel />);
+    expect(screen.getByRole('switch', { name: 'Send events to Zapier' })).toBeInTheDocument();
+    expect(screen.getByText('Send events to Zapier')).toHaveClass('ui-visually-hidden');
+  });
 });

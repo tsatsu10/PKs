@@ -19,7 +19,7 @@ export default function Checkbox({ checked, onChange, label, labelHidden, size =
     if (ref.current) ref.current.indeterminate = !!indeterminate;
   }, [indeterminate]);
   return (
-    <label className="ui-check">
+    <label className={labelHidden ? 'ui-check ui-check--bare' : 'ui-check'}>
       <input
         ref={ref}
         type="checkbox"

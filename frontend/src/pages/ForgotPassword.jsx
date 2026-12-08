@@ -5,6 +5,8 @@ import { getErrorMessage } from '../lib/errors';
 import AuthLayout from '../components/AuthLayout';
 import AuthField from '../components/auth/AuthField';
 import Turnstile from '../components/Turnstile';
+import Input from '../components/ui/Input';
+import Button from '../components/ui/Button';
 import './Auth.css';
 
 export default function ForgotPassword() {
@@ -61,10 +63,10 @@ export default function ForgotPassword() {
           </p>
         )}
         <AuthField id="forgot-email" label="Email" error={error || undefined}>
-          <input
+          <Input
             id="forgot-email"
             type="email"
-            className="auth-input"
+            inputSize="lg"
             value={email}
             onChange={(e) => {
               setEmail(e.target.value);
@@ -72,19 +74,20 @@ export default function ForgotPassword() {
             }}
             autoComplete="email"
             required
-            aria-invalid={!!error}
+            invalid={!!error}
             aria-describedby={error ? 'forgot-error' : undefined}
           />
         </AuthField>
         <Turnstile key={captchaKey} siteKey={captchaSiteKey} onToken={setCaptchaToken} />
-        <button
+        <Button
           type="submit"
-          className="auth-button auth-button-primary"
+          variant="primary"
+          size="lg"
           disabled={submitting || (captchaSiteKey && !captchaToken)}
           aria-busy={submitting}
         >
           {submitting ? 'Sending…' : sent ? 'Send another link' : 'Send reset link'}
-        </button>
+        </Button>
       </form>
       <div className="auth-footer">
         <Link to="/login">← Back to sign in</Link>

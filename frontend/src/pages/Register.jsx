@@ -11,6 +11,8 @@ import PasswordInput from '../components/auth/PasswordInput';
 import PasswordStrength from '../components/auth/PasswordStrength';
 import CheckInbox from '../components/auth/CheckInbox';
 import Turnstile from '../components/Turnstile';
+import Input from '../components/ui/Input';
+import Button from '../components/ui/Button';
 import './Auth.css';
 
 export default function Register() {
@@ -123,26 +125,26 @@ export default function Register() {
           </div>
         )}
         <AuthField id="register-display-name" label="Name" hint="Optional — how your name appears on shares.">
-          <input
+          <Input
             ref={firstInputRef}
             id="register-display-name"
             type="text"
-            className="auth-input"
+            inputSize="lg"
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
             autoComplete="name"
           />
         </AuthField>
         <AuthField id="register-email" label="Email" error={error || undefined}>
-          <input
+          <Input
             id="register-email"
             type="email"
-            className="auth-input"
+            inputSize="lg"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             autoComplete="email"
             required
-            aria-invalid={!!error}
+            invalid={!!error}
             aria-describedby={error ? 'register-error' : undefined}
           />
         </AuthField>
@@ -159,14 +161,15 @@ export default function Register() {
           <PasswordStrength password={password} />
         </AuthField>
         <Turnstile key={captchaKey} siteKey={captchaSiteKey} onToken={setCaptchaToken} />
-        <button
+        <Button
           type="submit"
-          className="auth-button auth-button-primary"
+          variant="primary"
+          size="lg"
           disabled={submitting || (captchaSiteKey && !captchaToken)}
           aria-busy={submitting}
         >
           {submitting ? 'Creating account…' : 'Create account'}
-        </button>
+        </Button>
         <p className="auth-fineprint">
           By creating an account you agree to the Terms and Privacy policy.
         </p>

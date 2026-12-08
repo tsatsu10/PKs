@@ -9,6 +9,8 @@ import AuthLayout from '../components/AuthLayout';
 import AuthField from '../components/auth/AuthField';
 import PasswordInput from '../components/auth/PasswordInput';
 import Turnstile from '../components/Turnstile';
+import Input from '../components/ui/Input';
+import Button from '../components/ui/Button';
 import './Auth.css';
 
 export default function Login() {
@@ -124,16 +126,16 @@ export default function Login() {
           </div>
         )}
         <AuthField id="login-email" label="Email" error={error || undefined}>
-          <input
+          <Input
             ref={firstInputRef}
             id="login-email"
             type="email"
-            className="auth-input"
+            inputSize="lg"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             autoComplete="email"
             required
-            aria-invalid={!!error}
+            invalid={!!error}
             aria-describedby={error ? 'login-error' : undefined}
           />
         </AuthField>
@@ -156,14 +158,15 @@ export default function Login() {
           />
         </AuthField>
         <Turnstile key={captchaKey} siteKey={captchaSiteKey} onToken={setCaptchaToken} />
-        <button
+        <Button
           type="submit"
-          className="auth-button auth-button-primary"
+          variant="primary"
+          size="lg"
           disabled={submitting || (captchaSiteKey && !captchaToken)}
           aria-busy={submitting}
         >
           {submitting ? 'Signing in…' : 'Sign in'}
-        </button>
+        </Button>
       </form>
     </AuthLayout>
   );

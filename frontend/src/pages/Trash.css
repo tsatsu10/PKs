@@ -1,60 +1,38 @@
+/* Trash (board 28, m33): a ui-table in a card. */
+.trash .ui-page-header { margin-bottom: var(--pks-space-1); }
+.trash-desc { margin: 0 0 var(--pks-space-6); color: var(--pks-text-secondary); }
 
-
-.trash-header {
-  margin-bottom: 1.5rem;
-}
-
-.trash-desc {
-  color: var(--pks-text-muted);
-  font-size: 0.9375rem;
-  margin: 0;
-}
-
-.trash-error {
-  color: var(--pks-status-danger);
-  margin-bottom: 1rem;
-  padding: 0.75rem;
-  background: var(--pks-status-danger-surface);
-  border-radius: var(--pks-radius-lg);
-}
-
-.trash-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.trash-item {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem 1rem;
+.trash-card {
+  overflow: hidden;
+  border: 1px solid var(--pks-border-divider);
+  border-radius: var(--pks-radius-xl);
   background: var(--pks-surface-card);
-  border-radius: var(--pks-radius-lg);
-  margin-bottom: 0.5rem;
-  flex-wrap: wrap;
 }
 
-.trash-item-meta {
-  color: var(--pks-text-muted);
-  font-size: 0.875rem;
-}
+.trash-check { width: 20px; }
 
-.trash-item-actions {
-  display: flex;
-  gap: 0.5rem;
-  flex-shrink: 0;
-}
+/* width + max-width 0: the title column takes the spare room and ellipsizes instead of widening the table. */
+.trash-name { width: 100%; max-width: 0; }
+.trash-object, .trash-actions { display: flex; align-items: center; gap: var(--pks-space-4); }
+.trash-title { overflow: hidden; font-weight: var(--pks-text-weight-semibold); text-overflow: ellipsis; white-space: nowrap; }
+.trash-when { color: var(--pks-text-secondary); white-space: nowrap; }
+.trash-actions { justify-content: flex-end; gap: var(--pks-space-2); white-space: nowrap; }
+.trash-restore.ui-button { color: var(--pks-accent-link); }
 
 @media (max-width: 768px) {
-  .trash-item {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-}
+  .trash-table thead { display: none; }
 
-.trash-item-title {
-  flex: 1;
-  min-width: 0;
-  font-weight: 500;
+  .trash-table tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--pks-space-4);
+    padding: var(--pks-space-3) var(--pks-space-4);
+    border-bottom: 1px solid var(--pks-border-divider);
+  }
+
+  .trash-table td { height: auto; padding: 0; border: 0; }
+  .trash-name { max-width: none; }
+  .trash-when, .trash-table td:last-child { grid-column: 2; font-size: var(--pks-text-size-meta); }
+  .trash-actions { justify-content: flex-start; }
 }

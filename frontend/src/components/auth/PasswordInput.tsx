@@ -1,4 +1,5 @@
 import { useState, forwardRef, type InputHTMLAttributes } from 'react';
+import Input from '../ui/Input';
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
   id: string;
@@ -19,13 +20,14 @@ const PasswordInput = forwardRef<HTMLInputElement, Props>(function PasswordInput
   const [visible, setVisible] = useState(false);
   return (
     <div className="auth-password">
-      <input
+      <Input
         ref={ref}
         id={id}
         type={visible ? 'text' : 'password'}
-        className="auth-input auth-input--password"
+        inputSize="lg"
+        className="auth-input--password"
         autoComplete={autoComplete}
-        aria-invalid={invalid || undefined}
+        invalid={invalid}
         aria-describedby={describedBy}
         {...rest}
       />

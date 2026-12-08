@@ -1,30 +1,23 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { useNotifyError } from '../lib/useNotifyError';
 import { useToast } from '../components/ui/Toaster';
 import QueryError from '../components/QueryError';
-import OptionsInput from '../components/OptionsInput';
 import { useTemplatesList, invalidateTemplates } from '../data/templates';
-import { Copy, LayoutTemplate, Plus, Trash2, X } from 'lucide-react';
+import { Copy, LayoutTemplate, Plus, Trash2 } from 'lucide-react';
 import Button, { ButtonLink } from '../components/ui/Button';
 import Card from '../components/ui/Card';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import EmptyState from '../components/ui/EmptyState';
 import Field from '../components/ui/Field';
-import IconButton from '../components/ui/IconButton';
 import Input from '../components/ui/Input';
 import Page from '../components/ui/Page';
-import Select from '../components/ui/Select';
 import Spinner from '../components/ui/Spinner';
+import TemplateFields from './templates/TemplateFields';
+import { useIsMobile } from '../breakpoints';
 import './Templates.css';
-
-const FIELD_TYPES = [
-  { value: 'text', label: 'Text' },
-  { value: 'textarea', label: 'Long text' },
-  { value: 'select', label: 'Dropdown' },
-];
 
 const defaultSchema = {
   titleField: 'title',
@@ -59,6 +52,19 @@ export default function Templates() {
   const [baseline, setBaseline] = useState('');
   /** What to do once the user agrees to drop unsaved edits. */
   const [pendingAction, setPendingAction] = useState(null);
+  /** Set when a template is chosen on mobile: the detail sits below the whole list, so bring it to the user. */
+  const [focusRequest, setFocusRequest] = useState(null);
+  const nameRef = useRef(null);
+  const isMobile = useIsMobile();
+
+  // Queued as a microtask so it runs after a closing dialog hands focus back to its trigger.
+  useEffect(() => {
+    if (!focusRequest) return;
+    queueMicrotask(() => {
+      nameRef.current?.closest('.templates-detail')?.scrollIntoView?.({ block: 'start' });
+      nameRef.current?.focus();
+    });
+  }, [focusRequest]);
 
   const filteredList = useMemo(() => {
     if (!searchQuery.trim()) return list;
@@ -278,7 +284,6 @@ export default function Templates() {
   }
 
   const schema = form.schema || defaultSchema;
-  const fields = schema.fields || [];
 
   if (loading) {
     return (
@@ -296,17 +301,26 @@ export default function Templates() {
     else action();
   };
 
-  return (
-    <Page title="Templates" actions={<Button variant="primary" onClick={() => guard(openNew)}><Plus size={16} aria-hidden="true" />New template</Button>}>
-      <p className="templates-hero-desc">
-        Guided forms for creating knowledge objects. Pick a template when creating a new object to
-        get a structured form.
-      </p>
+  function selectTemplate(t) {
+    openEdit(t);
+    if (isMobile) setFocusRequest({});
+  }
 
-      {error && <div className="templates-error" role="alert">{error}</div>}
+  const current = list.find((t) => t.id === editingId);
+
+  return (
+    <Page
+      title="Templates"
+      width="wide"
+      className="templates"
+      actions={<Button variant="primary" onClick={() => guard(openNew)}><Plus size={16} aria-hidden="true" />New template</Button>}
+    >
+      <p className="templates-desc">Guided forms for creating knowledge objects. Pick one when you create an object.</p>
+
+      {error && <div className="ui-page-error" role="alert">{error}</div>}
 
       <div className="templates-layout">
-        <aside className="templates-sidebar">
+        <div className="templates-list">
           {list.length > 0 && (
             <Field label="Search templates" labelHidden>
               {(f) => <Input id={f.id} type="search" placeholder="Search templates…" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />}
@@ -323,131 +337,63 @@ export default function Templates() {
               action={<Button variant="primary" onClick={() => guard(openNew)}>Create your first template</Button>}
             />
           ) : (
-            <ul className="templates-list">
+            <ul className="templates-rows">
               {filteredList.map((t) => (
-                <li key={t.id} className={`templates-card${editingId === t.id ? ' templates-card-active' : ''}`}>
-                  {/* The row's main button selects it; its actions are siblings, never nested (A7). */}
-                  <button type="button" className="templates-card-main" aria-current={editingId === t.id ? 'true' : undefined} onClick={() => guard(() => openEdit(t))}>
-                    <span className="templates-card-name">{t.name}</span>
-                    <span className="templates-card-badge">{getFieldCount(t)} fields</span>
-                    {t.description && <span className="templates-card-desc">{t.description}</span>}
+                <li key={t.id}>
+                  <button type="button" className="templates-row" aria-current={editingId === t.id ? 'true' : undefined} onClick={() => guard(() => selectTemplate(t))}>
+                    <span className="templates-row-name" title={t.name}>{t.name}</span>
+                    <span className="templates-muted">{getFieldCount(t)} fields</span>
                   </button>
-                  <div className="templates-card-actions">
-                    <ButtonLink to={`/objects/new?template=${t.id}`} size="sm" variant="ghost">Use template</ButtonLink>
-                    <IconButton label={`Duplicate ${t.name}`} icon={Copy} iconSize={16} onClick={() => guard(() => handleDuplicate(t))} />
-                    <IconButton label={`Delete ${t.name}`} icon={Trash2} iconSize={16} onClick={() => setDeleteConfirmId(t.id)} />
-                  </div>
                 </li>
               ))}
               {filteredList.length === 0 && searchQuery.trim() && (
-                <li className="templates-list-empty">No templates match “{searchQuery}”.</li>
+                <li className="templates-muted">No templates match “{searchQuery}”.</li>
               )}
             </ul>
           )}
-        </aside>
+        </div>
 
-        <div className="templates-main">
-          {editing ? (
-            <Card
-              as="section"
-              titleLevel={2}
-              title={editingId === 'new' ? 'New template' : 'Edit template'}
-              actions={
-                <>
-                  <Button variant="ghost" onClick={() => guard(closeEditor)} disabled={saving}>Cancel</Button>
-                  <Button variant="primary" onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
-                </>
-              }
-            >
-              <div className="templates-editor-sections">
-                <Field label="Name">
-                  {(f) => <Input id={f.id} type="text" value={form.name} onChange={(e) => setForm((s) => ({ ...s, name: e.target.value }))} placeholder="e.g. Meeting note" required />}
-                </Field>
-                <Field label="Description (optional)">
-                  {(f) => <Input id={f.id} type="text" value={form.description} onChange={(e) => setForm((s) => ({ ...s, description: e.target.value }))} placeholder="Short description of when to use this template" />}
-                </Field>
-
-                <h3 className="templates-section-title">Form design</h3>
-                <p className="templates-section-hint">Choose which field becomes the object title and define the form fields.</p>
-                <details className="templates-example">
-                  <summary>Example: what each property does</summary>
-                  <dl className="templates-example-list">
-                    <dt>Key</dt>
-                    <dd>Internal name (e.g. <code>title</code>, <code>content</code>). Use <code>content</code> or <code>body</code> for the main text area. Lowercase, no spaces.</dd>
-                    <dt>Label</dt>
-                    <dd>Text shown on the form (e.g. &quot;Meeting title&quot;, &quot;Notes&quot;).</dd>
-                    <dt>Type</dt>
-                    <dd><strong>Text</strong> = single line. <strong>Long text</strong> = paragraph. <strong>Dropdown</strong> = select one option.</dd>
-                    <dt>Required</dt>
-                    <dd>If checked, the form won’t submit until this field has a value.</dd>
-                    <dt>Options</dt>
-                    <dd>Only for Dropdown: comma-separated choices (e.g. Draft, In review, Done).</dd>
-                    <dt>Title field</dt>
-                    <dd>Which field becomes the knowledge object’s title when you create an object from this template.</dd>
-                  </dl>
-                </details>
-                <Field label="Title field">
-                  {(f) => (
-                    <Select id={f.id} value={schema.titleField} onChange={(e) => setSchemaField((s) => ({ ...s, titleField: e.target.value }))}>
-                      {fields.map((fld) => <option key={fld.key} value={fld.key}>{fld.label || fld.key}</option>)}
-                      {fields.length === 0 && <option value="title">title</option>}
-                    </Select>
-                  )}
-                </Field>
-
-                <div className="templates-fields-head">
-                  <h3 className="templates-section-title" id="templates-fields-title">Fields</h3>
-                  <Button size="sm" onClick={addField}><Plus size={16} aria-hidden="true" />Add field</Button>
-                </div>
-                {fields.length === 0 ? (
-                  <p className="templates-fields-empty">No fields. Add one to define the form.</p>
-                ) : (
-                  <>
-                  <div className="templates-field-row templates-fields-columns" aria-hidden="true" data-testid="templates-fields-columns">
-                    <span>Key</span>
-                    <span>Label</span>
-                    <span>Type</span>
-                  </div>
-                  <ul className="templates-fields-list" aria-labelledby="templates-fields-title">
-                    {fields.map((fld, i) => {
-                      const n = i + 1;
-                      return (
-                        <li key={i} className="templates-field-row">
-                          <Input placeholder="Key, e.g. title" value={fld.key} onChange={(e) => updateField(i, { key: e.target.value })} aria-label={`Key for field ${n}`} />
-                          <Input placeholder="Label, e.g. Title" value={fld.label} onChange={(e) => updateField(i, { label: e.target.value })} aria-label={`Label for field ${n}`} />
-                          <Select value={fld.type} onChange={(e) => updateField(i, { type: e.target.value })} aria-label={`Type for field ${n}`}>
-                            {FIELD_TYPES.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
-                          </Select>
-                          <label className="templates-checkbox">
-                            <input type="checkbox" checked={!!fld.required} onChange={(e) => updateField(i, { required: e.target.checked })} />
-                            <span>Required</span>
-                          </label>
-                          <IconButton label={`Remove field ${n}`} icon={X} iconSize={16} onClick={() => removeField(i)} />
-                          {fld.type === 'select' && (
-                            <OptionsInput
-                              key={`${editingId}:${i}:${fld.key}`}
-                              options={fld.options}
-                              onCommit={(opts) => updateField(i, { options: opts })}
-                              className="ui-input templates-field-options"
-                              placeholder="Options, e.g. Draft, In review, Done"
-                              ariaLabel={`Options for field ${n}`}
-                            />
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                  </>
-                )}
-              </div>
-            </Card>
-          ) : (
+        {editing ? (
+          <Card
+            as="section"
+            titleLevel={2}
+            className="templates-detail"
+            title={current?.name ?? 'New template'}
+            actions={current && (
+              <>
+                <ButtonLink to={`/objects/new?template=${current.id}`} size="sm" variant="ghost">Use template</ButtonLink>
+                <Button size="sm" variant="ghost" onClick={() => guard(() => handleDuplicate(current))}><Copy size={16} aria-hidden="true" />Duplicate</Button>
+                <Button size="sm" variant="ghost" onClick={() => setDeleteConfirmId(current.id)}><Trash2 size={16} aria-hidden="true" />Delete</Button>
+              </>
+            )}
+          >
+            <Field label="Name">
+              {(f) => <Input ref={nameRef} id={f.id} type="text" value={form.name} onChange={(e) => setForm((s) => ({ ...s, name: e.target.value }))} placeholder="e.g. Meeting note" required />}
+            </Field>
+            <Field label="Description (optional)">
+              {(f) => <Input id={f.id} type="text" value={form.description} onChange={(e) => setForm((s) => ({ ...s, description: e.target.value }))} placeholder="Short description of when to use this template" />}
+            </Field>
+            <TemplateFields
+              schema={schema}
+              editorKey={editingId}
+              onSchemaChange={setSchemaField}
+              onAdd={addField}
+              onUpdate={updateField}
+              onRemove={removeField}
+            />
+            <div className="templates-footer">
+              <Button variant="ghost" onClick={() => guard(closeEditor)} disabled={saving}>Cancel</Button>
+              <Button variant="primary" onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
+            </div>
+          </Card>
+        ) : (
+          <div className="templates-detail">
             <EmptyState
               icon={LayoutTemplate}
               title={list.length === 0 ? 'Create a template to get started.' : 'Select a template to edit, or create a new one.'}
             />
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       <ConfirmDialog

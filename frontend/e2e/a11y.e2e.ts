@@ -13,7 +13,12 @@ import { createObject, settleAnimations } from './support';
  */
 
 const THEMES = ['dark', 'light'] as const;
-const AUTH_ROUTES = ['/', '/objects', '/objects/new', '/today', '/notifications', '/search', '/settings', '/trash', '/prompts'] as const;
+const AUTH_ROUTES = [
+  '/', '/objects', '/objects/new', '/today', '/notifications', '/search', '/settings', '/trash', '/prompts',
+  '/snippets', '/templates',
+  '/settings/profile', '/settings/appearance', '/settings/domains-tags', '/settings/ai',
+  '/settings/integrations', '/settings/activity', '/settings/data', '/settings/data/import',
+] as const;
 /** The page each overlay pass opens its overlay over. */
 const OVERLAY_ROUTE = '/trash';
 const STRICT = process.env.A11Y_STRICT === '1';
@@ -88,7 +93,8 @@ function expectStrict(results: AxeSummary[]) {
 }
 
 test('authenticated routes, both themes', async ({ page }) => {
-  test.setTimeout(120_000);
+  // About 40 passes (21 routes x 2 themes).
+  test.setTimeout(240_000);
   const { id } = await createObject('Axe smoke target');
   const results: AxeSummary[] = [];
   for (const theme of THEMES) {
