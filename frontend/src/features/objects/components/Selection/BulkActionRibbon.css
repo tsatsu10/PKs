@@ -53,10 +53,10 @@
 .bulk-action-ribbon-action svg { display: none; }
 .bulk-action-ribbon-action--danger { margin-left: auto; color: var(--pks-status-danger); }
 
-/* M48: 72 tall, 12 above the tab bar, icon over label. The page header has "N selected · Cancel". */
+/* M48: 72 tall, 12 above the tab bar as the capture bar was, icon over label. The page header has "N selected · Cancel". */
 @media (max-width: 768px) {
   .bulk-action-ribbon {
-    bottom: calc(12px + var(--mobile-nav-offset));
+    bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 74px);
     padding: 6px;
     border-radius: 20px;
   }

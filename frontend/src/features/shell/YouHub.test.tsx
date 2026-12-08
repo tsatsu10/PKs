@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, within, cleanup, act } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { stubMatchMedia } from '../../test/matchMedia';
 import { axeWcagViolations } from '../../test/axe';
@@ -83,5 +83,33 @@ describe('YouHub (desktop)', () => {
     mount();
     expect(screen.getByTestId('where')).toHaveTextContent('/settings/profile');
     expect(screen.getByRole('heading', { name: 'Profile' })).toBeInTheDocument();
+  });
+
+  it('opened on a phone, it stays when the phone is turned past 768 px (and back)', async () => {
+    // A media query whose answer can change, telling its listeners as a browser does.
+    let mobile = true;
+    const listeners = new Set<() => void>();
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
+      get matches() { return query.includes('max-width: 768px') && mobile; },
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: (_: string, l: () => void) => { listeners.add(l); },
+      removeEventListener: (_: string, l: () => void) => { listeners.delete(l); },
+      dispatchEvent: () => false,
+    }) as unknown as MediaQueryList);
+    const turn = async (to: boolean) => {
+      await act(async () => {
+        mobile = to;
+        listeners.forEach((l) => l());
+      });
+    };
+    mount();
+    await turn(false);
+    expect(screen.getByTestId('where')).toHaveTextContent('/you');
+    expect(screen.getByRole('heading', { level: 1, name: 'You' })).toBeInTheDocument();
+    await turn(true);
+    expect(screen.getByTestId('where')).toHaveTextContent('/you');
   });
 });

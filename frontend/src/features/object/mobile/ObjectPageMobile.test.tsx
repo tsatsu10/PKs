@@ -53,12 +53,19 @@ const VERSION = { id: 'v1', version: 1, title: 'Old', created_at: '2026-10-01T00
 
 let myShare: unknown = null;
 let links = false;
+/** A prompt template, so Ctrl+Shift+R opens the AI mode. */
+let templates = false;
+/** The object row never arrives: the page stays on its loading state. */
+let missing = false;
 
 const has = (call: Call, m: string) => call.ops.some(([op]) => op === m);
 const eqArg = (call: Call, col: string) => call.ops.find(([op, a]) => op === 'eq' && a[0] === col)?.[1][1];
 
 function respond(call: Call): Result {
-  if (call.table === 'knowledge_objects' && has(call, 'maybeSingle')) return { data: OBJ, error: null };
+  if (call.table === 'knowledge_objects' && has(call, 'maybeSingle')) return { data: missing ? null : OBJ, error: null };
+  if (call.table === 'prompt_templates' && templates) {
+    return { data: [{ id: 'p1', name: 'Summarize', prompt_text: 'Summarize this', applies_to_types: null }], error: null };
+  }
   if (call.table === 'share_permissions' && has(call, 'maybeSingle')) return { data: myShare, error: null };
   if (call.table === 'knowledge_object_versions' && !has(call, 'maybeSingle')) return { data: [VERSION], error: null };
   // One link out and one backlink.
@@ -91,6 +98,8 @@ beforeEach(async () => {
   auth.currentUser = 'owner';
   myShare = null;
   links = false;
+  templates = false;
+  missing = false;
   cs.failed = null;
   sb.current!.calls.length = 0;
   sb.current!.respond = respond;
@@ -227,5 +236,42 @@ describe('ObjectPage on mobile (≤ 768 px)', { timeout: 15_000 }, () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await waitFor(() => expect(share).toHaveFocus());
+  });
+
+  it('while the object loads there is a back pill, as the top bar has once it is shown', async () => {
+    renderPage();
+    expect(screen.getByText('Loading…')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to All objects' })).toHaveAttribute('href', '/objects');
+    await titleBox();
+    expect(screen.getAllByRole('link', { name: /^Back to/ })).toHaveLength(1);
+  });
+
+  it('an object that is gone says so, with a link back to Home', async () => {
+    missing = true;
+    renderPage();
+    expect(await screen.findByText("That item doesn't exist or was deleted.")).toHaveAttribute('role', 'alert');
+    expect(screen.getByRole('link', { name: 'Back to Home' })).toHaveAttribute('href', '/');
+  });
+
+  it('Ctrl+Shift+R over the Details sheet swaps it for the AI sheet; closing AI returns focus to "AI"', async () => {
+    templates = true;
+    renderPage();
+    await titleBox();
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    const details = await screen.findByRole('dialog', { name: 'Details' });
+    // The shortcut is ignored while typing: focus the sheet's Close, not a field.
+    within(details).getByRole('button', { name: 'Close' }).focus();
+    // The templates load after the page: press until the AI sheet opens.
+    const ai = await waitFor(() => {
+      fireEvent.keyDown(document, { ctrlKey: true, shiftKey: true, key: 'R' });
+      return screen.getByRole('dialog', { name: 'AI' });
+    });
+    // One sheet at a time: Details is closed, not left under the AI sheet's scrim.
+    expect(screen.queryByRole('dialog', { name: 'Details' })).not.toBeInTheDocument();
+    fireEvent.click(within(ai).getByRole('button', { name: 'Close Run a prompt' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'AI' })).toHaveFocus());
+    // Details stays closed: it doesn't come back once AI is gone.
+    expect(screen.queryByRole('dialog', { name: 'Details' })).not.toBeInTheDocument();
   });
 });

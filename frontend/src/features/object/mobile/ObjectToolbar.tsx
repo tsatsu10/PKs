@@ -2,6 +2,7 @@ import { useRef, useState, type KeyboardEvent, type Ref } from 'react';
 import { Info, Link2, Share, Sparkles, type LucideIcon } from 'lucide-react';
 import { useHiddenForKeyboard } from '../../shell/useKeyboardOpen';
 import { useRootClass } from '../../shell/useRootClass';
+import { ariaKeyshortcuts } from '../../../lib/keyboardMap';
 import '../../../components/ui/NavItem.css';
 import './ObjectMobile.css';
 
@@ -20,7 +21,10 @@ type Props = {
   held?: boolean;
 };
 
-type Tool = { id: string; label: string; icon: LucideIcon; onClick: () => void; ref?: Ref<HTMLButtonElement> };
+type Tool = { id: string; label: string; icon: LucideIcon; onClick: () => void; ref?: Ref<HTMLButtonElement>; keys?: string };
+
+/** Run a prompt's shortcut (useRunPrompt), named as desktop's Run prompt names it. */
+const RUN_PROMPT_KEYS = ariaKeyshortcuts(['mod', 'shift', 'R']);
 
 const MOVES: Record<string, (at: number, n: number) => number> = {
   ArrowRight: (at, n) => (at + 1) % n,
@@ -41,7 +45,7 @@ export default function ObjectToolbar({ linkCount, onLinks, onAi, aiRef, onShare
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const tools: Tool[] = [
     { id: 'links', label: `Links ${linkCount}`, icon: Link2, onClick: onLinks },
-    ...(onAi ? [{ id: 'ai', label: 'AI', icon: Sparkles, onClick: onAi, ref: aiRef }] : []),
+    ...(onAi ? [{ id: 'ai', label: 'AI', icon: Sparkles, onClick: onAi, ref: aiRef, keys: RUN_PROMPT_KEYS }] : []),
     ...(onShare ? [{ id: 'share', label: 'Share', icon: Share, onClick: onShare }] : []),
     { id: 'details', label: 'Details', icon: Info, onClick: onDetails },
   ];
@@ -59,7 +63,7 @@ export default function ObjectToolbar({ linkCount, onLinks, onAi, aiRef, onShare
 
   return (
     <div role="toolbar" aria-label="Object" className="mobile-tabbar object-toolbar">
-      {tools.map(({ id, label, icon: Icon, onClick, ref }, i) => (
+      {tools.map(({ id, label, icon: Icon, onClick, ref, keys }, i) => (
         <button
           key={id}
           ref={(el) => {
@@ -70,6 +74,7 @@ export default function ObjectToolbar({ linkCount, onLinks, onAi, aiRef, onShare
           type="button"
           className="ui-nav-item object-tool"
           aria-haspopup="dialog"
+          aria-keyshortcuts={keys}
           tabIndex={i === current ? 0 : -1}
           onFocus={() => setActive(i)}
           onClick={onClick}

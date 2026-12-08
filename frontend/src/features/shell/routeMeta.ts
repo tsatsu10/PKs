@@ -42,7 +42,8 @@ export const SETTINGS_SECTION_ICONS: Record<string, NavIconKey> = {
 };
 
 const SETTINGS: Crumb = { label: 'Settings', to: '/settings' };
-const OBJECTS: Required<Crumb> = { label: 'All objects', to: '/objects' };
+/** All objects: the object page's parent (its crumb, and its back pill on phones). */
+export const OBJECTS: Required<Crumb> = { label: 'All objects', to: '/objects' };
 const HOME: Required<Crumb> = { label: 'Home', to: '/' };
 /** On mobile the library and settings are pushed from the You hub (the sidebar's stand-in). */
 const YOU: Required<Crumb> = { label: 'You', to: '/you' };

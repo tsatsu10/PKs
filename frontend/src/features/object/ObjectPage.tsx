@@ -45,6 +45,8 @@ import ExportPanel from './ExportPanel';
 import ObjectTopBar from './mobile/ObjectTopBar';
 import ObjectToolbar from './mobile/ObjectToolbar';
 import ObjectSheets from './mobile/ObjectSheets';
+import MobileHeader from '../shell/MobileHeader';
+import { OBJECTS } from '../shell/routeMeta';
 import './ObjectPage.css';
 import '../../components/ui/Page.css';
 
@@ -157,9 +159,11 @@ export default function ObjectPage() {
     performance.mark('pks:object-visible');
   }, [objectId]);
 
-  if (loading) return <div className="object-editor"><p className="ui-visually-hidden" role="status" aria-live="polite">Loading…</p><SkeletonDetail /></div>;
-  if (error && !object) return <div className="object-editor object-load-error"><p role="alert">{error}</p><Link to="/">Back to Dashboard</Link></div>;
-  if (!object) return null;
+  // No shell chrome on this route at ≤ 768 px: until the top bar shows, the back pill stands in.
+  const back = mobile ? <MobileHeader back={OBJECTS} /> : null;
+  if (loading) return <div className="object-editor">{back}<p className="ui-visually-hidden" role="status" aria-live="polite">Loading…</p><SkeletonDetail /></div>;
+  if (error && !object) return <div className="object-editor object-load-error"><p role="alert">{error}</p><Link to="/">Back to Home</Link></div>;
+  if (!object) return back && <div className="object-editor">{back}</div>;
 
   const availableDomains = allDomains.filter((d) => !objectDomains.some((od) => od.id === d.id));
   const availableTags = allTags.filter((t) => !objectTags.some((ot) => ot.id === t.id));

@@ -13,5 +13,5 @@
 
 /* A checkbox with no visible label is only its box: widen the hit area around it, not the box or its place. */
 @media (max-width: 768px), (pointer: coarse) {
-  .ui-check--bare { justify-content: center; min-width: var(--pks-size-touch-target); min-height: var(--pks-size-touch-target); margin: -13px }
+  .ui-check--bare { justify-content: center; min-width: var(--pks-size-touch-target); min-height: var(--pks-size-touch-target); margin: calc((18px - var(--pks-size-touch-target)) / 2) }
 }

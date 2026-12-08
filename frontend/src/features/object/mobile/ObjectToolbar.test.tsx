@@ -40,6 +40,12 @@ describe('ObjectToolbar', () => {
     expect(html).not.toHaveClass('pks-object-toolbar');
   });
 
+  it('AI names its shortcut, Ctrl+Shift+R, as Run prompt does on desktop', () => {
+    render(<ObjectToolbar linkCount={0} {...handlers()} />);
+    expect(screen.getByRole('button', { name: 'AI' })).toHaveAttribute('aria-keyshortcuts', expect.stringMatching(/^(Control|Meta)\+Shift\+R$/));
+    expect(screen.getByRole('button', { name: 'Details' })).not.toHaveAttribute('aria-keyshortcuts');
+  });
+
   it('leaves out AI and Share when they are not given (not the owner)', () => {
     render(<ObjectToolbar linkCount={0} onLinks={vi.fn()} onDetails={vi.fn()} />);
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Links 0', 'Details']);

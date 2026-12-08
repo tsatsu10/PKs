@@ -1,8 +1,8 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { ChevronRight, type LucideIcon } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { useIsMobile } from '../../breakpoints';
+import { MOBILE_QUERY, getMatchMedia } from '../../breakpoints';
 import Avatar from '../../components/ui/Avatar';
 import Page from '../../components/ui/Page';
 import { NAV_ITEMS } from '../../constants/navigation';
@@ -43,12 +43,13 @@ function Group({ title, rows }: { title: string; rows: Row[] }) {
 /**
  * You (M11): the account, library and settings hub at ≤ 768 px, opened from the Home avatar. It
  * stands in for the desktop sidebar's Library group and account menu. Desktop has those, so /you
- * goes to Profile there.
+ * goes to Profile there. That is decided once, when /you opens: a phone turned past 768 px keeps
+ * the hub instead of being sent away (and left on Profile when it is turned back).
  */
 export default function YouHub() {
-  const isMobile = useIsMobile();
+  const [openedOnMobile] = useState(() => getMatchMedia(MOBILE_QUERY)?.matches ?? false);
   const { user, logout } = useAuth() as { user: { email?: string; displayName?: string } | null; logout: () => void };
-  if (!isMobile) return <Navigate replace to="/settings/profile" />;
+  if (!openedOnMobile) return <Navigate replace to="/settings/profile" />;
   const email = user?.email ?? '';
   const name = accountName(user);
   return (

@@ -1,4 +1,4 @@
-import { useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Button from '../../../components/ui/Button';
 import Field from '../../../components/ui/Field';
@@ -57,9 +57,17 @@ function ExportSection({ exportState }: { exportState: ExportState }) {
 /**
  * The side panel's tabs as bottom sheets at ≤ 768 px (M05, M19, M20, M24), one at a time, chosen
  * by `?panel=` as the tabs are: Connections (medium) with "Links out | Backlinks", Details,
- * Version history, and Files & export. The AI mode is its own large sheet (M21).
+ * Version history, and Files & export. The AI mode is its own large sheet (M21). Only one shows:
+ * the AI mode opening (Ctrl+Shift+R) closes a tab's sheet, so neither sits under the other's scrim
+ * and AI gives focus back to a toolbar the user can reach. A tab asked for while AI is still open
+ * (it asks before discarding output) waits for AI to close.
  */
 export default function ObjectSheets({ open, onClose, links, details, history, files, exportState, ai, aiOpen, onCloseAi, aiHeadingRef }: Props) {
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; });
+  useEffect(() => {
+    if (aiOpen) closeRef.current();
+  }, [aiOpen]);
   const [params] = useSearchParams();
   const asked = params.get('panel');
   const panel: PanelId = PANELS.find((p) => p.id === asked)?.id ?? 'connections';
@@ -84,7 +92,7 @@ export default function ObjectSheets({ open, onClose, links, details, history, f
     <>
       <Sheet
         key={panel}
-        open={open}
+        open={open && !aiOpen}
         onClose={onClose}
         title={TITLES[panel]}
         detent={panel === 'connections' ? 'medium' : 'large'}
