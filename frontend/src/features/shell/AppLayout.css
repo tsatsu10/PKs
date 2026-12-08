@@ -416,6 +416,7 @@
   text-decoration: none;
 }
 
+.mobile-header-centre { flex: 1; min-width: 0; text-align: center; }
 .mobile-header-trailing { display: flex; gap: var(--pks-space-3); margin-left: auto; }
 
 .mobile-header-title {

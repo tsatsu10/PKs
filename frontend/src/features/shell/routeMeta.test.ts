@@ -58,7 +58,9 @@ describe('resolveRouteMeta', () => {
     const OBJECTS = { label: 'All objects', to: '/objects' };
     for (const p of ['/', '/objects', '/today', '/notifications']) expect(back(p)).toBeNull();
     for (const p of ['/you', '/search', '/quick']) expect(back(p)).toEqual(HOME);
-    for (const p of ['/objects/new', '/objects/abc']) expect(back(p)).toEqual(OBJECTS);
+    expect(back('/objects/new')).toEqual(OBJECTS);
+    // The object page draws its own top bar, with the back pill in it.
+    expect(back('/objects/abc')).toBeNull();
     for (const p of ['/snippets', '/prompts', '/templates', '/trash', '/settings']) expect(back(p)).toEqual(YOU);
     // Settings sections keep SettingsLayout's own "Settings" link back to the section list.
     for (const p of ['/settings/ai', '/settings/data/import', '/nope']) expect(back(p)).toBeNull();

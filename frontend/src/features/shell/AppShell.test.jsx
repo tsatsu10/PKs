@@ -171,10 +171,15 @@ describe('AppLayout (mobile)', () => {
     await screen.findByRole('link', { name: 'Alerts, 3 unread' });
   });
 
-  it('/objects/abc has no tab bar or capture bar, and a back pill to All objects', () => {
+  it('/objects/abc has no tab bar, capture bar or shell back pill (the object page has its own top bar)', () => {
     mountShell('/objects/abc');
     expect(screen.queryByRole('navigation', { name: 'Tabs' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Capture a thought…' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Back to/ })).toBeNull();
+  });
+
+  it('/objects/new keeps the shell back pill to All objects', () => {
+    mountShell('/objects/new');
     expect(screen.getByRole('link', { name: 'Back to All objects' })).toHaveAttribute('href', '/objects');
   });
 

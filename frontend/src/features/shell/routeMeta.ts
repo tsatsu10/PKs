@@ -59,7 +59,8 @@ export const ROUTE_META: RouteMeta[] = [
   { pattern: '/', crumb: page('Home'), mobileChrome: 'tabs' },
   { pattern: '/objects', crumb: page('All objects'), mobileChrome: 'tabs' },
   { pattern: '/objects/new', crumb: () => [OBJECTS, { label: 'New object' }], mobileChrome: 'none', mobileBack: OBJECTS },
-  { pattern: '/objects/:id', crumb: () => [OBJECTS, { label: 'Object' }], mobileChrome: 'none', mobileBack: OBJECTS },
+  // No back pill from the shell: the object page's own top bar holds it.
+  { pattern: '/objects/:id', crumb: () => [OBJECTS, { label: 'Object' }], mobileChrome: 'none' },
   { pattern: '/today', crumb: page('Today'), mobileChrome: 'tabs', crumbAppends: true },
   { pattern: '/search', crumb: page('Search'), mobileChrome: 'none', mobileBack: HOME },
   { pattern: '/quick', crumb: page('Quick capture'), mobileChrome: 'none', mobileBack: HOME },

@@ -8,12 +8,14 @@ export interface MobileHeaderProps {
   back?: Required<Crumb>;
   /** A 30/800 h1. Leave it out when the page renders its own h1. */
   title?: string;
+  /** Between the back pill and the trailing slot, centred: the object page's save state. */
+  centre?: ReactNode;
   /** Right-hand actions, e.g. "Select" or "+ New". */
   trailing?: ReactNode;
 }
 
 /** A pushed page's header at ≤ 768 px (mobile-inventory §1.8): back pill, large title, trailing slot. */
-export default function MobileHeader({ back, title, trailing }: MobileHeaderProps) {
+export default function MobileHeader({ back, title, centre, trailing }: MobileHeaderProps) {
   return (
     <div className="mobile-header">
       <div className="mobile-header-row">
@@ -23,6 +25,7 @@ export default function MobileHeader({ back, title, trailing }: MobileHeaderProp
             <span className="ui-visually-hidden">Back to</span> {back.label}
           </Link>
         )}
+        {centre && <div className="mobile-header-centre">{centre}</div>}
         {trailing && <div className="mobile-header-trailing">{trailing}</div>}
       </div>
       {title && <h1 className="mobile-header-title">{title}</h1>}

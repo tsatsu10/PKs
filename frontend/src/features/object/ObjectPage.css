@@ -36,8 +36,9 @@
   margin-bottom: var(--pks-space-5);
 }
 
-/* Hidden panels keep their [hidden] display. */
-.object-side-panel .ui-tab-panel:not([hidden]) {
+/* Hidden panels keep their [hidden] display. Phones: the bodies in sheets. */
+.object-side-panel .ui-tab-panel:not([hidden]),
+.object-sheet .ui-dialog-body {
   display: flex;
   flex-direction: column;
   gap: var(--pks-space-5);
@@ -397,11 +398,12 @@
 
 @media (max-width: 768px) {
   .object-editor { padding: 0; }
-  /* Taller hit area, same look (as the Chip primitive does on touch screens). */
-  .object-chips .ui-chip-button {
-    min-height: var(--pks-size-touch-target);
-    margin-block: -9px;
-  }
+  .object-title { font-size: 26px; font-weight: var(--pks-text-weight-extrabold); }
+  .save-indicator { white-space: normal; }
+  /* Chips scroll sideways, with 44 px hit areas (as the Chip primitive has on touch screens). */
+  .object-chips { flex-wrap: nowrap; align-items: center; overflow-x: auto; }
+  .object-chips > * { flex-shrink: 0; }
+  .object-chips .ui-chip-button { min-height: var(--pks-size-touch-target); }
   .object-version { min-height: var(--pks-size-touch-target); }
   .object-files-browse { display: inline-flex; align-items: center; min-height: var(--pks-size-touch-target); }
 }
@@ -605,7 +607,8 @@
   color: var(--pks-status-danger);
 }
 
-.share-heading {
+.share-heading,
+.object-eyebrow {
   margin: var(--pks-space-6) 0 var(--pks-space-2);
   color: var(--pks-text-muted);
   font-size: var(--pks-text-size-xs);
@@ -613,6 +616,8 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+
+.object-eyebrow { flex: 1; align-self: center; margin: 0; }
 
 .share-list {
   display: flex;

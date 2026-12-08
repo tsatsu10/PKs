@@ -26,4 +26,10 @@ describe('MobileHeader', () => {
     mount(<MobileHeader back={{ label: 'All objects', to: '/objects' }} />);
     expect(screen.queryByRole('heading')).toBeNull();
   });
+
+  it('puts the centre slot between the back pill and the trailing slot', () => {
+    mount(<MobileHeader back={{ label: 'All objects', to: '/objects' }} centre={<span>✓ Saved</span>} trailing={<button type="button">Pin</button>} />);
+    const row = screen.getByRole('link').parentElement!;
+    expect(Array.from(row.children).map((c) => c.textContent)).toEqual(['Back to All objects', '✓ Saved', 'Pin']);
+  });
 });
