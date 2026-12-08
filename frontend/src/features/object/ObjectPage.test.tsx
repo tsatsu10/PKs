@@ -147,13 +147,13 @@ describe('ObjectPage', { timeout: 15_000 }, () => {
   it('owner opens straight into editing: no Edit/Save/Cancel, a Title box in the h1, the owner actions, "✓ Saved"', async () => {
     renderPage();
     expect(await titleBox()).toHaveValue('First');
-    for (const name of ['Pin', 'Duplicate', 'Share', 'Delete', 'Save version']) {
+    for (const name of ['Pin', 'Share', 'Run prompt', 'Export', 'More actions']) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
     for (const name of ['Edit', 'Save', 'Cancel']) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     }
-    expect(screen.getByRole('searchbox', { name: 'Search objects to link' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Search objects to link' })).toBeInTheDocument();
     // One h1, holding the title; the save state; the side panel opens on Connections.
     const [h1, ...rest] = screen.getAllByRole('heading', { level: 1 });
     expect(rest).toHaveLength(0);
@@ -166,7 +166,7 @@ describe('ObjectPage', { timeout: 15_000 }, () => {
   it('?panel=history opens History; a tab or "+ Add" (Properties) moves it', async () => {
     renderPage(createTestQueryClient(), '/objects/o1?panel=history');
     // Inactive tab panels are hidden, so finding Restore proves History is the open tab.
-    expect(await screen.findByRole('button', { name: 'Restore' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Restore version 1' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Files' }));
     expect(screen.getByRole('tab', { name: 'Files' })).toHaveAttribute('aria-selected', 'true');
     fireEvent.click(screen.getByRole('button', { name: '+ Add' }));
@@ -191,7 +191,7 @@ describe('ObjectPage', { timeout: 15_000 }, () => {
     fireEvent.click(screen.getByRole('button', { name: 'Details' }));
     const drawer = () => screen.findByRole('dialog', { name: 'Details' });
     expect(within(await drawer()).getByRole('tab', { name: 'Connections', selected: true })).toBeInTheDocument();
-    expect(within(await drawer()).getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+    expect(within(await drawer()).getByRole('button', { name: 'More actions' })).toBeInTheDocument();
     fireEvent.click(within(await drawer()).getByRole('button', { name: 'Close' }));
     fireEvent.click(screen.getByRole('button', { name: '+ Add' }));
     expect(within(await drawer()).getByRole('tab', { name: 'Properties', selected: true })).toBeInTheDocument();
@@ -212,17 +212,17 @@ describe('ObjectPage', { timeout: 15_000 }, () => {
     cs.failed = { error: { message: 'Failed to fetch' }, retry: vi.fn() };
     renderPage();
     expect((await titleBox()).closest('[inert]')).toBeNull();
-    for (const name of ['Pin', 'Duplicate', 'Delete']) {
+    for (const name of ['Pin', 'Run prompt', 'More actions']) {
       expect(screen.getByRole('button', { name, hidden: true }).closest('[inert]')).not.toBeNull();
     }
-    expect(screen.getByRole('searchbox', { name: 'Search objects to link', hidden: true }).closest('[inert]')).not.toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Search objects to link', hidden: true }).closest('[inert]')).not.toBeNull();
   });
 
   it('no Retry bar when nothing is being created', async () => {
     renderPage();
     await titleBox();
     expect(screen.queryByText(/Couldn't create this object/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Delete' }).closest('[inert]')).toBeNull();
+    expect(screen.getByRole('button', { name: 'More actions' }).closest('[inert]')).toBeNull();
   });
 
   it('editor also edits in place but sees no owner-only actions', async () => {
@@ -231,7 +231,7 @@ describe('ObjectPage', { timeout: 15_000 }, () => {
     renderPage();
     expect(await titleBox()).toHaveValue('First');
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
-    for (const name of ['Pin', 'Delete', 'Share', 'Duplicate']) {
+    for (const name of ['Pin', 'Share', 'Run prompt']) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     }
   });
@@ -246,12 +246,12 @@ describe('ObjectPage', { timeout: 15_000 }, () => {
     ));
     renderPage();
     await titleBox();
-    const search = await screen.findByRole('searchbox', { name: 'Search objects to link' });
+    const search = await screen.findByRole('combobox', { name: 'Search objects to link' });
     fireEvent.change(search, { target: { value: 'm' } });
-    expect(await screen.findByRole('link', { name: 'Mine' }, { timeout: 2000 })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Theirs' })).not.toBeInTheDocument();
-    // The "Related you might link" card stays owner-only.
-    expect(screen.queryByRole('link', { name: 'Nine' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: /Mine/ }, { timeout: 2000 })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Theirs/ })).not.toBeInTheDocument();
+    // The suggested-link bar stays owner-only.
+    expect(screen.queryByText(/Nine/)).not.toBeInTheDocument();
   });
 
   it('viewer gets the read view: one h1, "View only", no Title box, no edit controls', async () => {
@@ -264,7 +264,7 @@ describe('ObjectPage', { timeout: 15_000 }, () => {
     await waitFor(() => expect(sb.current!.calls.some((c) => c.table === 'share_permissions')).toBe(true));
     expect(screen.queryByRole('textbox', { name: 'Title' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save version' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('searchbox', { name: 'Search objects to link' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Search objects to link' })).not.toBeInTheDocument();
   });
 
   it('typing saves itself 800 ms later, checking the revision', async () => {
@@ -319,14 +319,14 @@ describe('ObjectPage', { timeout: 15_000 }, () => {
     };
     renderPage(createTestQueryClient(), '/objects/o1?panel=history');
     await titleBox();
-    fireEvent.click(await screen.findByRole('button', { name: 'Restore' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore version 1' }));
     await screen.findByText('Restored to v1');
     expect(rpcCalls('snapshot_knowledge_object').at(-1)).toMatchObject({ p_object_id: 'o1', p_reason: 'Before restoring v1' });
     expect(updates().at(-1)!.ops).toContainEqual(['update', [expect.objectContaining({ title: 'Old', content: 'x' })]]);
   });
 
-  it('Save version snapshots the current row', async () => {
-    renderPage();
+  it('Save version (History tab) snapshots the current row', async () => {
+    renderPage(createTestQueryClient(), '/objects/o1?panel=history');
     await titleBox();
     fireEvent.click(screen.getByRole('button', { name: 'Save version' }));
     expect(await screen.findByText('Version saved')).toBeInTheDocument();
@@ -364,9 +364,9 @@ describe('ObjectPage', { timeout: 15_000 }, () => {
   it('markdown export downloads a file named after the title', async () => {
     renderPage();
     await titleBox();
+    // The Export menu exports at once; "More export options…" holds the rest.
     fireEvent.click(screen.getByRole('button', { name: 'Export' }));
-    const panel = screen.getByRole('heading', { name: 'Export object' }).closest('section')!;
-    fireEvent.click(within(panel).getByRole('button', { name: 'Export' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Markdown' }));
     await waitFor(() => expect(dl.downloadBlob).toHaveBeenCalledTimes(1));
     const [blob, name] = dl.downloadBlob.mock.calls[0] as unknown as [Blob, string];
     expect(blob).toBeInstanceOf(Blob);

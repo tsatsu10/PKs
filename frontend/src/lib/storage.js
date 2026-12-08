@@ -8,6 +8,9 @@
 /** Supabase Storage bucket name for user-uploaded files (PDF, DOCX, TXT) */
 export const FILES_BUCKET = 'pks-files';
 
+/** The bucket's file_size_limit (50 MiB, migration 20260927000006); larger files are refused before upload. */
+export const MAX_FILE_BYTES = 50 * 1024 * 1024;
+
 /**
  * Storage path for a file: userId/fileId/safeFilename (one path per file for RLS).
  * @param {string} userId - auth user id

@@ -1,22 +1,21 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { X } from 'lucide-react';
+import { Sparkles, X } from 'lucide-react';
 import QueryError from '../../components/QueryError';
 import TypeMark from '../../components/TypeMark';
 import Button from '../../components/ui/Button';
-import Card from '../../components/ui/Card';
-import Combobox from '../../components/ui/Combobox';
 import IconButton from '../../components/ui/IconButton';
 import { formatObjectTypeLabel } from '../../constants';
+import { PanelSection } from './SidePanel';
 import type { useLinks } from './hooks/useLinks';
-import type { LinkTarget, OutgoingLink, IncomingLink, SuggestedLink } from './types';
+import type { OutgoingLink, IncomingLink, SuggestedLink } from './types';
 
 type Props = {
   isOwner: boolean;
-  /** Shows the "Related you might link" card (owner only, as before). */
+  /** Shows the suggested-link bar (owner only, as before). */
   canLink: boolean;
   outgoing: OutgoingLink[];
   incoming: IncomingLink[];
-  availableToLink: LinkTarget[];
   suggested: SuggestedLink[];
   error: unknown;
   onRetry: () => void;
@@ -24,78 +23,56 @@ type Props = {
   prefetch: (id: string) => object;
 };
 
-function AddLinkSelect({ options, addLink }: { options: LinkTarget[]; addLink: (id: string) => unknown }) {
-  return (
-    <Combobox
-      label="Link to object"
-      labelHidden
-      placeholder="Search objects…"
-      options={options.map((o) => ({ value: o.id, label: o.title, hint: formatObjectTypeLabel(o.type) }))}
-      onSelect={(id) => { addLink(id); }}
-    />
-  );
-}
+type Row = { id: string; to: string; title: string; type: string; relation: string };
 
-/** The "Related you might link" card and the Links card (outgoing and incoming). */
-export default function Links({ isOwner, canLink, outgoing, incoming, availableToLink, suggested, error, onRetry, links, prefetch }: Props) {
+/**
+ * The Connections tab (board 03): "Links out · N" and "Backlinks · N" cards, then one suggested
+ * link at a time with Add and ✕. Only the owner removes links or sees suggestions.
+ */
+export default function Links({ isOwner, canLink, outgoing, incoming, suggested, error, onRetry, links, prefetch }: Props) {
   const { addLink, removeLink } = links;
-  const related = suggested.filter((o) => !outgoing.some((l) => l.to_object_id === o.id));
-  const showAdd = isOwner && availableToLink.length > 0;
-  const list = (rows: Array<{ id: string; to: string; title: string; type: string }>, outgoingSide: boolean) => (
-    <ul className="links-list">
-      {rows.map((l) => (
-        <li key={l.id}>
-          <Link to={`/objects/${l.to}`} {...prefetch(l.to)}>{l.title}</Link>
-          <span className="link-type">{l.type}</span>
-          {isOwner && <IconButton label="Remove link" icon={X} iconSize={16} onClick={() => removeLink(l.id, outgoingSide)} />}
-        </li>
-      ))}
-    </ul>
+  // Added or dismissed this visit; added ones also leave as soon as they are links out.
+  const [skipped, setSkipped] = useState<string[]>([]);
+  const suggestion = canLink
+    ? suggested.find((o) => !skipped.includes(o.id) && !outgoing.some((l) => l.to_object_id === o.id))
+    : undefined;
+  const skip = (id: string) => setSkipped((prev) => [...prev, id]);
+
+  if (error) return <QueryError what="links" error={error} onRetry={onRetry} />;
+
+  const section = (title: string, rows: Row[], outgoingSide: boolean) => (
+    <PanelSection title={`${title} · ${rows.length}`}>
+      {rows.length === 0 ? (
+        <p className="detail-empty">None yet.</p>
+      ) : (
+        <ul className="object-link-cards">
+          {rows.map((l) => (
+            <li key={l.id} className="object-link-card">
+              <TypeMark type={l.type} size={24} />
+              <div className="object-link-card-text">
+                <Link to={`/objects/${l.to}`} className="object-link-card-title" {...prefetch(l.to)}>{l.title}</Link>
+                <span className="object-link-card-meta">{[l.type && formatObjectTypeLabel(l.type), l.relation].filter(Boolean).join(' · ')}</span>
+              </div>
+              {isOwner && <IconButton label="Remove link" icon={X} iconSize={16} onClick={() => removeLink(l.id, outgoingSide)} />}
+            </li>
+          ))}
+        </ul>
+      )}
+    </PanelSection>
   );
+
   return (
     <>
-      {canLink && related.length > 0 && (
-        <Card as="section" title="Related you might link">
-          <div className="detail-related-grid">
-            {related.slice(0, 4).map((o) => (
-              <div key={o.id} className="detail-related-card">
-                <Link to={`/objects/${o.id}`} className="detail-related-title-link" {...prefetch(o.id)}>{o.title}</Link>
-                <span className="detail-related-type">
-                  <TypeMark type={o.type} size="sm" />
-                  {formatObjectTypeLabel(o.type)}
-                </span>
-                <Button variant="primary" size="sm" onClick={() => addLink(o.id)}>Link</Button>
-              </div>
-            ))}
-          </div>
-        </Card>
+      {section('Links out', outgoing.map((l) => ({ id: l.id, to: l.to_object_id, title: l.target?.title ?? l.to_object_id, type: l.target?.type ?? '', relation: l.relationship_type })), true)}
+      {section('Backlinks', incoming.map((l) => ({ id: l.id, to: l.from_object_id, title: l.source?.title ?? l.from_object_id, type: l.source?.type ?? '', relation: l.relationship_type })), false)}
+      {suggestion && (
+        <div className="object-suggestion">
+          <Sparkles size={16} aria-hidden="true" />
+          <p className="object-suggestion-text">{`Suggested link: “${suggestion.title}”`}</p>
+          <Button size="sm" variant="ghost" onClick={() => { addLink(suggestion.id); skip(suggestion.id); }}>Add</Button>
+          <IconButton label="Dismiss suggestion" icon={X} iconSize={16} onClick={() => skip(suggestion.id)} />
+        </div>
       )}
-      <Card as="section" title="Links">
-        {error ? (
-          <QueryError what="links" error={error} onRetry={onRetry} />
-        ) : outgoing.length === 0 && incoming.length === 0 ? (
-          <>
-            <p className="detail-empty">No links yet.</p>
-            {showAdd && <AddLinkSelect options={availableToLink} addLink={addLink} />}
-          </>
-        ) : (
-          <>
-            <h4 className="detail-section-card-sub">Outgoing</h4>
-            {outgoing.length === 0 ? (
-              <p className="detail-empty">None yet.</p>
-            ) : (
-              list(outgoing.map((l) => ({ id: l.id, to: l.to_object_id, title: l.target?.title ?? l.to_object_id, type: l.relationship_type })), true)
-            )}
-            {showAdd && <AddLinkSelect options={availableToLink} addLink={addLink} />}
-            <h4 className="detail-section-card-sub">Incoming</h4>
-            {incoming.length === 0 ? (
-              <p className="detail-empty">None yet.</p>
-            ) : (
-              list(incoming.map((l) => ({ id: l.id, to: l.from_object_id, title: l.source?.title ?? l.from_object_id, type: l.relationship_type })), false)
-            )}
-          </>
-        )}
-      </Card>
     </>
   );
 }

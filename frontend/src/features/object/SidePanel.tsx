@@ -1,6 +1,16 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Tabs, { type TabItem } from '../../components/ui/Tabs';
+
+/** The side panel's tabs, in order; each id is a `?panel=` value. */
+export const PANELS = [
+  { id: 'connections', label: 'Connections' },
+  { id: 'properties', label: 'Properties' },
+  { id: 'files', label: 'Files' },
+  { id: 'history', label: 'History' },
+] as const;
+
+export type PanelId = (typeof PANELS)[number]['id'];
 
 type Props = {
   /** In order; each id is a `?panel=` value (connections, properties, files, history). */
@@ -31,5 +41,21 @@ export default function SidePanel({ tabs, actions, mode }: Props) {
       <div className="object-side-actions">{actions}</div>
       {mode ?? <Tabs label="Details" tabs={tabs} value={active} onChange={select} />}
     </div>
+  );
+}
+
+type SectionProps = { title: string; actions?: ReactNode; id?: string; children: ReactNode };
+
+/** A titled block inside a tab: "Backlinks · 3", "Version history" + Save version, and so on. */
+export function PanelSection({ title, actions, id, children }: SectionProps) {
+  const headingId = useId();
+  return (
+    <section id={id} className="object-panel-section" aria-labelledby={headingId}>
+      <div className="object-panel-head">
+        <h3 id={headingId} className="object-panel-title">{title}</h3>
+        {actions}
+      </div>
+      {children}
+    </section>
   );
 }

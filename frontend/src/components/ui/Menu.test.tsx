@@ -62,4 +62,24 @@ describe('Menu', () => {
     expect(screen.queryByRole('menu')).toBeNull();
     expect(trigger).toHaveFocus();
   });
+
+  it("a single-key shortcut picks its item while the menu is open; the key is in aria-keyshortcuts, not the name", () => {
+    const onHistory = vi.fn();
+    render(
+      <Menu
+        trigger={(p) => <button type="button" {...p}>More</button>}
+        items={[
+          { id: 'dup', label: 'Duplicate', onSelect: () => {} },
+          { id: 'history', label: 'Version history', shortcut: ['H'], onSelect: onHistory },
+        ]}
+      />,
+    );
+    const trigger = screen.getByRole('button', { name: 'More' });
+    fireEvent.click(trigger);
+    expect(screen.getByRole('menuitem', { name: 'Version history' })).toHaveAttribute('aria-keyshortcuts', 'H');
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'h' });
+    expect(onHistory).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
 });

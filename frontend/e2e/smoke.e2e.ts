@@ -70,9 +70,9 @@ test('add a link to another object', async ({ page }) => {
   const { id } = await createObject('E2E link source');
   await openObject(page, id);
 
-  await page.getByLabel('Search objects to link').fill(word);
-  const option = page.locator('.detail-link-search-dropdown').filter({ hasText: word });
-  await option.getByRole('button', { name: 'Link' }).click();
+  // "+ Link to…" is a combobox: picking an option links it.
+  await page.getByRole('combobox', { name: 'Search objects to link' }).fill(word);
+  await page.getByRole('option', { name: new RegExp(word) }).click();
 
   await expect.poll(async () => {
     const { data } = await adminClient().from('link_edges').select('to_object_id').eq('from_object_id', id);
@@ -91,14 +91,18 @@ test('move to trash, undo, then trash and restore', async ({ page }) => {
   };
   await openObject(page, id);
 
-  // No confirmation dialog any more (U5): the toast offers Undo instead.
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  // No confirmation dialog any more (U5): the toast offers Undo instead. It is in the ⋯ menu.
+  const moveToTrash = async () => {
+    await page.getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: 'Move to Trash' }).click();
+  };
+  await moveToTrash();
   await expect.poll(isDeleted, { timeout: SERVER_TIMEOUT_MS }).toBe(true);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect.poll(isDeleted, { timeout: SERVER_TIMEOUT_MS }).toBe(false);
 
   await openObject(page, id);
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await moveToTrash();
   await expect.poll(isDeleted, { timeout: SERVER_TIMEOUT_MS }).toBe(true);
 
   await page.goto('/trash');

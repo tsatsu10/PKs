@@ -1,11 +1,10 @@
 import QueryError from '../../components/QueryError';
-import Card from '../../components/ui/Card';
+import Button from '../../components/ui/Button';
 import Chip from '../../components/ui/Chip';
 import Combobox from '../../components/ui/Combobox';
 import type { useTaxonomyActions } from './hooks/useTaxonomyActions';
 import type { PanelName } from './useObjectPage';
 import type { Named, SuggestedTag } from './types';
-import Button from '../../components/ui/Button';
 
 type Props = {
   isOwner: boolean;
@@ -20,8 +19,9 @@ type Props = {
 };
 
 /**
- * The Domains and Tags cards. Only the owner can add or remove. The owner's pickers stay mounted
- * when nothing is left to add, so focus isn't dropped after adding the last one.
+ * The Domain and Tags rows of the Properties grid (`dt`/`dd` pairs, so it sits inside a `dl`): chips,
+ * then a tag input. Tags also offer the suggested tags as AI chips with Add. Only the owner adds or
+ * removes. The pickers stay mounted when nothing is left to add, so focus isn't dropped.
  */
 export default function Taxonomy({ isOwner, objectDomains, objectTags, availableDomains, availableTags, suggestedTags, panelErrors, retryPanel, actions }: Props) {
   const { addDomain, removeDomain, addTag, removeTag } = actions;
@@ -30,64 +30,68 @@ export default function Taxonomy({ isOwner, objectDomains, objectTags, available
   const suggestions = suggestedTags.filter((s) => !objectTags.some((ot) => ot.id === s.tag_id));
   return (
     <>
-      <Card as="section" title="Domains">
-        {domainsError ? (
-          <QueryError what="domains" error={domainsError} onRetry={() => retryPanel(panelErrors.domains ? 'domains' : 'taxonomy')} />
-        ) : (
-          <>
-            {objectDomains.length === 0 && <p className="detail-empty">No domains yet.</p>}
-            <div className="chips">
+      <div className="object-prop">
+        <dt>Domain</dt>
+        <dd>
+          {domainsError ? (
+            <QueryError what="domains" error={domainsError} onRetry={() => retryPanel(panelErrors.domains ? 'domains' : 'taxonomy')} />
+          ) : (
+            <div className="object-tag-input">
+              {objectDomains.length === 0 && !isOwner && <span className="detail-empty">None</span>}
               {objectDomains.map((d) => (
                 <Chip key={d.id} onRemove={isOwner ? () => removeDomain(d.id) : undefined} removeLabel={`Remove domain ${d.name}`}>{d.name}</Chip>
               ))}
+              {isOwner && (
+                <Combobox
+                  label="Add domain"
+                  labelHidden
+                  placeholder="Add domain…"
+                  emptyText={availableDomains.length === 0 ? 'No more domains to add' : undefined}
+                  options={availableDomains.map((d) => ({ value: d.id, label: d.name }))}
+                  onSelect={addDomain}
+                />
+              )}
             </div>
-            {isOwner && (
-              <Combobox
-                label="Add domain"
-                labelHidden
-                placeholder="Add domain…"
-                emptyText={availableDomains.length === 0 ? 'No more domains to add' : undefined}
-                options={availableDomains.map((d) => ({ value: d.id, label: d.name }))}
-                onSelect={addDomain}
-              />
-            )}
-          </>
-        )}
-      </Card>
-      <Card as="section" title="Tags">
-        {tagsError ? (
-          <QueryError what="tags" error={tagsError} onRetry={() => retryPanel(panelErrors.tags ? 'tags' : 'taxonomy')} />
-        ) : (
-          <>
-            {objectTags.length === 0 && <p className="detail-empty">No tags yet.</p>}
-            <div className="chips">
-              {objectTags.map((t) => (
-                <Chip key={t.id} onRemove={isOwner ? () => removeTag(t.id) : undefined} removeLabel={`Remove tag ${t.name}`}>{t.name}</Chip>
-              ))}
-            </div>
-            {isOwner && suggestions.length > 0 && (
-              <div className="chips chips-suggested">
-                <span className="muted">Suggested: </span>
-                {suggestions.map((s) => (
-                  <Button key={s.tag_id} size="sm" className="chip-suggested" onClick={() => addTag(s.tag_id)} title={`Add ${s.tag_name} (used ${s.usage_count}x in related objects)`}>
-                    +{s.tag_name}
-                  </Button>
+          )}
+        </dd>
+      </div>
+      <div className="object-prop">
+        <dt>Tags</dt>
+        <dd>
+          {tagsError ? (
+            <QueryError what="tags" error={tagsError} onRetry={() => retryPanel(panelErrors.tags ? 'tags' : 'taxonomy')} />
+          ) : (
+            <>
+              <div className="object-tag-input">
+                {objectTags.length === 0 && !isOwner && <span className="detail-empty">None</span>}
+                {objectTags.map((t) => (
+                  <Chip key={t.id} onRemove={isOwner ? () => removeTag(t.id) : undefined} removeLabel={`Remove tag ${t.name}`}>{t.name}</Chip>
                 ))}
+                {isOwner && (
+                  <Combobox
+                    label="Add tag"
+                    labelHidden
+                    placeholder="Add tag…"
+                    emptyText={availableTags.length === 0 ? 'No more tags to add' : undefined}
+                    options={availableTags.map((t) => ({ value: t.id, label: t.name }))}
+                    onSelect={addTag}
+                  />
+                )}
               </div>
-            )}
-            {isOwner && (
-              <Combobox
-                label="Add tag"
-                labelHidden
-                placeholder="Add tag…"
-                emptyText={availableTags.length === 0 ? 'No more tags to add' : undefined}
-                options={availableTags.map((t) => ({ value: t.id, label: t.name }))}
-                onSelect={addTag}
-              />
-            )}
-          </>
-        )}
-      </Card>
+              {isOwner && suggestions.length > 0 && (
+                <ul className="object-tag-suggestions" aria-label="Suggested tags">
+                  {suggestions.map((s) => (
+                    <li key={s.tag_id} title={`Used ${s.usage_count}× in related objects`}>
+                      <Chip tone="ai">{s.tag_name}</Chip>
+                      <Button size="sm" variant="ghost" aria-label={`Add tag ${s.tag_name}`} onClick={() => addTag(s.tag_id)}>Add</Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </dd>
+      </div>
     </>
   );
 }

@@ -1,9 +1,14 @@
 import type { ReactNode } from 'react';
-import { Pin } from 'lucide-react';
+import { Copy, Ellipsis, History as HistoryIcon, Paperclip, Pin, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react';
 import Button from '../../components/ui/Button';
+import IconButton from '../../components/ui/IconButton';
+import Menu, { type MenuItem } from '../../components/ui/Menu';
+import { ariaKeyshortcuts } from '../../lib/keyboardMap';
 import TypeMark from '../../components/TypeMark';
 import { useSetCrumb } from '../shell/CrumbContext';
 import type { useObjectActions } from './hooks/useObjectActions';
+import type { ExportFormat } from './hooks/useObjectExport';
+import type { PanelId } from './SidePanel';
 import type { ObjectRow } from './types';
 
 type HeaderProps = {
@@ -34,34 +39,61 @@ export default function Header({ object, status, details }: HeaderProps) {
 type ActionsProps = {
   object: ObjectRow;
   isOwner: boolean;
-  canEdit: boolean;
-  actions: ReturnType<typeof useObjectActions>;
-  onToggleExport: () => void;
-  onToggleShare: () => void;
+  actions: Pick<ReturnType<typeof useObjectActions>, 'togglePin' | 'pinning' | 'duplicate' | 'duplicating' | 'remove' | 'deleting'>;
+  onShare: () => void;
+  /** Opens the run-prompt panel (also Ctrl+Shift+R, handled by useRunPrompt). */
+  onRunPrompt: () => void;
+  /** Exports at once in this format, with the current include choices. */
+  onExport: (format: ExportFormat) => void;
+  /** "More export options…": the format, template and include choices. */
+  onMoreExport: () => void;
+  onOpenPanel: (panel: PanelId) => void;
 };
 
-/** The side panel's action row. Editing happens in place (no Edit/Save). */
-export function HeaderActions({ object, isOwner, canEdit, actions, onToggleExport, onToggleShare }: ActionsProps) {
-  const { togglePin, pinning, duplicate, duplicating, remove, deleting, saveVersion, savingVersion } = actions;
+const EXPORT_FORMATS: Array<[ExportFormat, string]> = [
+  ['md', 'Markdown'], ['html', 'HTML'], ['pdf', 'PDF (print)'], ['docx', 'Word'], ['json', 'JSON'], ['txt', 'Text'],
+];
+const RUN_PROMPT_KEYS = ['mod', 'shift', 'R'];
+
+/**
+ * The side panel's action row (boards 03, 18): Pin, Share, Run prompt, the Export menu and the ⋯
+ * menu. Pin, Share, Run prompt, Duplicate and Move to Trash are the owner's.
+ */
+export function HeaderActions({ object, isOwner, actions, onShare, onRunPrompt, onExport, onMoreExport, onOpenPanel }: ActionsProps) {
+  const { togglePin, pinning, duplicate, duplicating, remove, deleting } = actions;
+  const exportItems: MenuItem[] = [
+    ...EXPORT_FORMATS.map(([format, label]) => ({ id: format, label, onSelect: () => onExport(format) })),
+    { id: 'more', label: 'More export options…', icon: SlidersHorizontal, onSelect: onMoreExport },
+  ];
+  const moreItems: (MenuItem | 'separator')[] = [
+    ...(isOwner ? [{ id: 'duplicate', label: duplicating ? 'Duplicating…' : 'Duplicate', icon: Copy, onSelect: () => { if (!duplicating) duplicate(); } }] : []),
+    { id: 'history', label: 'Version history', icon: HistoryIcon, shortcut: ['H'], onSelect: () => onOpenPanel('history') },
+    { id: 'files', label: 'Files', icon: Paperclip, shortcut: ['F'], onSelect: () => onOpenPanel('files') },
+    ...(isOwner ? [{ id: 'trash', label: 'Move to Trash', icon: Trash2, danger: true, onSelect: () => { if (!deleting) remove(); } }] : []),
+  ];
   return (
     <>
       {isOwner && (
-        <Button onClick={togglePin} disabled={pinning} title={object.is_pinned ? 'Unpin from top' : 'Pin to top'}>
-          <Pin size={16} aria-hidden="true" />
-          {object.is_pinned ? 'Unpin' : 'Pin'}
-        </Button>
+        <IconButton
+          label="Pin"
+          icon={Pin}
+          iconSize={16}
+          variant="secondary"
+          className="object-pin"
+          aria-pressed={!!object.is_pinned}
+          onClick={togglePin}
+          disabled={pinning}
+        />
       )}
-      {isOwner && <Button onClick={onToggleShare}>Share</Button>}
-      <Button onClick={onToggleExport}>Export</Button>
+      {isOwner && <Button onClick={onShare}>Share</Button>}
       {isOwner && (
-        <Button onClick={duplicate} disabled={duplicating} title="Duplicate (copy domains and tags)">{duplicating ? 'Duplicating…' : 'Duplicate'}</Button>
-      )}
-      {canEdit && (
-        <Button onClick={saveVersion} disabled={savingVersion} title="Keep the current text in version history">
-          {savingVersion ? 'Saving version…' : 'Save version'}
+        <Button variant="primary" onClick={onRunPrompt} aria-keyshortcuts={ariaKeyshortcuts(RUN_PROMPT_KEYS)}>
+          <Sparkles size={16} aria-hidden="true" />
+          Run prompt
         </Button>
       )}
-      {isOwner && <Button variant="danger" onClick={remove} disabled={deleting}>{deleting ? 'Deleting…' : 'Delete'}</Button>}
+      <Menu trigger={(p) => <Button {...p}>Export</Button>} items={exportItems} align="end" />
+      <Menu trigger={(p) => <IconButton {...p} label="More actions" icon={Ellipsis} iconSize={16} variant="secondary" />} items={moreItems} align="end" />
     </>
   );
 }

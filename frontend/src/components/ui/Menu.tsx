@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import type { LucideIcon } from 'lucide-react';
+import { ariaKeyshortcuts } from '../../lib/keyboardMap';
 import Kbd from './Kbd';
 import './Popover.css';
 import './Menu.css';
@@ -8,7 +9,7 @@ export interface MenuItem {
   id: string;
   label: string;
   icon?: LucideIcon;
-  /** Key names, as for Kbd. */
+  /** Key names, as for Kbd. A single key (e.g. ['H']) also picks the item while the menu is open. */
   shortcut?: string[];
   danger?: boolean;
   onSelect: () => void;
@@ -39,7 +40,8 @@ function arrange(items: (MenuItem | 'separator')[]): (MenuItem | 'separator')[] 
 
 /**
  * WAI-ARIA menu button. Opening focuses an item; arrows, Home/End and first-letter type-ahead move
- * between items; Escape closes with focus back on the trigger; Tab or a click outside just closes.
+ * between items; an item's single-key shortcut picks it; Escape closes with focus back on the
+ * trigger; Tab or a click outside just closes.
  */
 export default function Menu({ trigger, items, align = 'start' }: MenuProps) {
   const [open, setOpen] = useState(false);
@@ -78,6 +80,7 @@ export default function Menu({ trigger, items, align = 'start' }: MenuProps) {
   };
 
   const openAt = (at: 'first' | 'last') => { setFocusAt(at); setOpen(true); };
+  const select = (item: MenuItem) => { close(true); item.onSelect(); };
 
   const onTriggerKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
@@ -101,8 +104,10 @@ export default function Menu({ trigger, items, align = 'start' }: MenuProps) {
     else if (e.key === 'Tab') close(true); // focus returns to the trigger, then Tab moves on from there
     else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
       const ch = e.key.toLowerCase();
+      const picked = rows.find((r): r is MenuItem => r !== 'separator' && r.shortcut?.length === 1 && r.shortcut[0].toLowerCase() === ch);
+      if (picked) { e.preventDefault(); select(picked); return; }
       const ordered = [...els.slice(at + 1), ...els.slice(0, at + 1)];
-      const hit = ordered.find((el) => el.textContent?.trim().toLowerCase().startsWith(ch));
+      const hit = ordered.find((el) => el.dataset.label?.toLowerCase().startsWith(ch));
       if (hit) { e.preventDefault(); hit.focus(); }
     }
   };
@@ -129,11 +134,14 @@ export default function Menu({ trigger, items, align = 'start' }: MenuProps) {
                 role="menuitem"
                 tabIndex={-1}
                 className={`ui-menu-item${row.danger ? ' ui-menu-item--danger' : ''}`}
-                onClick={() => { close(true); row.onSelect(); }}
+                data-label={row.label}
+                aria-keyshortcuts={row.shortcut ? ariaKeyshortcuts(row.shortcut) : undefined}
+                onClick={() => select(row)}
               >
                 {Icon && <Icon size={16} aria-hidden="true" />}
                 <span className="ui-menu-label">{row.label}</span>
-                {row.shortcut && <Kbd keys={row.shortcut} variant="square" />}
+                {/* The shortcut is in aria-keyshortcuts; read aloud, the glyphs would join the name. */}
+                {row.shortcut && <span aria-hidden="true"><Kbd keys={row.shortcut} variant="square" /></span>}
               </button>
             );
           })}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { useNotifyError } from '../../../lib/useNotifyError';
 import { invalidateObjectLists } from '../../../data/objects';
@@ -19,7 +19,7 @@ type Options = {
 
 /**
  * Add and remove links (applied at once, rolled back on failure; removal offers Undo), plus the
- * header's link-search state (300 ms debounce, Escape / outside click close).
+ * "+ Link to…" search (300 ms debounce). The combobox owns its own open state.
  */
 export function useLinks({ object, userId, otherObjects, setError }: Options) {
   const client = useQueryClient();
@@ -27,8 +27,6 @@ export function useLinks({ object, userId, otherObjects, setError }: Options) {
   const undoToast = useUndoToast();
   const [query, setQueryState] = useState('');
   const [results, setResults] = useState<LinkTarget[]>([]);
-  const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement | null>(null);
   const objectId = object?.id;
   const active = !!query.trim() && !!userId && !!objectId;
 
@@ -54,23 +52,6 @@ export function useLinks({ object, userId, otherObjects, setError }: Options) {
     }, 300);
     return () => { stale = true; clearTimeout(t); };
   }, [active, query, userId, objectId]);
-
-  useEffect(() => {
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') setOpen(false);
-    }
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, []);
-
-  useEffect(() => {
-    function onClickOutside(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) setOpen(false);
-    }
-    if (!open) return;
-    document.addEventListener('mousedown', onClickOutside);
-    return () => document.removeEventListener('mousedown', onClickOutside);
-  }, [open]);
 
   type Links = { outgoing: OutgoingLink[]; incoming: IncomingLink[] };
   type Edge = { from: string; to: string; type: string };
@@ -149,5 +130,5 @@ export function useLinks({ object, userId, otherObjects, setError }: Options) {
     }
   }
 
-  return { addLink, removeLink, search: { query, setQuery, results: active ? results : [], open, setOpen, containerRef } };
+  return { addLink, removeLink, search: { query, setQuery, results: active ? results : [] } };
 }

@@ -1,6 +1,6 @@
 import Button from '../../components/ui/Button';
 import AdaptiveDialog from '../../components/ui/AdaptiveDialog';
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { PanelRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -18,7 +18,7 @@ import { useObjectExport } from './hooks/useObjectExport';
 import Header, { HeaderActions } from './Header';
 import LinkSearch from './LinkSearch';
 import MetaChips from './MetaChips';
-import SidePanel from './SidePanel';
+import SidePanel, { PANELS, type PanelId } from './SidePanel';
 import { useDetailsDrawer } from './useDetailsDrawer';
 import ReadOnlyBody from './ReadOnlyBody';
 import Editor, { type EditorHandle } from './Editor';
@@ -32,7 +32,7 @@ import { adoptLegacyDraft } from './legacyDraft';
 import { useCreateState } from '../../data/createObject';
 import { getErrorMessage } from '../../lib/errors';
 import type { ObjectRow } from './types';
-import { SynthesizeCta, RunPromptPanel } from './AiPanel';
+import { RunPromptPanel } from './AiPanel';
 import Taxonomy from './Taxonomy';
 import Attachments from './Attachments';
 import Links from './Links';
@@ -136,20 +136,75 @@ export default function ObjectPage() {
 
   const availableDomains = allDomains.filter((d) => !objectDomains.some((od) => od.id === d.id));
   const availableTags = allTags.filter((t) => !objectTags.some((ot) => ot.id === t.id));
-  const availableToLink = otherObjects.filter((o) => !outgoingLinks.some((l) => l.to_object_id === o.id));
-  const historyProps = {
-    isOwner, versions, versionsError: panelErrors.versions, onRetryVersions: () => retryPanel('versions'),
-    promptRuns, promptTemplates, runsError: panelErrors.runs ?? panelErrors.prompts,
-    onRetryRuns: () => retryPanel(panelErrors.runs ? 'runs' : 'prompts'),
-    restoreVersion: actions.restoreVersion, restoringVersion: actions.restoringVersion,
-  };
 
   // Until the row exists, actions on it (pin, delete, tags, links, versions...) would fail or wait
   // forever on the save queue. The editor stays usable: its edits wait for the insert.
   const creating = create.status !== 'none';
 
-  // Export and Share open in the editor column: leave the drawer so they can be seen.
-  const fromDrawer = (fn: () => void) => () => { fn(); setDrawerOpen(false); };
+  const taxonomyRows = (
+    <Taxonomy
+      isOwner={isOwner}
+      objectDomains={objectDomains}
+      objectTags={objectTags}
+      availableDomains={availableDomains}
+      availableTags={availableTags}
+      suggestedTags={suggestedTags}
+      panelErrors={panelErrors}
+      retryPanel={retryPanel}
+      actions={taxonomy}
+    />
+  );
+  const bodies: Record<PanelId, ReactNode> = {
+    connections: (
+      <>
+        {/* Anyone who can edit; useLinks offers only the user's own objects (B13). */}
+        {canEdit && <LinkSearch links={links} outgoingLinks={outgoingLinks} />}
+        <Links
+          isOwner={isOwner}
+          canLink={isOwner}
+          outgoing={outgoingLinks}
+          incoming={incomingLinks}
+          suggested={suggestedLinkedObjects}
+          error={panelErrors.links}
+          onRetry={() => retryPanel('links')}
+          links={links}
+          prefetch={prefetch}
+        />
+      </>
+    ),
+    properties: canEdit && queue && initial ? (
+      // Uncontrolled: it reads its values once. The drawer mounts it on each open,
+      // so there it starts from the latest row and unsent edits, not the first seed.
+      <Properties
+        key={`props:${seedKey}`}
+        object={object}
+        initial={drawer ? { ...object, ...queue.pending() } : initial}
+        isOwner={isOwner}
+        onChange={change}
+        taxonomy={taxonomyRows}
+      />
+    ) : <dl className="object-props">{taxonomyRows}</dl>,
+    files: <Attachments isOwner={isOwner} files={attachedFiles} error={panelErrors.files} onRetry={() => retryPanel('files')} attachments={attachments} />,
+    history: (
+      <History
+        isOwner={isOwner}
+        canEdit={canEdit}
+        userId={userId}
+        versions={versions}
+        versionsError={panelErrors.versions}
+        onRetryVersions={() => retryPanel('versions')}
+        promptRuns={promptRuns}
+        promptTemplates={promptTemplates}
+        runsError={panelErrors.runs ?? panelErrors.prompts}
+        onRetryRuns={() => retryPanel(panelErrors.runs ? 'runs' : 'prompts')}
+        restoreVersion={actions.restoreVersion}
+        restoringVersion={actions.restoringVersion}
+        saveVersion={actions.saveVersion}
+        savingVersion={actions.savingVersion}
+      />
+    ),
+  };
+
   const panel = (
     <div inert={creating}>
       <SidePanel
@@ -157,75 +212,16 @@ export default function ObjectPage() {
           <HeaderActions
             object={object}
             isOwner={isOwner}
-            canEdit={canEdit}
             actions={actions}
-            onToggleExport={fromDrawer(() => exportState.setShow((v) => !v))}
-            onToggleShare={fromDrawer(() => { setShowSharePanel((v) => !v); if (!showSharePanel) shares.load(); })}
+            // Share opens in the editor column: leave the drawer so it can be seen.
+            onShare={() => { setDrawerOpen(false); setShowSharePanel((v) => !v); if (!showSharePanel) shares.load(); }}
+            onRunPrompt={run.openRunPanel}
+            onExport={(format) => { void exportState.run({ format }); }}
+            onMoreExport={() => exportState.setShow(true)}
+            onOpenPanel={openPanel}
           />
         )}
-        tabs={[
-          {
-            id: 'connections',
-            label: 'Connections',
-            panel: (
-              <>
-                {/* Anyone who can edit; useLinks offers only the user's own objects (B13). */}
-                {canEdit && <LinkSearch links={links} outgoingLinks={outgoingLinks} prefetch={prefetch} />}
-                <Links
-                  isOwner={isOwner}
-                  canLink={isOwner}
-                  outgoing={outgoingLinks}
-                  incoming={incomingLinks}
-                  availableToLink={availableToLink}
-                  suggested={suggestedLinkedObjects}
-                  error={panelErrors.links}
-                  onRetry={() => retryPanel('links')}
-                  links={links}
-                  prefetch={prefetch}
-                />
-              </>
-            ),
-          },
-          {
-            id: 'properties',
-            label: 'Properties',
-            panel: (
-              <>
-                {canEdit && queue && initial && (
-                  // Uncontrolled: it reads its values once. The drawer mounts it on each open,
-                  // so there it starts from the latest row and unsent edits, not the first seed.
-                  <Properties key={`props:${seedKey}`} object={object} initial={drawer ? { ...object, ...queue.pending() } : initial} isOwner={isOwner} onChange={change} />
-                )}
-                <Taxonomy
-                  isOwner={isOwner}
-                  objectDomains={objectDomains}
-                  objectTags={objectTags}
-                  availableDomains={availableDomains}
-                  availableTags={availableTags}
-                  suggestedTags={suggestedTags}
-                  panelErrors={panelErrors}
-                  retryPanel={retryPanel}
-                  actions={taxonomy}
-                />
-              </>
-            ),
-          },
-          {
-            id: 'files',
-            label: 'Files',
-            panel: <Attachments isOwner={isOwner} files={attachedFiles} error={panelErrors.files} onRetry={() => retryPanel('files')} attachments={attachments} />,
-          },
-          {
-            id: 'history',
-            label: 'History',
-            panel: (
-              <>
-                <History variant="owner" {...historyProps} />
-                <History variant="readonly" {...historyProps} />
-              </>
-            ),
-          },
-        ]}
+        tabs={PANELS.map((p) => ({ ...p, panel: bodies[p.id] }))}
       />
     </div>
   );
@@ -260,10 +256,9 @@ export default function ObjectPage() {
           <p className="object-restored-notice" role="status">Restored unsaved changes</p>
         )}
         {showSharePanel && isOwner && <SharePanel shares={shares} onClose={() => setShowSharePanel(false)} />}
-        {exportState.show && <ExportPanel exportState={exportState} />}
 
         {!canEdit ? (
-          <ReadOnlyBody object={object} chips={chips} synthesize={isOwner ? <SynthesizeCta run={run} /> : null} />
+          <ReadOnlyBody object={object} chips={chips} />
         ) : initial ? (
           <>
             <InPlaceFields
@@ -275,7 +270,6 @@ export default function ObjectPage() {
               autoFocusTitle={object.title === '' && !object.content && !object.content_json?.length}
             />
             {chips}
-            {isOwner && <SynthesizeCta run={run} />}
             <div className="object-body">
               <Editor
                 key={`editor:${seedKey}`}
@@ -304,6 +298,7 @@ export default function ObjectPage() {
         <aside className="object-side" aria-label="Details">{panel}</aside>
       )}
 
+      <ExportPanel exportState={exportState} />
       {run.showRunPanel && <RunPromptPanel object={object} run={run} promptTemplates={promptTemplates} error={error} />}
     </div>
   );

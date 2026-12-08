@@ -1,5 +1,5 @@
 import Button from '../../components/ui/Button';
-import Card from '../../components/ui/Card';
+import Dialog from '../../components/ui/Dialog';
 import Field from '../../components/ui/Field';
 import Select from '../../components/ui/Select';
 import type { useObjectExport, ExportFormat } from './hooks/useObjectExport';
@@ -7,21 +7,36 @@ import type { ExportInclude } from './types';
 
 const INCLUDE_KEYS: Array<keyof ExportInclude> = ['content', 'summary', 'key_points', 'tags', 'domains', 'links'];
 
-/** Export panel: format, template, include toggles, actions. */
-export default function ExportPanel({ exportState }: { exportState: ReturnType<typeof useObjectExport> }) {
-  const { format, setFormat, template, setTemplate, include, setInclude, applyTemplate, run, setShow } = exportState;
+type ExportState = Pick<ReturnType<typeof useObjectExport>,
+  'show' | 'setShow' | 'format' | 'setFormat' | 'template' | 'setTemplate' | 'include' | 'setInclude' | 'applyTemplate' | 'run'>;
+
+/** "More export options…" (the Export menu): format, template and include choices, in a dialog. */
+export default function ExportPanel({ exportState }: { exportState: ExportState }) {
+  const { show, format, setFormat, template, setTemplate, include, setInclude, applyTemplate, run, setShow } = exportState;
+  const close = () => setShow(false);
   return (
-    <Card as="section" title="Export object" titleLevel={2} className="detail-panel">
+    <Dialog
+      open={show}
+      onClose={close}
+      title="Export object"
+      size="sm"
+      footer={(
+        <>
+          <Button onClick={close}>Cancel</Button>
+          <Button variant="primary" onClick={() => run()}>Export</Button>
+        </>
+      )}
+    >
       <div className="detail-panel-form">
         <Field label="Format">
           {(f) => (
             <Select id={f.id} value={format} onChange={(e) => setFormat(e.target.value as ExportFormat)}>
-              <option value="txt">TXT</option>
               <option value="md">Markdown</option>
               <option value="html">HTML</option>
-              <option value="json">JSON</option>
-              <option value="docx">DOCX</option>
               <option value="pdf">PDF (print)</option>
+              <option value="docx">Word</option>
+              <option value="json">JSON</option>
+              <option value="txt">Text</option>
             </Select>
           )}
         </Field>
@@ -57,10 +72,6 @@ export default function ExportPanel({ exportState }: { exportState: ReturnType<t
           </label>
         ))}
       </fieldset>
-      <div className="detail-panel-actions">
-        <Button onClick={() => setShow(false)}>Cancel</Button>
-        <Button variant="primary" onClick={() => run()}>Export</Button>
-      </div>
-    </Card>
+    </Dialog>
   );
 }
