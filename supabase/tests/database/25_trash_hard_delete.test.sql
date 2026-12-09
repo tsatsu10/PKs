@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(23);
+SELECT plan(27);
 
 SELECT tests.create_user('alice');
 SELECT tests.create_user('bob');
@@ -27,11 +27,11 @@ UPDATE public.knowledge_objects SET deleted_at = now()
 
 INSERT INTO public.files (id, user_id, filename, storage_key) VALUES
   ('00000000-0000-0000-0000-0000000025f1', tests.uid('alice'), 'a/b.pdf', NULL),
-  ('00000000-0000-0000-0000-0000000025f2', tests.uid('alice'), 'shared.pdf', 'k/shared'),
-  ('00000000-0000-0000-0000-0000000025f3', tests.uid('alice'), 'd.pdf', 'k/d'),
-  ('00000000-0000-0000-0000-0000000025f4', tests.uid('alice'), 'both.pdf', 'k/both'),
-  ('00000000-0000-0000-0000-0000000025f5', tests.uid('alice'), 'e.pdf', 'k/e'),
-  ('00000000-0000-0000-0000-0000000025f6', tests.uid('bob'), 'bob.pdf', 'k/bob');
+  ('00000000-0000-0000-0000-0000000025f2', tests.uid('alice'), 'shared.pdf', tests.uid('alice')::text || '/00000000-0000-0000-0000-0000000025f2/shared.pdf'),
+  ('00000000-0000-0000-0000-0000000025f3', tests.uid('alice'), 'd.pdf', tests.uid('alice')::text || '/00000000-0000-0000-0000-0000000025f3/d.pdf'),
+  ('00000000-0000-0000-0000-0000000025f4', tests.uid('alice'), 'both.pdf', tests.uid('alice')::text || '/00000000-0000-0000-0000-0000000025f4/both.pdf'),
+  ('00000000-0000-0000-0000-0000000025f5', tests.uid('alice'), 'e.pdf', tests.uid('alice')::text || '/00000000-0000-0000-0000-0000000025f5/e.pdf'),
+  ('00000000-0000-0000-0000-0000000025f6', tests.uid('bob'), 'bob.pdf', tests.uid('bob')::text || '/00000000-0000-0000-0000-0000000025f6/bob.pdf');
 INSERT INTO public.knowledge_object_files VALUES
   ('00000000-0000-0000-0000-000000002501', '00000000-0000-0000-0000-0000000025f1'),
   ('00000000-0000-0000-0000-000000002501', '00000000-0000-0000-0000-0000000025f2'),
@@ -47,8 +47,18 @@ SELECT is(public.pks_storage_path(tests.uid('alice'), '00000000-0000-0000-0000-0
   tests.uid('alice')::text || '/00000000-0000-0000-0000-0000000025f1/a_b.pdf', 'fallback path sanitises slashes');
 SELECT ok(public.pks_storage_path(tests.uid('alice'), '00000000-0000-0000-0000-0000000025f1', '', NULL) LIKE '%/file',
   'empty filename falls back to "file"');
-SELECT is(public.pks_storage_path(tests.uid('alice'), '00000000-0000-0000-0000-0000000025f1', 'x', 'k/x'), 'k/x',
-  'stored key wins');
+SELECT is(public.pks_storage_path(tests.uid('alice'), '00000000-0000-0000-0000-0000000025f1', 'x.pdf', tests.uid('alice')::text || '/' || '00000000-0000-0000-0000-0000000025f1' || '/x.pdf'),
+  tests.uid('alice')::text || '/' || '00000000-0000-0000-0000-0000000025f1' || '/x.pdf', 'key under the owner prefix is used as is');
+SELECT is(public.pks_storage_path(tests.uid('alice'), '00000000-0000-0000-0000-0000000025f1', 'x.pdf', tests.uid('bob')::text || '/victim/x.pdf'),
+  tests.uid('alice')::text || '/' || '00000000-0000-0000-0000-0000000025f1' || '/x.pdf', 'key under another uid falls back to the owner path');
+SELECT is(public.pks_storage_path(tests.uid('alice'), '00000000-0000-0000-0000-0000000025f1', 'x.pdf', tests.uid('alice')::text || '/../' || tests.uid('bob')::text || '/v/x.pdf'),
+  tests.uid('alice')::text || '/' || '00000000-0000-0000-0000-0000000025f1' || '/x.pdf', 'key with a .. segment falls back');
+
+-- helper skips live objects
+SELECT is(public.pks_hard_delete_objects(ARRAY['00000000-0000-0000-0000-000000002503']::uuid[], 'x'), '[]'::jsonb,
+  'helper returns [] for a live object');
+SELECT is((SELECT count(*)::int FROM public.knowledge_objects WHERE id = '00000000-0000-0000-0000-000000002503'), 1,
+  'helper does not delete a live object');
 
 -- purge (as postgres)
 SELECT is(public.purge_trash(), 2, 'purge removes A and bob''s old object');
@@ -64,7 +74,7 @@ SELECT is((SELECT array_agg(path) FROM public.storage_deletions WHERE path LIKE 
   'purge queued exactly f1''s fallback path for alice');
 SELECT is((SELECT count(*)::int FROM public.files WHERE id = '00000000-0000-0000-0000-0000000025f2'), 1,
   'f2 (still on C) kept');
-SELECT is((SELECT count(*)::int FROM public.storage_deletions WHERE path = 'k/shared'), 0,
+SELECT is((SELECT count(*)::int FROM public.storage_deletions WHERE path = tests.uid('alice')::text || '/00000000-0000-0000-0000-0000000025f2/shared.pdf'), 0,
   'f2 not queued');
 SELECT is((SELECT count(*)::int FROM public.audit_logs WHERE action = 'object_purged'
     AND entity_type = 'knowledge_object' AND entity_id = '00000000-0000-0000-0000-000000002501'
@@ -77,9 +87,9 @@ SELECT is((SELECT count(*)::int FROM public.audit_logs WHERE action = 'object_pu
 SELECT tests.act_as('alice');
 SELECT is(public.empty_trash(),
   jsonb_build_object('deleted', 3, 'files', jsonb_build_array(
-    jsonb_build_object('id', '00000000-0000-0000-0000-0000000025f3', 'filename', 'd.pdf', 'storage_key', 'k/d'),
-    jsonb_build_object('id', '00000000-0000-0000-0000-0000000025f4', 'filename', 'both.pdf', 'storage_key', 'k/both'),
-    jsonb_build_object('id', '00000000-0000-0000-0000-0000000025f5', 'filename', 'e.pdf', 'storage_key', 'k/e'))),
+    jsonb_build_object('id', '00000000-0000-0000-0000-0000000025f3', 'filename', 'd.pdf', 'storage_key', tests.uid('alice')::text || '/00000000-0000-0000-0000-0000000025f3/d.pdf'),
+    jsonb_build_object('id', '00000000-0000-0000-0000-0000000025f4', 'filename', 'both.pdf', 'storage_key', tests.uid('alice')::text || '/00000000-0000-0000-0000-0000000025f4/both.pdf'),
+    jsonb_build_object('id', '00000000-0000-0000-0000-0000000025f5', 'filename', 'e.pdf', 'storage_key', tests.uid('alice')::text || '/00000000-0000-0000-0000-0000000025f5/e.pdf'))),
   'empty_trash deletes B, D, E; a file on two emptied objects is an orphan');
 SELECT is((SELECT count(*)::int FROM public.knowledge_objects WHERE id = '00000000-0000-0000-0000-000000002503'), 1,
   'live C survives');
@@ -93,7 +103,7 @@ INSERT INTO public.knowledge_objects (id, user_id, title) VALUES
   ('00000000-0000-0000-0000-000000002506', tests.uid('alice'), 'Obj F');
 UPDATE public.knowledge_objects SET deleted_at = now() WHERE id = '00000000-0000-0000-0000-000000002506';
 INSERT INTO public.files (id, user_id, filename, storage_key) VALUES
-  ('00000000-0000-0000-0000-0000000025f7', tests.uid('alice'), 'f.pdf', 'k/f');
+  ('00000000-0000-0000-0000-0000000025f7', tests.uid('alice'), 'f.pdf', tests.uid('alice')::text || '/00000000-0000-0000-0000-0000000025f7/f.pdf');
 INSERT INTO public.knowledge_object_files VALUES
   ('00000000-0000-0000-0000-000000002506', '00000000-0000-0000-0000-0000000025f7');
 SELECT tests.act_as('alice');
@@ -102,8 +112,8 @@ RESET ROLE;
 SELECT is((SELECT count(*)::int FROM public.audit_logs WHERE action = 'object_delete_permanent'
     AND entity_id = '00000000-0000-0000-0000-000000002506' AND payload->>'title' = 'Obj F'), 1,
   'delete forever writes object_delete_permanent audit row');
-SELECT is((SELECT count(*)::int FROM public.storage_deletions WHERE path = 'k/f'), 1, 'delete forever queues orphan');
-SELECT is((SELECT count(*)::int FROM public.storage_deletions WHERE path IN ('k/d','k/both','k/e')), 3,
+SELECT is((SELECT count(*)::int FROM public.storage_deletions WHERE path = tests.uid('alice')::text || '/00000000-0000-0000-0000-0000000025f7/f.pdf'), 1, 'delete forever queues orphan');
+SELECT is((SELECT count(*)::int FROM public.storage_deletions WHERE path IN (tests.uid('alice')::text || '/00000000-0000-0000-0000-0000000025f3/d.pdf', tests.uid('alice')::text || '/00000000-0000-0000-0000-0000000025f4/both.pdf', tests.uid('alice')::text || '/00000000-0000-0000-0000-0000000025f5/e.pdf')), 3,
   'empty_trash queued its orphans');
 SELECT is((SELECT count(*)::int FROM public.audit_logs WHERE action = 'object_delete_permanent'), 4,
   'empty_trash wrote one audit row per object (3) plus delete forever (1)');

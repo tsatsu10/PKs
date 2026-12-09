@@ -22,7 +22,11 @@ IMMUTABLE
 SET search_path TO 'public'
 AS $function$
   SELECT CASE
-    WHEN p_storage_key IS NOT NULL AND p_storage_key <> '' THEN p_storage_key
+    -- Only trust a client-writable key if it sits in the owner's folder (matches
+    -- the Storage insert policy) and has no ".." segment; otherwise fall back.
+    WHEN p_storage_key IS NOT NULL AND p_storage_key <> ''
+         AND split_part(p_storage_key, '/', 1) = p_user_id::text
+         AND p_storage_key !~ '(^|/)\.\.(/|$)' THEN p_storage_key
     ELSE p_user_id::text || '/' || p_file_id::text || '/'
          || translate(coalesce(nullif(p_filename, ''), 'file'), '/\', '__')
   END
@@ -47,17 +51,28 @@ SET search_path TO 'public'
 AS $function$
 DECLARE
   v_orphans jsonb;
+  v_ids uuid[];
 BEGIN
+  -- Lock and narrow to objects still in Trash, so a concurrent Restore wins.
+  SELECT array_agg(id) INTO v_ids FROM (
+    SELECT id FROM public.knowledge_objects
+    WHERE id = ANY(p_ids) AND deleted_at IS NOT NULL
+    ORDER BY id FOR UPDATE
+  ) s;
+  IF v_ids IS NULL THEN
+    RETURN '[]'::jsonb;
+  END IF;
+
   -- Orphans: owned by the object's owner and linked to no object outside the set.
   WITH orphan AS (
     SELECT DISTINCT ON (f.id) f.id, f.user_id, f.filename, f.storage_key
     FROM public.knowledge_object_files kof
     JOIN public.knowledge_objects ko ON ko.id = kof.knowledge_object_id
     JOIN public.files f ON f.id = kof.file_id AND f.user_id = ko.user_id
-    WHERE kof.knowledge_object_id = ANY(p_ids)
+    WHERE kof.knowledge_object_id = ANY(v_ids)
       AND NOT EXISTS (
         SELECT 1 FROM public.knowledge_object_files other
-        WHERE other.file_id = f.id AND other.knowledge_object_id <> ALL(p_ids)
+        WHERE other.file_id = f.id AND other.knowledge_object_id <> ALL(v_ids)
       )
   ), queued AS (
     INSERT INTO public.storage_deletions (path)
@@ -72,9 +87,9 @@ BEGIN
   INTO v_orphans FROM deleted;
 
   PERFORM public.pks_audit(ko.user_id, p_action, ko.id, jsonb_build_object('title', left(ko.title, 500)))
-  FROM public.knowledge_objects ko WHERE ko.id = ANY(p_ids);
+  FROM public.knowledge_objects ko WHERE ko.id = ANY(v_ids);
 
-  DELETE FROM public.knowledge_objects WHERE id = ANY(p_ids);
+  DELETE FROM public.knowledge_objects WHERE id = ANY(v_ids);
   RETURN v_orphans;
 END;
 $function$;
@@ -110,9 +125,11 @@ BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '42501';
   END IF;
-  SELECT coalesce(array_agg(id), ARRAY[]::uuid[]) INTO v_ids
-  FROM public.knowledge_objects
-  WHERE user_id = auth.uid() AND deleted_at IS NOT NULL;
+  SELECT coalesce(array_agg(id), ARRAY[]::uuid[]) INTO v_ids FROM (
+    SELECT id FROM public.knowledge_objects
+    WHERE user_id = auth.uid() AND deleted_at IS NOT NULL
+    FOR UPDATE
+  ) t;
   v_files := public.pks_hard_delete_objects(v_ids, 'object_delete_permanent');
   RETURN jsonb_build_object('deleted', coalesce(cardinality(v_ids), 0), 'files', v_files);
 END;
@@ -132,6 +149,7 @@ BEGIN
     WHERE deleted_at < now() - interval '30 days'
     ORDER BY deleted_at
     LIMIT p_limit
+    FOR UPDATE SKIP LOCKED
   ) t;
   PERFORM public.pks_hard_delete_objects(v_ids, 'object_purged');
   RETURN coalesce(cardinality(v_ids), 0);
