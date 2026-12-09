@@ -53,7 +53,7 @@ export function createObject(input: NewObject, client: QueryClient = defaultClie
   const id = uuid();
   const now = new Date().toISOString();
   client.setQueryData(qk.object.detail(id), {
-    id, user_id: input.userId, is_deleted: false, revision: 1, is_pinned: false, current_version: null,
+    id, user_id: input.userId, deleted_at: null, revision: 1, is_pinned: false, current_version: null,
     created_at: now, updated_at: now, content_json: null, ...input.row,
   });
   client.setQueryData(qk.object.domains(id), input.domains ?? []);

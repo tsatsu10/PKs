@@ -91,7 +91,7 @@ describe('Trash restore', () => {
     await waitFor(() => expect(updates()).toHaveLength(1));
     const [call] = updates();
     expect(call.table).toBe('knowledge_objects');
-    expect(call.ops).toContainEqual(['update', [{ is_deleted: true }]]);
+    expect(call.ops).toContainEqual(['update', [{ deleted_at: expect.any(String) }]]);
     expect(call.ops).toContainEqual(['in', ['id', ['o1']]]);
   });
 
@@ -139,7 +139,7 @@ describe('Trash selection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Restore 2 selected' }));
     await screen.findByText('2 objects restored');
     const [call] = updates();
-    expect(call.ops).toContainEqual(['update', [{ is_deleted: false }]]);
+    expect(call.ops).toContainEqual(['update', [{ deleted_at: null }]]);
     expect(call.ops).toContainEqual(['in', ['id', ['o1', 'o2']]]);
   });
 
@@ -167,7 +167,7 @@ describe('Trash failures', () => {
     await screen.findByText('Gone');
     fireEvent.click(within(rowOf('Gone')).getByRole('button', { name: 'Restore' }));
     const toast = (await screen.findByText('“Gone” restored')).closest('.ui-toast');
-    sb.current.respond = (call) => (call.ops.some(([m, [v]]) => m === 'update' && v.is_deleted) ? FAIL : { data: [], error: null });
+    sb.current.respond = (call) => (call.ops.some(([m, [v]]) => m === 'update' && v.deleted_at) ? FAIL : { data: [], error: null });
     fireEvent.click(within(toast).getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(errorToast()).not.toBeNull());
   });

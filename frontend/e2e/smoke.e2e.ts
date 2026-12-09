@@ -86,8 +86,8 @@ test('move to trash, undo, then trash and restore', async ({ page }) => {
   const title = marker('Trashable');
   const { id } = await createObject(title);
   const isDeleted = async () => {
-    const { data } = await adminClient().from('knowledge_objects').select('is_deleted').eq('id', id).single();
-    return data?.is_deleted;
+    const { data } = await adminClient().from('knowledge_objects').select('deleted_at').eq('id', id).single();
+    return data?.deleted_at != null;
   };
   await openObject(page, id);
 

@@ -148,7 +148,7 @@ export function useObjectActions({ object, userId, objectDomains, objectTags, qu
       keys: [{ queryKey: qk.objects.all }, { queryKey: ['search'] }, { queryKey: qk.trash.list() }, { queryKey: qk.object.detail(id), exact: true }],
       apply: () => setObjectInLists(id, null, client),
       run: async () => {
-        const { error: err } = await supabase.from('knowledge_objects').update({ is_deleted: true }).eq('id', id).eq('user_id', userId);
+        const { error: err } = await supabase.from('knowledge_objects').update({ deleted_at: new Date().toISOString() }).eq('id', id).eq('user_id', userId);
         if (err) throw err;
       },
     });

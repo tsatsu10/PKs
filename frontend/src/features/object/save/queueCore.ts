@@ -282,7 +282,7 @@ export abstract class QueueCore {
       return;
     }
     if (this.closed) return;
-    if (!check.row || check.row.is_deleted) this.block(DELETED_MESSAGE);
+    if (!check.row || check.row.deleted_at != null) this.block(DELETED_MESSAGE);
     else if (check.row.revision !== this.base) {
       if (!(await this.alreadySaved(patch))) this.setState('conflict');
     }

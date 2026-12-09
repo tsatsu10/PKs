@@ -57,7 +57,7 @@ describe('useObjectActions', () => {
     expect(navigate).toHaveBeenCalledWith('/', { replace: true });
     expect(screen.getByText('Moved to Trash')).toBeInTheDocument();
     await act(async () => { d.resolve(OK); await p; });
-    expect(updates()[0].ops).toContainEqual(['update', [{ is_deleted: true }]]);
+    expect(updates()[0].ops).toContainEqual(['update', [{ deleted_at: expect.any(String) }]]);
   });
 
   it("Undo after delete restores the object even once the page is gone", async () => {
@@ -78,7 +78,7 @@ describe('useObjectActions', () => {
     rerender(tree(false));
     sb.current!.calls.length = 0;
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(updates()[0]?.ops).toContainEqual(['update', [{ is_deleted: false }]]));
+    await waitFor(() => expect(updates()[0]?.ops).toContainEqual(['update', [{ deleted_at: null }]]));
     await waitFor(() => expect(screen.getByText('Restored')).toBeInTheDocument());
   });
 

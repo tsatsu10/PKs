@@ -21,7 +21,7 @@ export function useObjectPage({ id, userId }: { id?: string; userId?: string }) 
   const client = useQueryClient();
   const objectQ = useQuery({ ...objectDetailQuery(id ?? ''), enabled: !!id && !!userId });
   const raw = (objectQ.data ?? null) as ObjectRow | null;
-  const object = raw && !raw.is_deleted ? raw : null;
+  const object = raw && raw.deleted_at == null ? raw : null;
   const panels = useObjectPanels(id, userId, !!object);
   const taxonomy = useTaxonomy(object ? userId ?? null : null);
   const [actionError, setError] = useState('');
@@ -34,7 +34,7 @@ export function useObjectPage({ id, userId }: { id?: string; userId?: string }) 
   const loadError = objectQ.error
     ? getErrorMessage(objectQ.error, 'Load failed')
     : objectQ.isSuccess && !raw ? "That item doesn't exist or was deleted."
-    : raw?.is_deleted ? 'This object has been deleted' : '';
+    : raw?.deleted_at != null ? 'This object has been deleted' : '';
 
   // A setter over cached query data that behaves like a useState setter.
   const setter = useCallback(<T,>(key: readonly unknown[], field?: string): ListSetter<T> => (updater) => {

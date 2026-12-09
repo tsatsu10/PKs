@@ -35,7 +35,7 @@ export function useResumeObject(userId: string | null) {
       const row = unwrap(await db.from('knowledge_objects')
         .select('id, title, last_viewed_at')
         .eq('user_id', userId as string)
-        .eq('is_deleted', false)
+        .is('deleted_at', null)
         .not('last_viewed_at', 'is', null)
         .order('last_viewed_at', { ascending: false })
         .limit(1)
@@ -52,9 +52,9 @@ export function useTrailheadCandidates(userId: string | null) {
     queryFn: async () => {
       const [pending, spark] = await Promise.all([
         db.from('knowledge_objects').select('id, title, type, due_at, updated_at, current_version')
-          .eq('user_id', userId as string).eq('is_deleted', false).not('due_at', 'is', null).order('due_at', { ascending: true }).limit(3),
+          .eq('user_id', userId as string).is('deleted_at', null).not('due_at', 'is', null).order('due_at', { ascending: true }).limit(3),
         db.from('knowledge_objects').select('id, title, type, updated_at, current_version, is_pinned')
-          .eq('user_id', userId as string).eq('is_deleted', false)
+          .eq('user_id', userId as string).is('deleted_at', null)
           .order('is_pinned', { ascending: false }).order('updated_at', { ascending: false }).limit(6),
       ]);
       return { pending: (unwrap(pending) ?? []) as TrailRow[], spark: (unwrap(spark) ?? []) as TrailRow[] };

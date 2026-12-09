@@ -156,4 +156,14 @@ describe('colour pairs the token tests cannot see', () => {
       .map((r) => `${r.file}: ${r.selector}`)
     expect(bad).toEqual([])
   })
+
+  it('no frontend source reads or writes the old trash flag', () => {
+    // Trash is deleted_at (null = live). the old boolean flag only survives in the generated DB types.
+    const oldFlag = new RegExp('is_' + 'deleted')
+    const bad = files
+      .filter((f) => /\.(ts|tsx|js|jsx)$/.test(f) && !f.endsWith('database.types.ts'))
+      .filter((f) => oldFlag.test(read(f)))
+      .map(rel)
+    expect(bad).toEqual([])
+  })
 })
