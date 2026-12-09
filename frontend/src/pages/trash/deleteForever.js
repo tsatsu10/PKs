@@ -22,14 +22,24 @@ export async function deleteObjectsForever(ids, userId, onDeleted) {
     }
     result.deleted.push(id);
     onDeleted(id);
-    const paths = orphans.map((f) => f.storage_key || getStoragePath(userId, f.id, f.filename));
-    if (!paths.length) continue;
-    try {
-      const { error } = await supabase.storage.from(FILES_BUCKET).remove(paths);
-      if (error) throw error;
-    } catch {
-      result.filesLeft = true;
-    }
+    if (await removeOrphanFiles(orphans, userId)) result.filesLeft = true;
   }
   return result;
+}
+
+/**
+ * Remove the stored files an object left behind.
+ * @param {Array<{ id: string, filename: string, storage_key: string | null }>} orphans
+ * @returns {Promise<boolean>} true when some files were left
+ */
+export async function removeOrphanFiles(orphans, userId) {
+  const paths = orphans.map((f) => f.storage_key || getStoragePath(userId, f.id, f.filename));
+  if (!paths.length) return false;
+  try {
+    const { error } = await supabase.storage.from(FILES_BUCKET).remove(paths);
+    if (error) throw error;
+    return false;
+  } catch {
+    return true;
+  }
 }

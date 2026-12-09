@@ -17,8 +17,8 @@ vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'owner'
 import Trash from './Trash';
 
 const ROWS = [
-  { id: 'o1', type: 'note', title: 'Gone', updated_at: '2026-11-01T00:00:00Z' },
-  { id: 'o2', type: 'decision', title: 'Old plan', updated_at: '2026-10-01T00:00:00Z' },
+  { id: 'o1', type: 'note', title: 'Gone', deleted_at: '2026-11-01T00:00:00Z' },
+  { id: 'o2', type: 'decision', title: 'Old plan', deleted_at: '2026-10-01T00:00:00Z' },
 ];
 
 function Where() {
@@ -45,13 +45,19 @@ beforeEach(() => {
   sb.current.respond = (call) => (call.ops.some(([m]) => m === 'update') ? { data: [], error: null } : { data: ROWS, error: null });
 });
 
+const isCount = (call) => call.ops.some(([m, [, opts]]) => m === 'select' && opts?.head);
+/** Rows for the list, `count` for the head-only count query. */
+const withCount = (count, rows = ROWS) => {
+  sb.current.respond = (call) => (isCount(call) ? { data: null, error: null, count } : call.ops.some(([m]) => m === 'update') ? { data: [], error: null } : { data: rows, error: null });
+};
+
 describe('Trash table', () => {
   it('lists each object as a table row the smoke test can find', async () => {
     renderTrash();
     await screen.findByText('Gone');
     expect(screen.getByText('Objects you moved to Trash')).toBeInTheDocument();
     const table = screen.getByRole('table', { name: 'Objects in Trash' });
-    expect(within(table).getByRole('columnheader', { name: 'Moved to Trash' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Deletes' })).toBeInTheDocument();
     const row = rowOf('Gone');
     expect(row).toHaveClass('trash-item');
     expect(within(row).getByRole('checkbox', { name: 'Select Gone' })).not.toBeChecked();
@@ -212,8 +218,8 @@ describe('Trash failures', () => {
 
 describe('Trash selection across pages', () => {
   it('rows from Load more arrive unselected and the selection holds', async () => {
-    const first = Array.from({ length: 50 }, (_, i) => ({ id: `p${i}`, type: 'note', title: `Item ${i}`, updated_at: new Date(Date.UTC(2026, 10, 30) - i * 60000).toISOString() }));
-    const extra = { id: 'later', type: 'note', title: 'Later item', updated_at: '2026-01-01T00:00:00Z' };
+    const first = Array.from({ length: 50 }, (_, i) => ({ id: `p${i}`, type: 'note', title: `Item ${i}`, deleted_at: new Date(Date.UTC(2026, 10, 30) - i * 60000).toISOString() }));
+    const extra = { id: 'later', type: 'note', title: 'Later item', deleted_at: '2026-01-01T00:00:00Z' };
     sb.current.respond = (call) => ({ data: call.ops.some(([m]) => m === 'or') ? [extra] : first, error: null });
     renderTrash();
     await screen.findByText('Item 0');
@@ -252,5 +258,87 @@ describe('Trash focus', () => {
     fireEvent.click(within(rowOf('Gone')).getByRole('button', { name: 'Delete forever' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByText(/Delete 0 objects/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Trash countdown and Empty trash', () => {
+  const DESC = 'objects · Deleted forever 30 days after they’re moved here';
+
+  it('counts down to the purge, with the move time on hover', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-19T00:00:00Z'));
+    try {
+      renderTrash();
+      await screen.findByText('Gone');
+      const cell = within(rowOf('Gone')).getByText('Deletes in 12 days');
+      expect(cell).toHaveClass('trash-when');
+      expect(cell.getAttribute('title')).toMatch(/^Moved to Trash \S/);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('shows the count and an Empty trash button, which asks first', async () => {
+    withCount(3);
+    renderTrash();
+    await screen.findByText('Gone');
+    expect(await screen.findByText(`3 ${DESC}`)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Empty trash' }));
+    const dialog = screen.getByRole('dialog', { name: 'Empty trash?' });
+    expect(within(dialog).getByText('This deletes all 3 objects in Trash and their attached files forever. You can’t undo this.')).toBeInTheDocument();
+    expect(sb.current.rpc).not.toHaveBeenCalled();
+  });
+
+  it('says it in the singular for one object', async () => {
+    withCount(1);
+    renderTrash();
+    await screen.findByText('Gone');
+    expect(await screen.findByText('1 object · Deleted forever 30 days after they’re moved here')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Empty trash' }));
+    expect(within(screen.getByRole('dialog')).getByText('This deletes 1 object in Trash and its attached files forever. You can’t undo this.')).toBeInTheDocument();
+  });
+
+  it('empties the trash, removes the files and says how many went', async () => {
+    withCount(3);
+    sb.current.rpc.mockImplementation(() => Promise.resolve({ data: { deleted: 3, files: [{ id: 'f1', filename: 'a.pdf', storage_key: 'owner/f1/a.pdf' }] }, error: null }));
+    renderTrash();
+    await screen.findByText('Gone');
+    await screen.findByText(`3 ${DESC}`);
+    fireEvent.click(screen.getByRole('button', { name: 'Empty trash' }));
+    withCount(0, []);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Empty trash' }));
+    expect(await screen.findByText('3 objects deleted forever')).toBeInTheDocument();
+    expect(sb.current.rpc).toHaveBeenCalledWith('empty_trash', undefined);
+    expect(sb.current.bucket.remove).toHaveBeenCalledWith(['owner/f1/a.pdf']);
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Trash' })).toHaveFocus());
+    expect(screen.queryByRole('button', { name: 'Empty trash' })).not.toBeInTheDocument();
+  });
+
+  it('warns instead when attached files could not be removed', async () => {
+    withCount(3);
+    sb.current.rpc.mockImplementation(() => Promise.resolve({ data: { deleted: 3, files: [{ id: 'f1', filename: 'a.pdf', storage_key: 'owner/f1/a.pdf' }] }, error: null }));
+    sb.current.bucket.remove = vi.fn(() => Promise.resolve({ data: null, error: { message: 'storage down' } }));
+    renderTrash();
+    await screen.findByText('Gone');
+    await screen.findByText(`3 ${DESC}`);
+    fireEvent.click(screen.getByRole('button', { name: 'Empty trash' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Empty trash' }));
+    expect(await screen.findByText('Deleted, but some attached files couldn’t be removed.')).toBeInTheDocument();
+    expect(screen.queryByText('3 objects deleted forever')).not.toBeInTheDocument();
+  });
+
+  it('has no Empty trash button when Trash is empty', async () => {
+    withCount(0, []);
+    renderTrash();
+    await screen.findByText('Nothing in trash');
+    expect(screen.queryByRole('button', { name: 'Empty trash' })).not.toBeInTheDocument();
+  });
+
+  it('swaps Empty trash for the selection actions while rows are selected', async () => {
+    withCount(3);
+    renderTrash();
+    await screen.findByText('Gone');
+    await screen.findByRole('button', { name: 'Empty trash' });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Gone' }));
+    expect(screen.queryByRole('button', { name: 'Empty trash' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Restore 1 selected' })).toBeInTheDocument();
   });
 });

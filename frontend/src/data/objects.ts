@@ -69,7 +69,7 @@ export async function invalidateObjectLists(client: QueryClient = defaultClient)
   await Promise.all([
     client.invalidateQueries({ queryKey: qk.objects.all }),
     client.invalidateQueries({ queryKey: ['search'] }),
-    client.invalidateQueries({ queryKey: qk.trash.list() }),
+    client.invalidateQueries({ queryKey: ['trash'] }),
     client.invalidateQueries({ queryKey: ['dashboard'] }),
   ]);
 }
