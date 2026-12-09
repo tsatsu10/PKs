@@ -132,7 +132,10 @@ export default function Trash() {
     const { deleted, failed, firstError, filesLeft } = await deleteObjectsForever(ids, user.id, removeRow);
     setDeleting(false);
     setConfirmOpen(false);
-    if (deleted.length) focusAfterRemoving(deleted, before);
+    if (deleted.length) {
+      focusAfterRemoving(deleted, before);
+      client.invalidateQueries({ queryKey: qk.trash.count() });
+    }
     if (failed.length && ids.length === 1) {
       notifyError(firstError, 'Delete failed');
     } else if (failed.length) {
@@ -156,8 +159,8 @@ export default function Trash() {
         setFocusTick((t) => t + 1);
       }
       setSelected(new Set());
-      const filesLeft = await removeOrphanFiles(files, user.id);
       invalidateObjectLists(client);
+      const filesLeft = await removeOrphanFiles(files, user.id);
       if (filesLeft) addToast('info', 'Deleted, but some attached files couldn’t be removed.');
       else addToast('success', `${deleted} object${deleted === 1 ? '' : 's'} deleted forever`);
     } catch (e) {

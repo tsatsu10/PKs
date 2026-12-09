@@ -123,6 +123,8 @@ describe('ActivitySection', () => {
     expect(rows[0]).not.toHaveTextContent('You');
     expect(rows[1]).toHaveTextContent('An object was deleted after 30 days in Trash');
     expect(rows[2]).toHaveTextContent('You deleted “Gone” forever');
+    // The objects are gone, so there is nothing to open.
+    expect(within(today).queryByRole('link')).not.toBeInTheDocument();
     const filter = screen.getByRole('combobox', { name: 'Action' });
     expect(within(filter).getByRole('option', { name: 'Deleted forever' })).toHaveValue('object_delete_permanent');
     expect(within(filter).getByRole('option', { name: 'Deleted after 30 days in Trash' })).toHaveValue('object_purged');

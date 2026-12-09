@@ -4,7 +4,9 @@ const DAY_MS = 86_400_000;
 
 /** Whole days until a trashed object is purged (0 once due). */
 export function daysUntilPurge(deletedAt: string, now: number = Date.now()): number {
-  return Math.max(0, Math.ceil((Date.parse(deletedAt) + TRASH_RETENTION_DAYS * DAY_MS - now) / DAY_MS));
+  const left = Math.ceil((Date.parse(deletedAt) + TRASH_RETENTION_DAYS * DAY_MS - now) / DAY_MS);
+  // Capped: a client clock behind the server must not promise more than the retention period.
+  return Math.min(TRASH_RETENTION_DAYS, Math.max(0, left));
 }
 
 export function purgeLabel(days: number): string {

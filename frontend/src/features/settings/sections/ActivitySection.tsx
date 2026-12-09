@@ -82,7 +82,8 @@ function DayGroup({ label, entries, tz }: { label: string; entries: AuditRow[]; 
               <li key={entry.id} className="activity-row">
                 <span className="activity-dot" aria-hidden="true" />
                 <span className="activity-text">{entry.action !== 'object_purged' && <><strong>You</strong>{' '}</>}{sentence(entry)}</span>
-                {entry.entity_type === 'knowledge_object' && entry.entity_id && (
+                {entry.entity_type === 'knowledge_object' && entry.entity_id
+                  && entry.action !== 'object_delete_permanent' && entry.action !== 'object_purged' && (
                   <Link className="settings-link" to={`/objects/${entry.entity_id}`} aria-label={title ? `View ${title}` : 'View object'}>View</Link>
                 )}
                 <time className="activity-time" dateTime={entry.created_at}>{timeIn(new Date(entry.created_at), tz)}</time>

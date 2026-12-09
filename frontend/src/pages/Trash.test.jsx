@@ -125,6 +125,20 @@ describe('Trash delete forever', () => {
     expect(screen.getByText('Old plan')).toBeInTheDocument();
   });
 
+  it('refreshes the count and drops Empty trash after the last object is deleted forever', async () => {
+    withCount(1, [ROWS[0]]);
+    renderTrash();
+    await screen.findByText('Gone');
+    expect(await screen.findByText('1 object · Deleted forever 30 days after they’re moved here')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Empty trash' })).toBeInTheDocument();
+    fireEvent.click(within(rowOf('Gone')).getByRole('button', { name: 'Delete forever' }));
+    withCount(0, []);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete forever' }));
+    await screen.findByText('Nothing in trash');
+    await waitFor(() => expect(screen.queryByText(/1 object ·/)).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Empty trash' })).not.toBeInTheDocument();
+  });
+
   it('Cancel deletes nothing', async () => {
     renderTrash();
     await screen.findByText('Gone');

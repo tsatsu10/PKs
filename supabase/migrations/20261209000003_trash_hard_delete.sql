@@ -6,6 +6,8 @@ CREATE TABLE IF NOT EXISTS public.storage_deletions (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   bucket      text NOT NULL DEFAULT 'pks-files',
   path        text NOT NULL,
+  -- Owner of the path's prefix. No FK: the row must outlive the user's files.
+  user_id     uuid NOT NULL,
   enqueued_at timestamptz NOT NULL DEFAULT now(),
   attempts    int NOT NULL DEFAULT 0,
   last_error  text
@@ -75,8 +77,8 @@ BEGIN
         WHERE other.file_id = f.id AND other.knowledge_object_id <> ALL(v_ids)
       )
   ), queued AS (
-    INSERT INTO public.storage_deletions (path)
-    SELECT public.pks_storage_path(o.user_id, o.id, o.filename, o.storage_key) FROM orphan o
+    INSERT INTO public.storage_deletions (path, user_id)
+    SELECT public.pks_storage_path(o.user_id, o.id, o.filename, o.storage_key), o.user_id FROM orphan o
     RETURNING 1
   ), deleted AS (
     DELETE FROM public.files f USING orphan o WHERE f.id = o.id

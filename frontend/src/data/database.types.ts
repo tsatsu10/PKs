@@ -922,6 +922,7 @@ export type Database = {
           id: string
           last_error: string | null
           path: string
+          user_id: string
         }
         Insert: {
           attempts?: number
@@ -930,6 +931,7 @@ export type Database = {
           id?: string
           last_error?: string | null
           path: string
+          user_id: string
         }
         Update: {
           attempts?: number
@@ -938,6 +940,7 @@ export type Database = {
           id?: string
           last_error?: string | null
           path?: string
+          user_id?: string
         }
         Relationships: []
       }

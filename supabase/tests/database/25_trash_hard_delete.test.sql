@@ -112,7 +112,7 @@ RESET ROLE;
 SELECT is((SELECT count(*)::int FROM public.audit_logs WHERE action = 'object_delete_permanent'
     AND entity_id = '00000000-0000-0000-0000-000000002506' AND payload->>'title' = 'Obj F'), 1,
   'delete forever writes object_delete_permanent audit row');
-SELECT is((SELECT count(*)::int FROM public.storage_deletions WHERE path = tests.uid('alice')::text || '/00000000-0000-0000-0000-0000000025f7/f.pdf'), 1, 'delete forever queues orphan');
+SELECT is((SELECT count(*)::int FROM public.storage_deletions WHERE path = tests.uid('alice')::text || '/00000000-0000-0000-0000-0000000025f7/f.pdf' AND user_id = tests.uid('alice')), 1, 'delete forever queues orphan with its owner');
 SELECT is((SELECT count(*)::int FROM public.storage_deletions WHERE path IN (tests.uid('alice')::text || '/00000000-0000-0000-0000-0000000025f3/d.pdf', tests.uid('alice')::text || '/00000000-0000-0000-0000-0000000025f4/both.pdf', tests.uid('alice')::text || '/00000000-0000-0000-0000-0000000025f5/e.pdf')), 3,
   'empty_trash queued its orphans');
 SELECT is((SELECT count(*)::int FROM public.audit_logs WHERE action = 'object_delete_permanent'), 4,

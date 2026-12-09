@@ -9,6 +9,9 @@ describe('daysUntilPurge', () => {
     expect(daysUntilPurge('2026-12-01T13:00:00Z', now)).toBe(1);
     expect(daysUntilPurge('2026-12-01T12:00:00Z', now)).toBe(0);
   });
+  it('caps at the retention period when the client clock is behind the server', () => {
+    expect(daysUntilPurge('2026-12-31T13:00:00Z', now)).toBe(30);
+  });
   it('stays at 0 once past due but not yet purged', () => {
     expect(daysUntilPurge('2026-11-01T00:00:00Z', now)).toBe(0);
   });
