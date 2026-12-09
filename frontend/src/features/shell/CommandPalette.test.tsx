@@ -267,9 +267,9 @@ describe('CommandPalette', () => {
     await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
 
-  it('is a large sheet with no grabber at ≤ 768 px', () => {
+  it('is a large sheet with no grabber at ≤ 768 px, opened from the Search circle', () => {
     stubMatchMedia((q) => q.includes('max-width: 768px'));
-    mount('/settings');
+    mount('/');
     fireEvent.click(screen.getByRole('button', { name: 'Search or run a command' }));
     const dialog = screen.getByRole('dialog', { name: 'Command palette' });
     expect(dialog).toHaveClass('ui-sheet');

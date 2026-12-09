@@ -27,7 +27,6 @@
   overflow: hidden;
   color: var(--pks-text-primary);
   font-weight: var(--pks-text-weight-semibold);
-  text-decoration: none;
   text-overflow: ellipsis;
 }
 
@@ -39,8 +38,4 @@
 @media (min-width: 769px) {
   .objects-table--compact th,
   .objects-table--compact td { height: 36px; }
-}
-
-@media (max-width: 768px) {
-  .objects-table .ui-check { min-width: var(--pks-size-touch-target); }
 }

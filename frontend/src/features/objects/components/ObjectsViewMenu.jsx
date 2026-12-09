@@ -9,7 +9,7 @@ import Menu from '../../../components/ui/Menu';
 
 /**
  * The "View" menu: list density, "Save view…" (the current filters, under a name; saved views are
- * pinned in the sidebar), and the saved views to open or delete.
+ * listed here and pinned in the sidebar), and the saved views to open or delete.
  */
 export default function ObjectsViewMenu({ listDensity, setListDensity, savedViews, saveCurrentView, deleteSavedView }) {
   const navigate = useNavigate();
@@ -53,7 +53,7 @@ export default function ObjectsViewMenu({ listDensity, setListDensity, savedView
         onClose={() => setSaving(false)}
         size="sm"
         title="Save view"
-        description="Saves the current filters. Saved views are pinned in the sidebar."
+        description="Saves the current filters. Saved views are listed here and pinned in the sidebar."
         initialFocusRef={nameRef}
       >
         <form onSubmit={submit} className="objects-save-view">

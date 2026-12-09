@@ -70,7 +70,6 @@
   min-height: var(--pks-size-touch-target);
   margin-bottom: var(--pks-space-3);
   font-weight: var(--pks-text-weight-semibold);
-  text-decoration: none;
 }
 
 .settings-section .settings-link {

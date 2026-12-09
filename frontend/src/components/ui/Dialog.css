@@ -11,7 +11,7 @@
 .ui-dialog-layer--drawer {
   justify-content: flex-end;
   align-items: stretch;
-  padding: 0 0 var(--mobile-nav-offset, 0px);
+  padding: 0;
 }
 
 .ui-dialog-backdrop {
@@ -25,7 +25,7 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-height: calc(100dvh - 2 * var(--pks-space-5) - var(--mobile-nav-offset, 0px));
+  max-height: calc(100dvh - 2 * var(--pks-space-5) - env(safe-area-inset-bottom, 0px));
   border: 1px solid var(--pks-border-subtle);
   border-radius: var(--pks-radius-xl);
   background: var(--pks-surface-sheet);

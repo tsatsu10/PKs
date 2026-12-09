@@ -6,10 +6,12 @@ import QuickCaptureDialog from './QuickCaptureDialog';
 
 export interface CaptureApi {
   openCapture: () => void;
+  /** The quick capture dialog is open. */
+  isOpen: boolean;
 }
 
 // Outside a provider (a component rendered on its own in a test) the trigger does nothing.
-const CaptureContext = createContext<CaptureApi>({ openCapture: () => {} });
+const CaptureContext = createContext<CaptureApi>({ openCapture: () => {}, isOpen: false });
 
 export const useCapture = () => useContext(CaptureContext);
 
@@ -40,7 +42,7 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [openCapture]);
 
-  const api = useMemo(() => ({ openCapture }), [openCapture]);
+  const api = useMemo(() => ({ openCapture, isOpen: open }), [openCapture, open]);
   return (
     <CaptureContext.Provider value={api}>
       {children}

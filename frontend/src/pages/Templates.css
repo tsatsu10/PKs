@@ -82,6 +82,8 @@
 .templates-fields-columns { margin-bottom: var(--pks-space-3); color: var(--pks-text-muted); font-size: var(--pks-text-size-sm); }
 .templates-key.ui-input { font-family: var(--pks-font-mono); font-size: var(--pks-text-size-meta); }
 .templates-options { grid-column: 1 / -1; }
+/* Its own column: the hit area stays in it, off the Type select next to it. */
+.templates-field .ui-check--bare { margin-inline: 0; }
 .templates-footer { display: flex; justify-content: flex-end; gap: var(--pks-space-3); }
 
 @media (max-width: 768px) {

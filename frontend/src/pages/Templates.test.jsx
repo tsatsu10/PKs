@@ -158,18 +158,38 @@ describe('Templates', () => {
       delete Element.prototype.scrollIntoView;
     });
 
-    it('on mobile, scrolls to the detail and focuses its Name field', async () => {
+    // Not the Name field: focusing an input would raise the on-screen keyboard over the form.
+    it('on mobile, scrolls to the detail and focuses it, not its Name field', async () => {
       stubMatchMedia(() => true);
       const scrollIntoView = vi.fn();
       Element.prototype.scrollIntoView = scrollIntoView;
       renderPage();
       openFirst();
-      await waitFor(() => expect(screen.getByLabelText('Name')).toHaveFocus());
+      const detail = screen.getByRole('region', { name: 'Meeting note' });
+      await waitFor(() => expect(detail).toHaveFocus());
       expect(scrollIntoView).toHaveBeenCalled();
-      expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByRole('region', { name: 'Meeting note' }));
+      expect(scrollIntoView.mock.contexts[0]).toBe(detail);
     });
 
-    it('on mobile, the Name field still gets focus after Discard', async () => {
+    it('the detail is focusable by script only (tabIndex -1 from the markup, before any focus request)', async () => {
+      renderPage();
+      openFirst();
+      expect(screen.getByRole('region', { name: 'Meeting note' })).toHaveAttribute('tabindex', '-1');
+    });
+
+    it('on mobile, New template moves to the editor too', async () => {
+      stubMatchMedia(() => true);
+      const scrollIntoView = vi.fn();
+      Element.prototype.scrollIntoView = scrollIntoView;
+      renderPage();
+      await screen.findByRole('button', { name: /^Meeting note/ });
+      fireEvent.click(screen.getByRole('button', { name: 'New template' }));
+      const detail = screen.getByRole('region', { name: 'New template' });
+      await waitFor(() => expect(detail).toHaveFocus());
+      expect(scrollIntoView.mock.contexts[0]).toBe(detail);
+    });
+
+    it('on mobile, the detail still gets focus after Discard', async () => {
       stubMatchMedia(() => true);
       Element.prototype.scrollIntoView = vi.fn();
       renderPage();
@@ -180,7 +200,7 @@ describe('Templates', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
       await waitFor(() => expect(screen.getByLabelText('Name')).toHaveValue('Report'));
       await new Promise((r) => setTimeout(r, 0));
-      expect(screen.getByLabelText('Name')).toHaveFocus();
+      expect(screen.getByRole('region', { name: 'Report' })).toHaveFocus();
     });
 
     it('on desktop, leaves focus on the row', async () => {

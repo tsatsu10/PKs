@@ -7,31 +7,35 @@ import { ariaKeyshortcuts } from '../../lib/keyboardMap';
 import TypeMark from '../../components/TypeMark';
 import { useSetCrumb } from '../shell/CrumbContext';
 import type { useObjectActions } from './hooks/useObjectActions';
-import type { ExportFormat } from './hooks/useObjectExport';
+import { EXPORT_FORMATS, type ExportFormat } from './exportFormats';
 import type { PanelId } from './SidePanel';
 import type { ObjectRow } from './types';
 
 type HeaderProps = {
   object: ObjectRow;
-  /** The save state (`SaveIndicator`), top right. */
-  status: ReactNode;
+  /** The save state (`SaveIndicator`), top right. None on phones: it is in the top bar there. */
+  status?: ReactNode;
   /** Below 1280 px: the "Details" button that opens the side panel drawer. */
   details?: ReactNode;
+  /** Phones (M04): "NOTE · ENGINEERING" beside a 32 px mark, in place of the save state. */
+  eyebrow?: string;
 };
 
 /**
  * The top of the editor column (board 03): the type's mark and, on the right, the save state.
  * The title goes to the top bar's crumbs as well.
  */
-export default function Header({ object, status, details }: HeaderProps) {
+export default function Header({ object, status, details, eyebrow }: HeaderProps) {
   useSetCrumb(object.title);
   return (
     <div className="object-header">
-      <TypeMark type={object.type} size={40} />
-      <div className="object-header-end">
-        {status}
-        {details}
-      </div>
+      <TypeMark type={object.type} size={eyebrow !== undefined ? 32 : 40} />
+      {eyebrow !== undefined ? <p className="object-eyebrow">{eyebrow}</p> : (
+        <div className="object-header-end">
+          {status}
+          {details}
+        </div>
+      )}
     </div>
   );
 }
@@ -52,9 +56,6 @@ type ActionsProps = {
   onOpenPanel: (panel: PanelId) => void;
 };
 
-const EXPORT_FORMATS: Array<[ExportFormat, string]> = [
-  ['md', 'Markdown'], ['html', 'HTML'], ['pdf', 'PDF (print)'], ['docx', 'Word'], ['json', 'JSON'], ['txt', 'Text'],
-];
 const RUN_PROMPT_KEYS = ['mod', 'shift', 'R'];
 
 /**

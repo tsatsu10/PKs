@@ -244,6 +244,21 @@ describe('HomePage', () => {
     expect(card('Recent')).toBeInTheDocument();
   });
 
+  it('at ≤ 768 px the avatar links to the You hub, on first run too; not on desktop', () => {
+    const { unmount } = mount();
+    expect(screen.queryByRole('link', { name: 'You' })).toBeNull();
+    unmount();
+    stubMatchMedia((q) => q.includes('max-width: 768px'));
+    const normal = mount();
+    const link = screen.getByRole('link', { name: 'You' });
+    expect(link).toHaveAttribute('href', '/you');
+    expect(link).not.toHaveAttribute('aria-label');
+    normal.unmount();
+    h.q.stats = ok({ total: 0 });
+    mount();
+    expect(screen.getByRole('link', { name: 'You' })).toHaveAttribute('href', '/you');
+  });
+
   it('has no serious or critical axe issues, with data and on first run', async () => {
     h.q.due = ok([{ id: 'a', title: 'Send proposal', type: 'note', due_at: '2026-10-12T10:00:00Z' }]);
     const { container, unmount } = mount();

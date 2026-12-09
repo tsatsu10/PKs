@@ -36,9 +36,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const mount = () => renderWithClient(
+const mount = (path = '/trash') => renderWithClient(
   <ToastProvider>
-    <MemoryRouter initialEntries={['/trash']}>
+    <MemoryRouter initialEntries={[path]}>
       <AppLayout><h1>Trash</h1><p>Nothing here.</p></AppLayout>
     </MemoryRouter>
   </ToastProvider>,
@@ -90,12 +90,18 @@ describe('shell overlays pass the e2e axe rules (serious/critical, no contrast)'
     expect(await axeWcagViolations(document.body)).toEqual([]);
   });
 
-  it('navigation drawer (mobile)', async () => {
+  it('mobile tab root: tab bar, Search circle and capture bar', async () => {
+    stubMatchMedia((q) => q.includes('max-width'));
+    mount('/');
+    await screen.findByRole('navigation', { name: 'Tabs' });
+    await settle();
+    expect(await axeWcagViolations(document.body)).toEqual([]);
+  });
+
+  it('mobile pushed page: back pill', async () => {
     stubMatchMedia((q) => q.includes('max-width'));
     mount();
-    const menu = await screen.findByRole('button', { name: 'Open menu' });
-    fireEvent.click(menu);
-    expect(menu).toHaveAttribute('aria-expanded', 'true');
+    await screen.findByRole('link', { name: 'Back to You' });
     await settle();
     expect(await axeWcagViolations(document.body)).toEqual([]);
   });

@@ -137,7 +137,7 @@ describe('stylesheet hygiene', () => {
 
 describe('layout, elevation and motion tokens', () => {
   const derived = readFileSync(join(SRC, 'styles', 'derived.css'), 'utf8');
-  const LAYOUT = ['sidebar', 'topbar', 'content-max', 'gutter', 'measure', 'object-panel', 'settings-nav', 'mobile-gutter', 'mobile-text-gutter'];
+  const LAYOUT = ['sidebar', 'topbar', 'gutter', 'measure', 'object-panel', 'settings-nav', 'mobile-gutter', 'mobile-text-gutter'];
   it.each(LAYOUT)('layout token %s defined', (name) => {
     expect(derived).toMatch(new RegExp(`--pks-layout-${name}:\\s*\\d+px`));
   });
@@ -157,8 +157,30 @@ describe('mobile shell', () => {
     const html = readFileSync(join(SRC, '..', 'index.html'), 'utf8');
     expect(html).toMatch(/<meta name="viewport"[^>]*viewport-fit=cover/);
   });
-  it('sets --mobile-nav-offset on small screens', () => {
-    const layout = readFileSync(join(SRC, 'features', 'shell', 'AppLayout.css'), 'utf8');
-    expect(layout).toMatch(/@media \(max-width: 768px\)[\s\S]*--mobile-nav-offset:\s*calc\(56px \+ env\(safe-area-inset-bottom/);
+  const layout = readFileSync(join(SRC, 'features', 'shell', 'AppLayout.css'), 'utf8');
+  const mobile = layout.slice(layout.indexOf('@media (max-width: 768px)'));
+  it('sets --mobile-nav-offset on small screens: the safe area, plus the tab bar, plus the capture bar', () => {
+    const values = [...mobile.matchAll(/--mobile-nav-offset:\s*([^;]+);/g)].map((m) => m[1]);
+    expect(values).toHaveLength(3);
+    for (const v of values) expect(v).toContain('env(safe-area-inset-bottom');
+    // From the classes AppLayout puts on <html> (no :has(), which older browsers lack).
+    expect(mobile).toMatch(/:root\.pks-tabbar\s*\{\s*--mobile-nav-offset:\s*calc\(92px \+ env\(safe-area-inset-bottom/);
+    expect(mobile).toMatch(/:root\.pks-capturebar\s*\{\s*--mobile-nav-offset:\s*calc\(154px \+ env\(safe-area-inset-bottom/);
+    expect(layout).not.toContain(':has(');
+  });
+  it('dialogs ignore the bars (their full scrim covers them) and keep clear of the safe area only', () => {
+    const dialog = readFileSync(join(SRC, 'components', 'ui', 'Dialog.css'), 'utf8');
+    expect(dialog).not.toContain('--mobile-nav-offset');
+    expect(dialog).toMatch(/\.ui-dialog-panel\s*\{[^}]*max-height:\s*calc\(100dvh[^;]*env\(safe-area-inset-bottom/);
+  });
+  it('the scroll fade is no taller than the room kept for the bars', () => {
+    expect(layout).toMatch(/\.mobile-fade\s*\{[^}]*height:\s*var\(--mobile-nav-offset\)/);
+  });
+  it("a list page's main reserves the offset at the bottom", () => {
+    const rule = mobile.match(/\.app-layout-main\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/padding-bottom:[^;]*var\(--mobile-nav-offset\)/);
+  });
+  it('the bottom bars sit above the safe area', () => {
+    expect(mobile).toMatch(/\.mobile-tabbar-row\s*\{[^}]*bottom:\s*max\(16px, env\(safe-area-inset-bottom/);
   });
 });

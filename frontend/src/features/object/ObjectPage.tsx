@@ -7,6 +7,8 @@ import { PanelRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { touchObjectView } from '../../lib/objectView';
 import { usePrefetchObject } from '../../data/usePrefetchObject';
+import { useIsMobile } from '../../breakpoints';
+import { formatObjectTypeLabel } from '../../constants';
 import { SkeletonDetail } from '../../components/Skeleton';
 import { useObjectPage } from './useObjectPage';
 import { useObjectActions } from './hooks/useObjectActions';
@@ -36,10 +38,15 @@ import type { ObjectRow } from './types';
 import { RunPromptPanel } from './AiPanel';
 import Taxonomy from './Taxonomy';
 import Attachments from './Attachments';
-import Links from './Links';
+import Links, { type LinkSide } from './Links';
 import History from './History';
 import SharePanel from './SharePanel';
 import ExportPanel from './ExportPanel';
+import ObjectTopBar from './mobile/ObjectTopBar';
+import ObjectToolbar from './mobile/ObjectToolbar';
+import ObjectSheets from './mobile/ObjectSheets';
+import MobileHeader from '../shell/MobileHeader';
+import { OBJECTS } from '../shell/routeMeta';
 import './ObjectPage.css';
 import '../../components/ui/Page.css';
 
@@ -120,6 +127,8 @@ export default function ObjectPage() {
 
   // The side panel: docked at 1280 px and up, a drawer below. Its tab lives in ?panel=.
   const { drawer, open: drawerOpen, setOpen: setDrawerOpen, openPanel } = useDetailsDrawer();
+  // At ≤ 768 px the panel's tabs are sheets from a floating toolbar, and its actions sit in the top bar.
+  const mobile = useIsMobile();
   // A tab can't show under the AI mode: close it first (asking when there is output to lose).
   // Closed for a tab (View their version, a chip), focus goes to that tab, not to Run prompt.
   const closeToTabRef = useRef(false);
@@ -150,9 +159,11 @@ export default function ObjectPage() {
     performance.mark('pks:object-visible');
   }, [objectId]);
 
-  if (loading) return <div className="object-editor"><p className="sr-only" role="status" aria-live="polite">Loading…</p><SkeletonDetail /></div>;
-  if (error && !object) return <div className="object-editor object-load-error"><p role="alert">{error}</p><Link to="/">Back to Dashboard</Link></div>;
-  if (!object) return null;
+  // No shell chrome on this route at ≤ 768 px: until the top bar shows, the back pill stands in.
+  const back = mobile ? <MobileHeader back={OBJECTS} /> : null;
+  if (loading) return <div className="object-editor">{back}<p className="ui-visually-hidden" role="status" aria-live="polite">Loading…</p><SkeletonDetail /></div>;
+  if (error && !object) return <div className="object-editor object-load-error"><p role="alert">{error}</p><Link to="/">Back to Home</Link></div>;
+  if (!object) return back && <div className="object-editor">{back}</div>;
 
   const availableDomains = allDomains.filter((d) => !objectDomains.some((od) => od.id === d.id));
   const availableTags = allTags.filter((t) => !objectTags.some((ot) => ot.id === t.id));
@@ -174,22 +185,24 @@ export default function ObjectPage() {
       actions={taxonomy}
     />
   );
+  const linksBody = (side?: LinkSide) => (
+    <Links
+      side={side}
+      isOwner={isOwner}
+      // Anyone who can edit; useLinks offers only the user's own objects (B13).
+      search={canEdit ? <LinkSearch links={links} outgoingLinks={outgoingLinks} /> : null}
+      canLink={isOwner}
+      outgoing={outgoingLinks}
+      incoming={incomingLinks}
+      suggested={suggestedLinkedObjects}
+      error={panelErrors.links}
+      onRetry={() => retryPanel('links')}
+      links={links}
+      prefetch={prefetch}
+    />
+  );
   const bodies: Record<PanelId, ReactNode> = {
-    connections: (
-      <Links
-        isOwner={isOwner}
-        // Anyone who can edit; useLinks offers only the user's own objects (B13).
-        search={canEdit ? <LinkSearch links={links} outgoingLinks={outgoingLinks} /> : null}
-        canLink={isOwner}
-        outgoing={outgoingLinks}
-        incoming={incomingLinks}
-        suggested={suggestedLinkedObjects}
-        error={panelErrors.links}
-        onRetry={() => retryPanel('links')}
-        links={links}
-        prefetch={prefetch}
-      />
-    ),
+    connections: linksBody(),
     properties: canEdit && queue && initial ? (
       // Uncontrolled: it reads its values once. The drawer mounts it on each open,
       // so there it starts from the latest row and unsent edits, not the first seed.
@@ -224,6 +237,21 @@ export default function ObjectPage() {
     ),
   };
 
+  const openShare = () => { setShareError(''); setShareOpen(true); void shares.load(); };
+  // Already open: don't start over (that would drop the output), just go to it.
+  const runPrompt = () => (run.showRunPanel ? aiHeadingRef.current?.focus() : run.openRunPanel());
+  const runPanel = run.showRunPanel ? (
+    <RunPromptPanel
+      object={object}
+      run={run}
+      promptTemplates={promptTemplates}
+      error={runError}
+      // No Run prompt (a shared editor), or closed for a tab: the panel falls back to the selected tab.
+      returnFocus={() => (closeToTabRef.current ? null : runPromptRef.current)}
+      headingRef={aiHeadingRef}
+    />
+  ) : undefined;
+
   const panel = (
     <div inert={creating}>
       <SidePanel
@@ -232,9 +260,8 @@ export default function ObjectPage() {
             object={object}
             isOwner={isOwner}
             actions={actions}
-            onShare={() => { setShareError(''); setShareOpen(true); void shares.load(); }}
-            // Already open: don't start over (that would drop the output), just go to it.
-            onRunPrompt={() => (run.showRunPanel ? aiHeadingRef.current?.focus() : run.openRunPanel())}
+            onShare={openShare}
+            onRunPrompt={runPrompt}
             runPromptRef={runPromptRef}
             onExport={(format) => { void exportState.run({ format }); }}
             onMoreExport={() => exportState.setShow(true)}
@@ -242,36 +269,34 @@ export default function ObjectPage() {
           />
         )}
         tabs={PANELS.map((p) => ({ ...p, panel: bodies[p.id] }))}
-        mode={run.showRunPanel ? (
-          <RunPromptPanel
-            object={object}
-            run={run}
-            promptTemplates={promptTemplates}
-            error={runError}
-            // No Run prompt (a shared editor), or closed for a tab: the panel falls back to the selected tab.
-            returnFocus={() => (closeToTabRef.current ? null : runPromptRef.current)}
-            headingRef={aiHeadingRef}
-          />
-        ) : undefined}
+        mode={runPanel}
       />
     </div>
   );
 
+  const status = <SaveIndicator state={save.state} create={create.status} readOnly={!canEdit} ready={save.ready} />;
   const chips = <MetaChips object={object} domains={objectDomains} tags={objectTags} onAdd={selectPanel} readOnly={!canEdit} />;
 
   return (
     <div className="object-page">
       <div className="object-editor" role="presentation" onClick={canEdit ? onMainClick : undefined}>
-        <Header
-          object={object}
-          status={<SaveIndicator state={save.state} create={create.status} readOnly={!canEdit} ready={save.ready} />}
-          details={drawer ? (
-            <Button aria-haspopup="dialog" onClick={() => setDrawerOpen(true)}>
-              <PanelRight size={16} aria-hidden="true" />
-              Details
-            </Button>
-          ) : null}
-        />
+        {mobile ? (
+          <>
+            <ObjectTopBar object={object} isOwner={isOwner} actions={actions} status={status} onOpenPanel={selectPanel} disabled={creating} />
+            <Header object={object} eyebrow={[formatObjectTypeLabel(object.type), objectDomains[0]?.name].filter(Boolean).join(' · ')} />
+          </>
+        ) : (
+          <Header
+            object={object}
+            status={status}
+            details={drawer ? (
+              <Button aria-haspopup="dialog" onClick={() => setDrawerOpen(true)}>
+                <PanelRight size={16} aria-hidden="true" />
+                Details
+              </Button>
+            ) : null}
+          />
+        )}
         {error && <div className="ui-page-error" role="alert">{error}</div>}
         {create.status === 'failed' && (
           // The editor stays usable: its edits wait in the save queue until the object exists.
@@ -310,9 +335,37 @@ export default function ObjectPage() {
         ) : null}
       </div>
 
-      {drawer ? (
+      {mobile ? (
+        <>
+          {/* Until the row exists the sheets stay shut, as the side panel stays inert. */}
+          <ObjectSheets
+            open={drawerOpen && !creating}
+            onClose={() => setDrawerOpen(false)}
+            links={linksBody}
+            details={bodies.properties}
+            history={bodies.history}
+            files={bodies.files}
+            exportState={exportState}
+            ai={runPanel}
+            aiOpen={run.showRunPanel && !creating}
+            onCloseAi={run.requestCloseRunPanel}
+            aiHeadingRef={aiHeadingRef}
+          />
+          <div inert={creating}>
+            <ObjectToolbar
+              linkCount={outgoingLinks.length + incomingLinks.length}
+              onLinks={() => selectPanel('connections')}
+              onAi={isOwner ? runPrompt : undefined}
+              aiRef={runPromptRef}
+              onShare={isOwner ? openShare : undefined}
+              onDetails={() => selectPanel('properties')}
+              held={drawerOpen || run.showRunPanel || shareOpen}
+            />
+          </div>
+        </>
+      ) : drawer ? (
         // The AI mode opens the drawer (Ctrl+Shift+R, ?runPrompt=); closing the drawer closes it,
-        // asking first when there is output to lose. On phones the drawer is a large sheet.
+        // asking first when there is output to lose. 769–1279 px only: phones have ObjectSheets.
         <AdaptiveDialog
           open={drawerOpen || run.showRunPanel}
           onClose={() => { setDrawerOpen(false); if (run.showRunPanel) run.requestCloseRunPanel(); }}

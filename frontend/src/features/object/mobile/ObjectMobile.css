@@ -1,0 +1,24 @@
+/* Toolbar (mobile-inventory §1.5): the tab bar's pill and tabs, 281 × 58 on its baseline. */
+.mobile-tabbar.object-toolbar {
+  position: fixed;
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  z-index: 90;
+  height: 58px;
+  border-radius: 29px;
+  transform: translateX(-50%);
+}
+
+.object-tool { background: none; }
+
+.object-toolbar .ui-nav-item.object-tool {
+  flex: 0 0 68px;
+  height: 50px;
+  border-radius: 25px;
+  font-weight: var(--pks-text-weight-bold);
+}
+
+/* Set by ObjectToolbar: the page's last line and a focused field stay clear of it (58 + 30). */
+@media (max-width: 768px) {
+  :root.pks-object-toolbar { --mobile-nav-offset: calc(88px + env(safe-area-inset-bottom, 0px)); }
+}

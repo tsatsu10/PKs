@@ -38,7 +38,6 @@
   display: inline-flex;
   align-items: center;
   gap: 0.65rem;
-  text-decoration: none;
   color: inherit;
 }
 
@@ -159,7 +158,6 @@
 .auth-field-row a {
   color: var(--pks-accent-link);
   font-weight: 600;
-  text-decoration: none;
 }
 
 .auth-footer a:hover,

@@ -4,7 +4,10 @@ import DashboardPagination from '../../components/DashboardPagination';
 import Page from '../../components/ui/Page';
 import Button from '../../components/ui/Button';
 import SegmentedControl from '../../components/ui/SegmentedControl';
+import { useIsMobile } from '../../breakpoints';
+import { useReplaceCaptureBar } from '../shell/MobileBarsContext';
 import { useDashboardPage } from './hooks/useDashboardPage';
+import { useLongPressSelect } from './hooks/useLongPressSelect';
 import { LinkedObjectsProvider } from './context/LinkedObjectsContext';
 import CommandBar from './components/Toolbar/CommandBar';
 import BulkActionRibbon from './components/Selection/BulkActionRibbon';
@@ -46,6 +49,16 @@ export default function AllObjectsPage() {
     domains, tags,
   } = page;
   const openExport = (scope) => { setExportScope(scope); setShowExportModal(true); };
+  const longPress = useLongPressSelect({ objects, selectedIds, toggleSelect });
+  // M48 on a phone: "N selected · Cancel" in place of the title row, the bulk bar in the capture bar's.
+  const selecting = selectedIds.size > 0;
+  const mobileSelecting = useIsMobile() && selecting;
+  useReplaceCaptureBar(selecting);
+  // Cancel goes away with the selection: focus moves to the page heading (it stays mounted) first.
+  const cancelSelection = (e) => {
+    e.currentTarget.closest('.ui-page')?.querySelector('h1')?.focus();
+    clearSelection();
+  };
   const pagination = (
     <DashboardPagination
       page={page.page}
@@ -100,9 +113,15 @@ export default function AllObjectsPage() {
   return (
     <Page
       title="All objects"
+      titleHidden={mobileSelecting}
       width="wide"
       className="all-objects"
-      actions={(
+      actions={mobileSelecting ? (
+        <>
+          <p className="all-objects-selected">{selectedIds.size} selected</p>
+          <Button variant="ghost" onClick={cancelSelection}>Cancel</Button>
+        </>
+      ) : (
         <>
           <CommandBar
             searchInputRef={searchInputRef}
@@ -121,11 +140,11 @@ export default function AllObjectsPage() {
         </>
       )}
     >
-      <div className={`all-objects-main${selectedIds.size > 0 ? ' all-objects-main--bulk' : ''}`} aria-busy={loading}>
+      <div className={`all-objects-main${selecting ? ' all-objects-main--bulk' : ''}`} aria-busy={loading} {...longPress}>
         <div className="ui-visually-hidden" aria-live="polite" aria-atomic="true">
           {selectedIds.size > 0 ? `${plural(selectedIds.size)} selected` : ''}
         </div>
-        <a href="#dashboard-object-list" className="all-objects-skip-link">Skip to object list</a>
+        <a href="#dashboard-object-list" className="skip-link">Skip to object list</a>
 
         <div className="all-objects-subhead">
           <p className="all-objects-count" aria-live="polite">{loading ? '' : countLabel({ objects, totalCount, page: page.page, totalPages })}</p>

@@ -10,6 +10,7 @@ import Menu, { type MenuItem } from '../../components/ui/Menu';
 import NavItem from '../../components/ui/NavItem';
 import { NAV_GROUPS, type NavItem as NavConfigItem } from '../../constants/navigation';
 import { NAV_ICONS } from '../../constants/icons';
+import { accountName } from '../../lib/accountName';
 import { ariaKeyshortcuts } from '../../lib/keyboardMap';
 import { useCapture } from '../capture/CaptureContext';
 
@@ -58,7 +59,7 @@ function SidebarLink({ item, collapsed }: { item: NavConfigItem; collapsed: bool
 
 /**
  * The app sidebar: logo, Capture, the primary items, pinned views, the Library group, and the
- * account menu. The mobile drawer reuses it until the mobile shell (Task 19).
+ * account menu. Desktop only: at ≤ 768 px the tab bar, capture bar and You hub stand in for it.
  */
 export default function Sidebar({ collapsed = false, onToggleCollapsed, onOpenShortcuts, pinnedViews }: SidebarProps) {
   const navigate = useNavigate();
@@ -66,7 +67,7 @@ export default function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSh
   const { user, logout } = useAuth() as { user: { email?: string; displayName?: string } | null; logout: () => void };
   const { theme, setTheme } = useTheme() as { theme: ThemeChoice; setTheme: (t: ThemeChoice) => void };
   const email = user?.email ?? '';
-  const name = user?.displayName?.trim() || email.split('@')[0];
+  const name = accountName(user);
   const textClass = (cls: string) => (collapsed ? 'ui-visually-hidden' : cls);
 
   const menuItems: MenuItem[] = [

@@ -79,8 +79,8 @@ describe('eslint guardrails', { timeout: 30_000 }, () => {
         },
       ],
     })
-    // Ratchet: the baseline only shrinks (part 4 ends with []).
-    expect(a11yBaseline.length).toBeLessThanOrEqual(5)
+    // The baseline is empty (Phase 0b part 4; the redesign keeps it so): every file passes jsx-a11y.
+    expect(a11yBaseline).toEqual([])
     for (const rel of a11yBaseline) {
       const code = fs.readFileSync(path.join(frontendRoot, rel), 'utf8')
       const [result] = await forceA11y.lintText(code, { filePath: path.join(frontendRoot, rel) })

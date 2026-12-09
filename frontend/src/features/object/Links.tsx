@@ -23,7 +23,11 @@ type Props = {
   onRetry: () => void;
   links: Pick<ReturnType<typeof useLinks>, 'addLink' | 'removeLink'>;
   prefetch: (id: string) => object;
+  /** One side only (the phone's Connections sheet): links out with the search and suggestion, or backlinks. */
+  side?: LinkSide;
 };
+
+export type LinkSide = 'out' | 'in';
 
 type Row = { id: string; to: string; title: string; type: string; relation: string };
 
@@ -31,12 +35,12 @@ type Row = { id: string; to: string; title: string; type: string; relation: stri
  * The Connections tab (board 03): "Links out · N" and "Backlinks · N" cards, then one suggested
  * link at a time with Add and ✕. Only the owner removes links or sees suggestions.
  */
-export default function Links({ isOwner, search, canLink, outgoing, incoming, suggested, error, onRetry, links, prefetch }: Props) {
+export default function Links({ isOwner, search, canLink, outgoing, incoming, suggested, error, onRetry, links, prefetch, side }: Props) {
   const { addLink, removeLink } = links;
   // Added or dismissed this visit; added ones also leave as soon as they are links out.
   const [skipped, setSkipped] = useState<string[]>([]);
   const isOpen = (o: SuggestedLink) => !outgoing.some((l) => l.to_object_id === o.id);
-  const suggestion = canLink
+  const suggestion = canLink && side !== 'in'
     ? suggested.find((o) => !skipped.includes(o.id) && isOpen(o))
     : undefined;
   const searchRef = useRef<HTMLDivElement>(null);
@@ -46,7 +50,7 @@ export default function Links({ isOwner, search, canLink, outgoing, incoming, su
     if (!suggested.some((o) => o.id !== id && !skipped.includes(o.id) && isOpen(o))) searchRef.current?.querySelector('input')?.focus();
   };
 
-  const searchSlot = search && <div ref={searchRef}>{search}</div>;
+  const searchSlot = search && side !== 'in' && <div ref={searchRef}>{search}</div>;
   if (error) return <>{searchSlot}<QueryError what="links" error={error} onRetry={onRetry} /></>;
 
   const section = (title: string, rows: Row[], outgoingSide: boolean) => (
@@ -73,8 +77,8 @@ export default function Links({ isOwner, search, canLink, outgoing, incoming, su
   return (
     <>
       {searchSlot}
-      {section('Links out', outgoing.map((l) => ({ id: l.id, to: l.to_object_id, title: l.target?.title ?? l.to_object_id, type: l.target?.type ?? '', relation: l.relationship_type })), true)}
-      {section('Backlinks', incoming.map((l) => ({ id: l.id, to: l.from_object_id, title: l.source?.title ?? l.from_object_id, type: l.source?.type ?? '', relation: l.relationship_type })), false)}
+      {side !== 'in' && section('Links out', outgoing.map((l) => ({ id: l.id, to: l.to_object_id, title: l.target?.title ?? l.to_object_id, type: l.target?.type ?? '', relation: l.relationship_type })), true)}
+      {side !== 'out' && section('Backlinks', incoming.map((l) => ({ id: l.id, to: l.from_object_id, title: l.source?.title ?? l.from_object_id, type: l.source?.type ?? '', relation: l.relationship_type })), false)}
       {suggestion && (
         <div className="object-suggestion">
           <Sparkles size={16} aria-hidden="true" />

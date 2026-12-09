@@ -27,7 +27,6 @@
   border-radius: var(--pks-radius-xl);
   background: var(--pks-surface-card);
   color: inherit;
-  text-decoration: none;
 }
 .search-result-link:hover { background: var(--pks-surface-raised); }
 .search-result-text { display: flex; flex-direction: column; min-width: 0; }

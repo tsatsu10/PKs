@@ -36,8 +36,9 @@
   margin-bottom: var(--pks-space-5);
 }
 
-/* Hidden panels keep their [hidden] display. */
-.object-side-panel .ui-tab-panel:not([hidden]) {
+/* Hidden panels keep their [hidden] display. Phones: the bodies in sheets. */
+.object-side-panel .ui-tab-panel:not([hidden]),
+.object-sheet .ui-dialog-body {
   display: flex;
   flex-direction: column;
   gap: var(--pks-space-5);
@@ -102,7 +103,6 @@
   color: var(--pks-text-primary);
   font-size: var(--pks-text-size-meta);
   font-weight: var(--pks-text-weight-semibold);
-  text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -397,11 +397,12 @@
 
 @media (max-width: 768px) {
   .object-editor { padding: 0; }
-  /* Taller hit area, same look (as the Chip primitive does on touch screens). */
-  .object-chips .ui-chip-button {
-    min-height: var(--pks-size-touch-target);
-    margin-block: -9px;
-  }
+  .object-title { font-size: 26px; font-weight: var(--pks-text-weight-extrabold); }
+  .save-indicator { white-space: normal; }
+  /* Chips scroll sideways. The padding holds their 44 px hit areas and focus rings (space-5/6 − 13 px). */
+  .object-chips { flex-wrap: nowrap; overflow-x: auto; margin: 3px -4px 7px; padding: 13px 4px; }
+  .object-chips > * { flex-shrink: 0; }
+  .object-chips .ui-chip-button { min-height: var(--pks-size-touch-target); margin-block: -9px; }
   .object-version { min-height: var(--pks-size-touch-target); }
   .object-files-browse { display: inline-flex; align-items: center; min-height: var(--pks-size-touch-target); }
 }
@@ -420,8 +421,6 @@
 .detail-cover {
   display: block;
   width: 100%;
-  height: auto;
-  max-width: 100%;
   border-radius: 8px;
   object-fit: cover;
 }
@@ -457,11 +456,7 @@
   flex-shrink: 0;
 }
 
-.detail-reference-link {
-  color: var(--pks-accent-link);
-  text-decoration: none;
-  word-break: break-all;
-}
+.detail-reference-link { word-break: break-all; }
 
 .detail-reference-link:hover {
   text-decoration: underline;
@@ -605,7 +600,8 @@
   color: var(--pks-status-danger);
 }
 
-.share-heading {
+.share-heading,
+.object-eyebrow {
   margin: var(--pks-space-6) 0 var(--pks-space-2);
   color: var(--pks-text-muted);
   font-size: var(--pks-text-size-xs);
@@ -613,6 +609,8 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+
+.object-eyebrow { flex: 1; align-self: center; margin: 0; }
 
 .share-list {
   display: flex;

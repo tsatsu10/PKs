@@ -1,4 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { render, screen, fireEvent } from '@testing-library/react';
 
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1', timezone: 'Africa/Accra' } }) }));
@@ -42,5 +44,24 @@ describe('MetaChips', () => {
     render(<MetaChips object={{ ...base, remind_at: '2026-10-16T17:30:00Z' }} domains={[]} tags={[]} onAdd={vi.fn()} readOnly />);
     expect(screen.getByText('Remind Fri 16 Oct 17:30')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '+ Add' })).not.toBeInTheDocument();
+  });
+});
+
+describe('MetaChips CSS at ≤ 768 px', () => {
+  const css = readFileSync(join(__dirname, 'ObjectPage.css'), 'utf8');
+  const mobile = css.slice(css.indexOf('@media (max-width: 768px)'));
+  const rule = (selector: string) => mobile.match(new RegExp(`${selector.replace(/[.*]/g, '\\$&')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+
+  it('the scrolling row pads its block and inline edges, so 44 px hit areas and focus rings are not clipped', () => {
+    const row = rule('.object-chips');
+    expect(row).toMatch(/overflow-x:\s*auto/);
+    expect(row).toMatch(/padding:\s*13px 4px/);
+    expect(row).toMatch(/margin:[^;]*-4px/);
+  });
+
+  it('chip buttons are 44 px tall but take 27 px of layout, whatever the pointer', () => {
+    const button = rule('.object-chips .ui-chip-button');
+    expect(button).toMatch(/min-height:\s*var\(--pks-size-touch-target\)/);
+    expect(button).toMatch(/margin-block:\s*-9px/);
   });
 });

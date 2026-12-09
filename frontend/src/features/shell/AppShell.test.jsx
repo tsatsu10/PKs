@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { screen, fireEvent, cleanup, within } from '@testing-library/react';
+import { screen, fireEvent, cleanup, within, act, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { renderWithClient } from '../../test/queryTestUtils';
 import { stubMatchMedia } from '../../test/matchMedia';
+import { stubVisualViewport } from '../../test/visualViewport';
 import { modKey } from '../../lib/keyboardMap';
 
 const sb = vi.hoisted(() => ({ current: null }));
@@ -16,6 +17,7 @@ vi.mock('../../context/ThemeContext', () => ({ useTheme: () => ({ theme: 'dark',
 vi.mock('../../components/BlockNoteEditor', () => ({ default: () => <textarea aria-label="Content" /> }));
 
 import AppLayout from './AppLayout';
+import { useReplaceCaptureBar } from './MobileBarsContext';
 
 let root;
 beforeEach(() => {
@@ -30,9 +32,12 @@ beforeEach(() => {
     ? { data: null, error: null, count: 3 }
     : { data: [{ id: 'n1', title: 'Reminder', body: 'Review notes', created_at: new Date().toISOString(), read_at: null }], error: null });
 });
+let viewport = null;
 afterEach(() => {
   cleanup();
   root.remove();
+  viewport?.restore();
+  viewport = null;
   vi.restoreAllMocks();
 });
 
@@ -110,25 +115,6 @@ describe('AppLayout', () => {
     await screen.findByRole('button', { name: /^Notifications/ });
   });
 
-  it('in the mobile drawer, Escape in the account menu closes only the menu', async () => {
-    stubMatchMedia((q) => q.includes('max-width: 768px'));
-    mountShell();
-    const menuButton = screen.getByRole('button', { name: 'Open menu' });
-    fireEvent.click(menuButton);
-    expect(menuButton).toHaveAttribute('aria-expanded', 'true');
-    const account = screen.getByRole('button', { name: /me@example.com/ });
-    fireEvent.click(account);
-    const item = screen.getByRole('menuitem', { name: 'Profile' });
-    item.focus();
-    fireEvent.keyDown(item, { key: 'Escape' });
-    expect(screen.queryByRole('menu')).toBeNull();
-    expect(menuButton).toHaveAttribute('aria-expanded', 'true');
-    expect(document.activeElement).toBe(account);
-    // A second Escape, now on the drawer itself, closes it.
-    fireEvent.keyDown(account, { key: 'Escape' });
-    expect(menuButton).toHaveAttribute('aria-expanded', 'false');
-  });
-
   it('? opens the shortcuts, but not while typing', async () => {
     mountShell();
     const notes = screen.getByRole('textbox', { name: 'Notes' });
@@ -159,5 +145,130 @@ describe('AppLayout', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
     expect(localStorage.getItem('pks-sidebar-collapsed')).toBe('false');
     await screen.findByRole('button', { name: /^Notifications/ });
+  });
+});
+
+describe('AppLayout (mobile)', () => {
+  beforeEach(() => {
+    stubMatchMedia((q) => q.includes('max-width: 768px'));
+  });
+
+  it('a tab root has the tab bar, the Search circle and the capture bar, and no sidebar, top bar or menu button', async () => {
+    mountShell('/');
+    expect(screen.getByRole('navigation', { name: 'Tabs' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Search or run a command' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Capture a thought…' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open menu' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Back to/ })).toBeNull();
+    await screen.findByRole('link', { name: 'Alerts, 3 unread' });
+  });
+
+  it('the capture bar opens quick capture', async () => {
+    mountShell('/objects');
+    fireEvent.click(screen.getByRole('button', { name: 'Capture a thought…' }));
+    expect(screen.getByRole('dialog', { name: 'Quick capture' })).toBeInTheDocument();
+    await screen.findByRole('link', { name: 'Alerts, 3 unread' });
+  });
+
+  it('/objects/abc has no tab bar, capture bar or shell back pill (the object page has its own top bar)', () => {
+    mountShell('/objects/abc');
+    expect(screen.queryByRole('navigation', { name: 'Tabs' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Capture a thought…' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Back to/ })).toBeNull();
+  });
+
+  it('/objects/new keeps the shell back pill to All objects', () => {
+    mountShell('/objects/new');
+    expect(screen.getByRole('link', { name: 'Back to All objects' })).toHaveAttribute('href', '/objects');
+  });
+
+  it('a library page pushed from You goes back to You', () => {
+    mountShell('/trash');
+    expect(screen.getByRole('link', { name: 'Back to You' })).toHaveAttribute('href', '/you');
+  });
+
+  it('hides both bars while the on-screen keyboard is open', async () => {
+    viewport = stubVisualViewport(812, 812);
+    mountShell('/');
+    expect(screen.getByRole('navigation', { name: 'Tabs' })).toBeInTheDocument();
+    act(() => viewport.resize(400));
+    expect(screen.queryByRole('navigation', { name: 'Tabs' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Capture a thought…' })).toBeNull();
+    act(() => viewport.resize(812));
+    expect(screen.getByRole('navigation', { name: 'Tabs' })).toBeInTheDocument();
+    await screen.findByRole('link', { name: 'Alerts, 3 unread' });
+  });
+
+  it('typing in quick capture (keyboard up) still returns focus to the capture bar when it closes', async () => {
+    viewport = stubVisualViewport(812, 812);
+    mountShell('/');
+    const bar = screen.getByRole('button', { name: 'Capture a thought…' });
+    bar.focus();
+    fireEvent.click(bar);
+    const dialog = screen.getByRole('dialog', { name: 'Quick capture' });
+    act(() => viewport.resize(400));
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Quick capture' })).toBeNull());
+    await waitFor(() => expect(bar).toHaveFocus());
+    await screen.findByRole('link', { name: 'Alerts, 3 unread' });
+  });
+
+  it('typing in the palette from the Search circle (keyboard up) returns focus to the circle', async () => {
+    viewport = stubVisualViewport(812, 812);
+    mountShell('/');
+    const search = screen.getByRole('button', { name: 'Search or run a command' });
+    search.focus();
+    fireEvent.click(search);
+    const dialog = screen.getByRole('dialog', { name: 'Command palette' });
+    act(() => viewport.resize(400));
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Command palette' })).toBeNull());
+    await waitFor(() => expect(search).toHaveFocus());
+    await screen.findByRole('link', { name: 'Alerts, 3 unread' });
+  });
+
+  it('starts with the bars hidden when the keyboard is already open', () => {
+    viewport = stubVisualViewport(400, 812);
+    mountShell('/');
+    expect(screen.queryByRole('navigation', { name: 'Tabs' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Capture a thought…' })).toBeNull();
+  });
+
+  // The page's bottom room (--mobile-nav-offset) follows these classes, not :has().
+  it('says on <html> which bars show: both on a tab root, none on a pushed page or under the keyboard', async () => {
+    const html = document.documentElement;
+    viewport = stubVisualViewport(812, 812);
+    const { unmount } = mountShell('/');
+    expect(html).toHaveClass('pks-tabbar', 'pks-capturebar');
+    act(() => viewport.resize(400));
+    expect(html).not.toHaveClass('pks-tabbar');
+    expect(html).not.toHaveClass('pks-capturebar');
+    act(() => viewport.resize(812));
+    expect(html).toHaveClass('pks-tabbar', 'pks-capturebar');
+    await screen.findByRole('link', { name: 'Alerts, 3 unread' });
+    unmount();
+    expect(html).not.toHaveClass('pks-tabbar');
+    mountShell('/settings');
+    expect(html).not.toHaveClass('pks-tabbar');
+    expect(html).not.toHaveClass('pks-capturebar');
+  });
+
+  it('a page bar that replaces the capture bar (M48 bulk select) keeps the tab bar', async () => {
+    function Selecting() {
+      useReplaceCaptureBar(true);
+      return <p>Selecting</p>;
+    }
+    renderWithClient(
+      <MemoryRouter initialEntries={['/objects']}>
+        <AppLayout><Selecting /></AppLayout>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('navigation', { name: 'Tabs' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Capture a thought…' })).toBeNull();
+    expect(document.documentElement).toHaveClass('pks-tabbar');
+    expect(document.documentElement).not.toHaveClass('pks-capturebar');
+    await screen.findByRole('link', { name: 'Alerts, 3 unread' });
   });
 });

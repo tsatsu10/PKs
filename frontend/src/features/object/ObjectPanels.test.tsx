@@ -107,6 +107,21 @@ describe('Connections', () => {
     }
   });
 
+  it('one side only (the phone sheet): links out keep the search and suggestion; backlinks have neither', () => {
+    const over = { suggested: [{ id: 's1', title: 'Hybrid search', type: 'note' }], search: <input aria-label="Search objects to link" /> };
+    const { unmount } = renderLinks({ ...over, side: 'out' });
+    expect(screen.getByRole('heading', { name: 'Links out · 0' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Backlinks/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Search objects to link' })).toBeInTheDocument();
+    expect(screen.getByText('Suggested link: “Hybrid search”')).toBeInTheDocument();
+    unmount();
+    renderLinks({ ...over, side: 'in' });
+    expect(screen.getByRole('heading', { name: 'Backlinks · 2' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Links out/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Suggested link/)).not.toBeInTheDocument();
+  });
+
   it('"+ Link to…" is a combobox of the search results, already linked ones left out', () => {
     const addLink = vi.fn();
     const setQuery = vi.fn();

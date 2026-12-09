@@ -52,17 +52,20 @@ export default function Templates() {
   const [baseline, setBaseline] = useState('');
   /** What to do once the user agrees to drop unsaved edits. */
   const [pendingAction, setPendingAction] = useState(null);
-  /** Set when a template is chosen on mobile: the detail sits below the whole list, so bring it to the user. */
+  /** Set when a template is chosen or created on mobile: the detail sits below the whole list, so bring it to the user. */
   const [focusRequest, setFocusRequest] = useState(null);
   const nameRef = useRef(null);
   const isMobile = useIsMobile();
 
   // Queued as a microtask so it runs after a closing dialog hands focus back to its trigger.
+  // The detail itself, not Name: focusing a field would raise the on-screen keyboard over it.
   useEffect(() => {
     if (!focusRequest) return;
     queueMicrotask(() => {
-      nameRef.current?.closest('.templates-detail')?.scrollIntoView?.({ block: 'start' });
-      nameRef.current?.focus();
+      const detail = nameRef.current?.closest('.templates-detail');
+      if (!detail) return;
+      detail.scrollIntoView?.({ block: 'start' });
+      detail.focus();
     });
   }, [focusRequest]);
 
@@ -85,6 +88,7 @@ export default function Templates() {
   function openNew() {
     startEditing('new', { name: '', description: '', schema: JSON.parse(JSON.stringify(defaultSchema)) });
     setError('');
+    if (isMobile) setFocusRequest({});
   }
 
   function openEdit(t) {
@@ -358,6 +362,7 @@ export default function Templates() {
             as="section"
             titleLevel={2}
             className="templates-detail"
+            tabIndex={-1}
             title={current?.name ?? 'New template'}
             actions={current && (
               <>
