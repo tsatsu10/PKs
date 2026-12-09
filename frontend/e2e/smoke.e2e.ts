@@ -107,6 +107,7 @@ test('move to trash, undo, then trash and restore', async ({ page }) => {
 
   await page.goto('/trash');
   const row = page.locator('.trash-item').filter({ hasText: title });
+  await expect(row).toContainText('Deletes in 30 days');
   await row.getByRole('button', { name: 'Restore' }).click();
   await expect(row).toHaveCount(0);
   await expect.poll(isDeleted, { timeout: SERVER_TIMEOUT_MS }).toBe(false);
