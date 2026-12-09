@@ -45,7 +45,7 @@ Phase 0c moves these jobs onto the server. The database becomes the only author 
 
 - **Migration rules** (roadmap): expand → migrate → contract across two releases. Every migration ships with pgTAP tests.
 - **Local database tests** run on a private PG18 cluster with a Supabase shim (`supabase/local-test/run.sh`), with no Docker. That cluster has **neither `pg_cron`, `pg_net` nor `pgmq`**. CI runs the real Supabase CLI stack, which has them.
-- **Storage files can't be deleted from SQL.** `delete_object_permanently` already returns the orphaned paths for the client to remove. An unattended purge needs a server function to do the deleting.
+- **Storage files can't be deleted from SQL.** `delete_object_permanently` already returns the orphaned files (`{id, filename, storage_key}`) for the client to remove. An unattended purge needs a server function to do the deleting.
 - **Supabase free tier:** the project pauses when idle, and scheduled jobs don't run while it is paused. Every job has to be safe to run late or catch up.
 - **The client can't read `usage_counters`** (RLS with no policies). Rate limits use the existing `consume_usage` RPC on the server.
 - **Exports happen entirely in the browser.** One object can be exported as md, html, docx, json or txt, or as pdf through the print dialog. Bulk export makes a ZIP of md or txt. The server cannot observe any of this. It can only be told about it.
@@ -73,6 +73,8 @@ Phase 0c moves these jobs onto the server. The database becomes the only author 
 | | How | Trade-off |
 |---|---|---|
 | **A. In release 1, a BEFORE INSERT trigger silently discards inserts made as `authenticated`; release 2 drops the policies (chosen)** | Old bundles get a success with no row written, so there are no errors and no duplicates. | Old bundles lose their export notifications until they update, which is acceptable. |
+
+**How the discard trigger tells the browser from the server.** It checks `current_user = 'authenticated'`, which is the database role running the INSERT. It must **not** use `auth.uid()`, `auth.role()` or the JWT claims. The server's own writers are SECURITY DEFINER functions that run inside the user's request, so the user's JWT claims are still set while they insert. Only `current_user` changes, to the function owner. A pgTAP case proves that a SECURITY DEFINER writer called by an authenticated user still gets its row in.
 | B. Keep client inserts for one release beside the server's | | Every event shows up twice for a release. |
 | C. Drop the policies in release 1 | | Old bundles hit RLS errors, which `logAudit` and `createNotification` swallow. That still breaks rule 1 in spirit. |
 
@@ -111,13 +113,17 @@ Partial indexes filtered on `is_deleted` are recreated with `WHERE deleted_at IS
   - It writes an `object_purged` audit row. The actor is NULL, meaning the system.
   - It deletes the object.
 - It returns the count. It catches up in batches, so a paused project is fine.
-- `pg_cron` runs it daily at 03:00 UTC.
+- `pg_cron` runs it daily at 03:00 UTC. Part 1 adds `pg_cron` and this schedule only. Web calls (`pg_net`), Vault and the worker arrive in part 3.
+- The payload of the `object_purged` row includes the title, because the object no longer exists afterwards.
+- **No purge can happen until 30 days after part 1 reaches prod**, because everything already in Trash gets `deleted_at = now()`. Until the worker exists (part 3), purged objects' files simply wait in `storage_deletions`. That is harmless and cleared on the worker's first run.
 
 **Storage path.** The path enqueued for an orphan is `storage_key`, or, when that is NULL, the client's fallback from `getStoragePath` in `frontend/src/lib/storage`: `user_id || '/' || file_id || '/' || filename`. Any `/` or `\` in the filename becomes `_`, and a missing filename becomes `file`. A SQL helper mirrors this exactly, with a pgTAP case for the NULL key.
 
 **`delete_object_permanently`** also enqueues its orphans into `storage_deletions`. It keeps returning `{id, filename, storage_key}` as it does today, so old bundles still delete the files right away. Deleting an object that is already gone from Storage is harmless.
 
-**`empty_trash()`** is a new RPC for the caller's own objects. It is a loop of the same per-object work, with one audit row per object, and returns the count.
+**`empty_trash()`** is a new RPC for the caller's own objects. It is a loop of the same per-object work, with one audit row per object. It returns the count and the orphaned files, in the same `{id, filename, storage_key}` shape as `delete_object_permanently`.
+
+**Who deletes the files.** For "Delete forever" and Empty trash, the client keeps deleting the returned orphans from Storage itself, as `deleteForever.js` does today, so files go immediately. The queued `storage_deletions` rows are the backstop: the worker removes whatever is left, and a file that is already gone counts as done. Unattended purges rely on the worker alone.
 
 **Trash page.**
 - Each row shows "Deletes in N days", from `deleted_at`.
@@ -155,7 +161,11 @@ Webhooks never send one user's activity to another user's endpoints. `record_exp
 
 Rules for these writers:
 - **Bulk actions** write one row per object. Row-level triggers do this on their own.
-- **Cascades:** when a link, tag or domain row is deleted because its object is being deleted, there is no `*_remove` row. The trigger checks whether the parent object still exists.
+- **Cascades:** when a link, tag or domain row is deleted because an object is being deleted, there is no `*_remove` row. The trigger checks whether the parent object still exists. For a link it checks **both** ends: if either `from_object_id` or `to_object_id` is gone, no row is written.
+- **Accepted noise** (*my call*, owner agreed 2026-12-09):
+  - Creating an object with tags writes `object_create` plus one `tag_add` or `domain_add` per tag or domain, because the client adds them in separate requests.
+  - Deleting a tag or domain in Settings writes one `*_remove` per object that had it.
+  - Folding these together would need a time-window rule, which isn't worth it.
 - **Content edits** are not audited. The versions table already covers them, and today's client doesn't log `object_update` either.
 - **Payloads** stay small. Keep the current `sanitizePayload` limits (20 keys, strings up to 500 characters) as a SQL helper.
 
@@ -220,7 +230,7 @@ This is still the client's claim, but the server writes and validates it. The cl
 | `integration_id` | FK, `ON DELETE CASCADE` |
 | `event` | |
 | `payload jsonb` | |
-| `status` | `pending` / `delivering` / `delivered` / `failed` |
+| `status` | `pending` / `delivering` / `delivered` / `failed` / `cancelled` |
 | `attempts int` | |
 | `next_attempt_at` | |
 | `claimed_at` | |
@@ -245,13 +255,27 @@ This is still the client's claim, but the server writes and validates it. The cl
   - `prompt_run.completed`: `{objectId, objectTitle, promptTemplateId}`
   - `export.completed`: `{objectId, title, format}` for one object, or `{count, format, objectIds?}` for a bundle (new)
 
-**`prompt_runs` becomes server-only** (part 2). `run-prompt` inserts its run row with the service-role client, and the `authenticated` INSERT policy on `prompt_runs` is dropped. No client inserts runs; that stopped in −1B. Otherwise any signed-in user could insert a fake `completed` row over REST and trigger audit rows and webhooks. `run-prompt` still checks the caller's read access to the object before inserting, as it does today.
+**`prompt_runs` becomes server-only** (part 2). `run-prompt` inserts its run row with the service-role client, and the `authenticated` INSERT policy on `prompt_runs` is dropped. No client inserts runs; that stopped in −1B. Otherwise any signed-in user could insert a fake `completed` row over REST and trigger audit rows and webhooks.
+
+Today the dropped policy also checks two things, and `run-prompt` must now check both itself before the service-role insert:
+- **Read access to the object.** This is already covered: `run-prompt` loads the object with the user's client (RLS), and gets a 404 without access.
+- **Template ownership.** When `promptTemplateId` is given, it must be a `prompt_templates` row with `user_id` equal to the caller. If not, the run is recorded with `prompt_template_id = NULL`, which matches today's fallback for a bad template id.
+
+`user_id` on the inserted row is set to the verified caller's id, never taken from the request.
 
 **Worker.**
 - A new edge function `worker` with two tasks, `webhooks` and `storage`.
-- It accepts only requests that carry `x-pks-worker-secret`, matching a Vault secret. Everything else gets a 401.
+- **Authentication.**
+  - The worker is deployed with `verify_jwt = false` (`[functions.worker]` in `supabase/config.toml`). Otherwise the Supabase gateway rejects the scheduled call, which carries no user JWT, before it reaches the function.
+  - It accepts only requests whose `x-pks-worker-secret` header matches its `PKS_WORKER_SECRET` environment setting, compared in constant time. Everything else gets a 401.
+  - A function can't read Vault, so the same value is stored twice: as the function secret (`supabase secrets set`) and as the Vault secret `pks_worker_secret`, which the cron SQL reads to build the request.
 - **`webhooks` task:**
   - Claim up to 50 due rows through `claim_webhook_deliveries(p_limit)`. That RPC is service role only and uses `FOR UPDATE SKIP LOCKED`; it sets `status = 'delivering'`, `claimed_at = now()` and `attempts + 1`, and reclaims rows stuck in `delivering` for more than 5 minutes.
+  - **Read the integration's current settings when sending**, not the ones in force when the event was queued: `enabled`, `config.url` and `webhook_secret`.
+    - If the integration is disabled, the row becomes `cancelled` and is not sent.
+    - If it no longer subscribes to the event (its `config.events` changed), the row is also `cancelled`. `ping` is exempt.
+    - Deleting the integration removes its rows (FK cascade).
+    - So turning a webhook off stops its retries within a minute.
   - Send each row with the existing `lib.ts` code (URL allow-list, public-IP check, v1 signature plus legacy signature, 10-second timeout, no redirects).
   - Report each result through `finish_webhook_delivery(p_id, p_status, p_error)`.
 - **Retry schedule.** A 2xx response means delivered. Any other result is retried after 1 minute, 5 minutes, 30 minutes, 2 hours and 12 hours.
@@ -259,8 +283,13 @@ This is still the client's claim, but the server writes and validates it. The cl
 - **`storage` task:** delete up to 100 `storage_deletions` rows through the Storage API (service role). A row is removed on success or on "not found"; otherwise `attempts` goes up. A row with 10 or more attempts is left for manual inspection.
 
 **Schedules** (migration, Supabase only):
-- `pg_cron` every minute: `send_due_reminders()`, then a `pg_net` POST to `worker?task=webhooks`
-- daily: `purge_trash()`, then delivery retention, then `worker?task=storage`
+
+| Added in | When | What runs |
+|---|---|---|
+| part 1 | daily | `purge_trash()` |
+| part 2 | every minute | `send_due_reminders()` (pure SQL, no web call) |
+| part 3 | every minute | a `pg_net` POST to `worker?task=webhooks`, **only if** a `webhook_deliveries` row is due. That means `pending` with `next_attempt_at <= now()`, or `delivering` with a stale claim. An idle minute costs no function call. |
+| part 3 | daily | delivery retention, then a POST to `worker?task=storage`, only if `storage_deletions` has rows |
 
 The worker URL and secret come from Vault. Their names are `pks_worker_url` and `pks_worker_secret`, and both are set by hand at rollout.
 
@@ -278,7 +307,7 @@ The worker URL and secret come from Vault. Their names are `pks_worker_url` and 
 
 ### 6. Slugs
 
-A BEFORE INSERT OR UPDATE OF title trigger on `knowledge_objects`:
+A BEFORE INSERT OR UPDATE OF title, slug trigger on `knowledge_objects`. It also fires on `slug`, so a client can't set a slug by sending one without a title. The trigger:
 - It sets `NEW.slug := pks_slugify(NEW.title) || '-' || left(NEW.id::text, 8)`, or `'untitled-' || left(id, 8)` when the title slugifies to nothing.
 - Whatever slug the client sent is ignored. Old bundles still send one, and it gets overwritten.
 - `pks_slugify` mirrors `frontend/src/lib/slugify.js` exactly. Its test cases come from `frontend/src/lib/objectForm.test.js` (`slugForTitle`). The rules:
@@ -292,7 +321,7 @@ A BEFORE INSERT OR UPDATE OF title trigger on `knowledge_objects`:
 
 **The title-change rule changes.** The slug follows the title whoever renames the object. Today the shared guard keeps the owner's slug for non-owners; that branch goes, because slugs aren't user-facing. *My call.*
 
-**Backfill.** Rows with a NULL or empty slug get one. Existing slugs are left alone.
+**Backfill.** Rows with a NULL or empty slug get one. Other existing slugs are not rewritten by the migration. They do get rewritten in the new format the next time a save includes the title, which the save queue's patches usually do. That covers the New object page's old timestamp-style slugs too. It is harmless, because nothing links by slug.
 
 **Client.** Stop computing or sending `slug`. Remove `slugify` use from `ObjectNew` and `slugForTitle` from the save queue. `slugify.js` is deleted if nothing else uses it.
 
@@ -315,16 +344,27 @@ A BEFORE INSERT OR UPDATE OF title trigger on `knowledge_objects`:
 | Release | Contains |
 |---|---|
 | **R1, expand** (parts 1–3 below, merged in order; each is its own PR) | New columns and tables. Sync trigger. Server writers. Discard triggers on client inserts into `audit_logs` and `notifications`. `webhook-deliver` made a no-op. Worker and schedules. New client. |
-| **R2, contract** (at least 7 days after the last R1 part reaches prod, and after the UpdatePrompt has had a chance to reach open tabs) | Drop `is_deleted` and the sync trigger. Drop the client INSERT policies and the discard triggers. Narrow the notifications policy to SELECT plus UPDATE of `read_at` only. Delete the `webhook-deliver` function. |
+| **R2, contract** (at least 7 days after the last R1 part reaches prod, and after the UpdatePrompt has had a chance to reach open tabs) | Drop `is_deleted` and the sync trigger. Drop the client INSERT policies and the discard triggers. Delete the `webhook-deliver` function. Limit notifications to reading and marking read, using **column privileges**, because RLS can't restrict columns: replace the "manage own" policy with SELECT and UPDATE policies scoped to the owner, then `REVOKE INSERT, UPDATE, DELETE ON notifications FROM authenticated` and `GRANT UPDATE (read_at) ON notifications TO authenticated`. |
 
 `min_client_version` is not needed: every R1 change is backward compatible, by design.
 
+**Deploy order for every part.** No CI job deploys migrations or edge functions; they are pushed by hand. Vercel deploys the frontend as soon as a PR merges to main. So each part ships in this order:
+1. CI green on the PR.
+2. Back up prod with the PowerShell `pg_dump` recipe.
+3. Push the part's migrations to prod.
+4. Deploy its edge functions and set any secrets.
+5. Merge.
+
+The migrations are backward compatible, so the old frontend runs fine against the new schema in between. The reverse is not true: the new frontend reads `deleted_at`, `actor_id` and so on.
+
 ## Suggested parts (one PR each)
 
-1. **Trash.** `deleted_at` plus the sync trigger, reader rewrite, `storage_deletions`, `purge_trash`, `empty_trash`, the worker's `storage` task, the daily schedule, and the Trash page.
-2. **Records.** `actor_id`, the audit triggers, the notification types, reminders, `record_export`, the slug trigger, the discard triggers, `prompt_runs` server-only, client audit and notification call-site removal plus the guard test (without the webhook clause), and Realtime in the bell.
-3. **Webhooks.** `webhook_deliveries`, enqueue, the worker's `webhooks` task, the claim and finish RPCs, the every-minute schedule, `webhook-deliver` made a no-op, the delivery log, and Send test.
+1. **Trash.** `deleted_at` plus the sync trigger, reader rewrite, `storage_deletions`, `purge_trash`, `empty_trash`, `pg_cron` and the daily purge schedule, and the Trash page. No `pg_net`, Vault or worker.
+2. **Records.** `actor_id`, the audit triggers, the notification types, reminders and their every-minute schedule, `record_export`, the slug trigger, the discard triggers, `prompt_runs` server-only, client audit and notification call-site removal plus the guard test (without the webhook clause), and Realtime in the bell.
+3. **Webhooks and the worker.** `pg_net`, the Vault secrets, the `worker` function (`verify_jwt = false`, both tasks), `webhook_deliveries`, enqueue, the claim and finish RPCs, the conditional schedules, `webhook-deliver` made a no-op, the delivery log, and Send test.
 4. **Contract (R2).**
+
+**CSS budget.** The limit is 142,000 bytes in `frontend/css-budget.json`, and main is at 141,875, so there are 125 bytes of headroom. Each part's new styles (Trash countdown and Empty trash in part 1; new notification rows in part 2; the delivery log and Send test in part 3) must **net out within that part**, by reusing existing primitives (`Card`, `ui-table`, `Badge`, `Page` header actions) and cutting styles they replace. Raising the limit needs the owner's approval for that part; the plan doesn't assume one.
 
 Parts 2 and 3 both touch the object INSERT trigger; part 3 adds the enqueue call to it.
 
@@ -339,7 +379,9 @@ Parts 2 and 3 both touch the object INSERT trigger; part 3 adds the enqueue call
   - reminder idempotency, the reset on change and the 7-day window
   - `record_export` validation and rate limit
   - enqueue matching and URL dedupe
-  - claim concurrency (two claims return disjoint sets) and stale-claim reclaim
+  - claims: a claimed row isn't returned by a second claim, stale claims are reclaimed, and disabled or unsubscribed integrations become `cancelled`. True concurrency can't be shown in a single pgTAP session; use `dblink` for a second connection if it's available in both local and CI, otherwise rely on the sequential test plus `SKIP LOCKED` in review.
+  - the discard trigger lets a SECURITY DEFINER writer through when called as `authenticated`
+  - `run-prompt` (Deno test): a template owned by someone else is recorded as `prompt_template_id = NULL`
   - the retry schedule and give-up notification
   - the slug trigger against the cases in `objectForm.test.js`
   - the discard triggers
@@ -363,8 +405,14 @@ Parts 2 and 3 both touch the object INSERT trigger; part 3 adds the enqueue call
 
 ## Rollout notes
 
-- Before the first R1 part, enable `pg_cron` and `pg_net` on the project (a migration does this) and create the Vault secrets `pks_worker_url` and `pks_worker_secret`. Deploy the `worker` function with the same secret.
-- Production migrations follow the existing PowerShell `pg_dump` backup recipe (memory: Phase 0a1 rollout).
+- Part 1: a migration enables `pg_cron`.
+- Part 3, before its migrations are pushed:
+  - Generate one random secret.
+  - Run `supabase secrets set PKS_WORKER_SECRET=…`.
+  - Create the Vault secrets `pks_worker_url` (the worker's URL) and `pks_worker_secret` (the same value).
+  - Deploy `worker`.
+  - A migration then enables `pg_net` and adds the schedules.
+- Every part follows the deploy order under Releases. Production migrations follow the existing PowerShell `pg_dump` backup recipe (memory: Phase 0a1 rollout).
 - Record decision 7 as decided (30 days, 2026-12-09) in the roadmap's decisions table.
 
 ## Left to the builder
