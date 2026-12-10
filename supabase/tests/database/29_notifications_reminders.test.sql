@@ -23,7 +23,7 @@ SELECT is(public.send_due_reminders(), 1, 'a due reminder is sent');
 SELECT is((SELECT count(*)::int FROM public.notifications
   WHERE type = 'reminder_due' AND user_id = tests.uid('alice')
     AND related_id = '00000000-0000-0000-0000-000000002901'), 1, 'one reminder_due notification, linked to the object');
-SELECT is((SELECT body FROM public.notifications WHERE type = 'reminder_due'), E'\u201cDue one\u201d', 'body quotes the title');
+SELECT is((SELECT body FROM public.notifications WHERE type = 'reminder_due' AND related_id = '00000000-0000-0000-0000-000000002901'), E'\u201cDue one\u201d', 'body quotes the title');
 SELECT is(public.send_due_reminders(), 0, 'a second call sends nothing (idempotent)');
 SELECT is((SELECT (ko.revision, ko.updated_at) = (b.revision, b.updated_at) FROM public.knowledge_objects ko, before_stamp b
   WHERE ko.id = '00000000-0000-0000-0000-000000002901'), true, 'stamping is not an edit');

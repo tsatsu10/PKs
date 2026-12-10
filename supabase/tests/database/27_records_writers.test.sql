@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(17);
+SELECT plan(19);
 
 SELECT tests.create_user('alice');
 
@@ -52,6 +52,10 @@ SELECT lives_ok($$
   SELECT public.pks_audit_row('00000000-0000-0000-0000-00000000dead', NULL, 'a', 'knowledge_object', NULL, '{}');
   SELECT public.pks_notify('00000000-0000-0000-0000-00000000dead', 'a', 't', NULL, NULL);
 $$, 'writers skip missing users without error');
+SELECT is((SELECT count(*)::int FROM public.audit_logs WHERE user_id = '00000000-0000-0000-0000-00000000dead'), 0,
+  'no audit row for a missing user');
+SELECT is((SELECT count(*)::int FROM public.notifications WHERE user_id = '00000000-0000-0000-0000-00000000dead'), 0,
+  'no notification for a missing user');
 
 SELECT * FROM finish();
 ROLLBACK;

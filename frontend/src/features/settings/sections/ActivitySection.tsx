@@ -41,14 +41,17 @@ const daysBefore = (key: string, days: number) => new Date(Date.parse(`${key}T00
 
 const payloadOf = (entry: AuditRow) => (entry.payload && typeof entry.payload === 'object' ? (entry.payload as AuditPayload) : {});
 
+const quoteCut = (v: unknown) => {
+  const t = String(v);
+  return `“${t.length > 60 ? `${t.slice(0, 60)}…` : t}”`;
+};
+
 function quotedTitle(entry: AuditRow): string | null {
   const title = payloadOf(entry).title;
-  if (!title) return null;
-  const t = String(title);
-  return `“${t.length > 60 ? `${t.slice(0, 60)}…` : t}”`;
+  return title ? quoteCut(title) : null;
 }
 
-const quote = (v: unknown, fallback: string) => (v ? `“${String(v)}”` : fallback);
+const quote = (v: unknown, fallback: string) => (v ? quoteCut(v) : fallback);
 
 /** The part after "You": "created “Alpha”", "exported 3 objects as json". */
 function sentence(entry: AuditRow): string {

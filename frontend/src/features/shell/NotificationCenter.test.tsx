@@ -37,7 +37,7 @@ afterEach(() => cleanup());
 
 const mount = () => renderWithClient(<MemoryRouter><NotificationCenter /></MemoryRouter>);
 const openPanel = async () => {
-  fireEvent.click(await screen.findByRole('button', { name: /^Notifications, 3 unread/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Notifications, \d+ unread/ }));
   return screen.getByRole('dialog', { name: 'Notifications' });
 };
 
@@ -83,7 +83,7 @@ describe('NotificationCenter', () => {
       { id: 'n3', type: 'reminder_due', title: 'Reminder: Call Sam', related_type: 'knowledge_object', related_id: 'o9', ...unread },
       { id: 'n4', type: 'export_completed', title: 'Export ready', related_type: null, related_id: null, ...unread },
     ];
-    sb.current!.respond = (call: Call) => (isCount(call) ? { data: null, error: null, count: 3 } : { data: NEW_ROWS, error: null });
+    sb.current!.respond = (call: Call) => (isCount(call) ? { data: null, error: null, count: 2 } : { data: NEW_ROWS, error: null });
     mount();
     const panel = await openPanel();
     expect(await within(panel).findByRole('link', { name: /Reminder: Call Sam/ })).toHaveAttribute('href', '/objects/o9');

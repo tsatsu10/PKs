@@ -53,7 +53,10 @@ export function useObjectExport({ object, userId, objectDomains, objectTags, out
         downloadBlob(new Blob([buildObjectExportJson(ctx, inc)], { type: 'application/json;charset=utf-8' }), suggestedFilename);
       } else if (fmt === 'docx') {
         const blob = await buildObjectExportDocxBlob(ctx, inc);
-        if (blob) downloadBlob(blob, suggestedFilename);
+        if (blob) {
+          downloadBlob(blob, suggestedFilename);
+          void recordExport([object.id], fmt);
+        }
       } else if (!printHtml(buildObjectExportHtml(ctx, inc, markdownToHtml))) {
         throw new Error('Your browser blocked the print window. Allow pop-ups for this site, then try again.');
       }
@@ -62,7 +65,7 @@ export function useObjectExport({ object, userId, objectDomains, objectTags, out
       if (fmt !== 'pdf') {
         deliverWebhookEvent('export.completed', { objectId: object.id, title: object.title, format: fmt });
       }
-      void recordExport([object.id], fmt);
+      if (fmt !== 'docx') void recordExport([object.id], fmt); // docx records inside its blob guard
       addToast('success', fmt === 'pdf' ? 'Print dialog opened: choose "Save as PDF"' : `Export downloaded as ${formatLabel}`);
       setShow(false);
     } catch (err) {

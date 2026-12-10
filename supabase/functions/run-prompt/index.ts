@@ -347,7 +347,10 @@ Deno.serve(async (req) => {
       const templateId = await ownedTemplateId(input.promptTemplateId, async (id) => {
         const { data, error } = await admin.from("prompt_templates").select("id")
           .eq("id", id).eq("user_id", user.id).maybeSingle();
-        if (error) throw error;
+        if (error) {
+          console.error("Template ownership lookup failed", error.message);
+          throw error;
+        }
         return !!data;
       });
       let { data: runRow, error: runErr } = await insertRun(templateId);

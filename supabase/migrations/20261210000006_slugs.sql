@@ -88,3 +88,5 @@ $$;
 SELECT set_config('pks.backfill', 'on', true);
 UPDATE public.knowledge_objects SET slug = NULL WHERE slug IS NULL OR slug = '';
 SELECT set_config('pks.backfill', 'off', true);
+
+REVOKE EXECUTE ON FUNCTION public.pks_slugify(text) FROM PUBLIC, anon, authenticated;

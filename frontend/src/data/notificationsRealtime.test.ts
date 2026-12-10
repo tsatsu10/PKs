@@ -41,10 +41,11 @@ describe('subscribeToNotifications', () => {
     expect(h.db.removeChannel).toHaveBeenCalledWith(api);
   });
 
-  it('ignores CHANNEL_ERROR and TIMED_OUT statuses', () => {
+  it('subscribes without a status callback, so channel errors cannot throw into the app', () => {
     subscribeToNotifications('u1', vi.fn());
-    const ch = h.channels[0];
-    expect(() => { ch.statusCb?.('CHANNEL_ERROR'); ch.statusCb?.('TIMED_OUT'); }).not.toThrow();
+    const api = h.db.channel.mock.results[0].value;
+    expect(api.subscribe).toHaveBeenCalledTimes(1);
+    expect(api.subscribe.mock.calls[0]).toHaveLength(0);
   });
 
   it('uses a fresh channel name per subscription so a re-mount never reuses a closing channel', () => {
