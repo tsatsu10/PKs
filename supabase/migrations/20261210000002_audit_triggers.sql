@@ -29,21 +29,31 @@ RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
 AS $function$
 DECLARE
   r public.link_edges;
-  v_from public.knowledge_objects;
+  v_from_id uuid;
+  v_from_user uuid;
+  v_from_title text;
   v_to_title text;
+  v_to_user uuid;
   v_to_exists boolean;
 BEGIN
   r := CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
-  SELECT * INTO v_from FROM public.knowledge_objects WHERE id = r.from_object_id;
-  SELECT title, true INTO v_to_title, v_to_exists FROM public.knowledge_objects WHERE id = r.to_object_id;
+  SELECT id, user_id, title INTO v_from_id, v_from_user, v_from_title
+    FROM public.knowledge_objects WHERE id = r.from_object_id;
+  SELECT title, user_id, true INTO v_to_title, v_to_user, v_to_exists
+    FROM public.knowledge_objects WHERE id = r.to_object_id;
   -- Cascade from an object delete: either end is gone.
-  IF v_from.id IS NULL OR v_to_exists IS NOT TRUE THEN
+  IF v_from_id IS NULL OR v_to_exists IS NOT TRUE THEN
     RETURN NULL;
   END IF;
-  PERFORM public.pks_audit(v_from.user_id,
+  -- An editor may link to their own private object; never leak its title to
+  -- the from-object's owner (the renderer falls back to "another object").
+  IF v_to_user IS DISTINCT FROM v_from_user THEN
+    v_to_title := NULL;
+  END IF;
+  PERFORM public.pks_audit(v_from_user,
     CASE WHEN TG_OP = 'DELETE' THEN 'link_remove' ELSE 'link_add' END,
     r.from_object_id,
-    jsonb_build_object('title', v_from.title, 'to_object_id', r.to_object_id,
+    jsonb_build_object('title', v_from_title, 'to_object_id', r.to_object_id,
                        'to_title', v_to_title, 'relationship_type', r.relationship_type));
   RETURN NULL;
 END;
@@ -54,18 +64,21 @@ RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
 AS $function$
 DECLARE
   r public.knowledge_object_tags;
-  v_obj public.knowledge_objects;
+  v_obj_id uuid;
+  v_obj_user uuid;
+  v_obj_title text;
   v_name text;
 BEGIN
   r := CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
-  SELECT * INTO v_obj FROM public.knowledge_objects WHERE id = r.knowledge_object_id;
-  IF v_obj.id IS NULL THEN
+  SELECT id, user_id, title INTO v_obj_id, v_obj_user, v_obj_title
+    FROM public.knowledge_objects WHERE id = r.knowledge_object_id;
+  IF v_obj_id IS NULL THEN
     RETURN NULL;
   END IF;
   SELECT name INTO v_name FROM public.tags WHERE id = r.tag_id;
-  PERFORM public.pks_audit(v_obj.user_id,
+  PERFORM public.pks_audit(v_obj_user,
     CASE WHEN TG_OP = 'DELETE' THEN 'tag_remove' ELSE 'tag_add' END,
-    v_obj.id, jsonb_build_object('title', v_obj.title, 'tag_id', r.tag_id, 'name', v_name));
+    v_obj_id, jsonb_build_object('title', v_obj_title, 'tag_id', r.tag_id, 'name', v_name));
   RETURN NULL;
 END;
 $function$;
@@ -75,18 +88,21 @@ RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
 AS $function$
 DECLARE
   r public.knowledge_object_domains;
-  v_obj public.knowledge_objects;
+  v_obj_id uuid;
+  v_obj_user uuid;
+  v_obj_title text;
   v_name text;
 BEGIN
   r := CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
-  SELECT * INTO v_obj FROM public.knowledge_objects WHERE id = r.knowledge_object_id;
-  IF v_obj.id IS NULL THEN
+  SELECT id, user_id, title INTO v_obj_id, v_obj_user, v_obj_title
+    FROM public.knowledge_objects WHERE id = r.knowledge_object_id;
+  IF v_obj_id IS NULL THEN
     RETURN NULL;
   END IF;
   SELECT name INTO v_name FROM public.domains WHERE id = r.domain_id;
-  PERFORM public.pks_audit(v_obj.user_id,
+  PERFORM public.pks_audit(v_obj_user,
     CASE WHEN TG_OP = 'DELETE' THEN 'domain_remove' ELSE 'domain_add' END,
-    v_obj.id, jsonb_build_object('title', v_obj.title, 'domain_id', r.domain_id, 'name', v_name));
+    v_obj_id, jsonb_build_object('title', v_obj_title, 'domain_id', r.domain_id, 'name', v_name));
   RETURN NULL;
 END;
 $function$;

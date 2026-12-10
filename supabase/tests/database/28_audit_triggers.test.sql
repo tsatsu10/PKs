@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(22);
+SELECT plan(24);
 
 SELECT tests.create_user('alice');
 SELECT tests.create_user('bob');
@@ -46,7 +46,6 @@ UPDATE public.knowledge_objects SET is_deleted = true WHERE id = '00000000-0000-
 SELECT is((SELECT count(*)::int FROM public.audit_logs WHERE action = 'object_delete'), 4, 'old-bundle is_deleted writes 1 more object_delete');
 
 -- content edits
-DELETE FROM public.audit_logs WHERE FALSE;
 SELECT is((SELECT count(*)::int FROM public.audit_logs), 8, 'audit rows so far: 1 create, 4 deletes, 3 restores');
 UPDATE public.knowledge_objects SET content = 'edited', title = 'T1 renamed' WHERE id = '00000000-0000-0000-0000-000000000001';
 SELECT is((SELECT count(*)::int FROM public.audit_logs), 8, 'content/title edit writes no audit row');
@@ -81,6 +80,21 @@ SELECT is((SELECT count(*)::int FROM public.audit_logs WHERE action = 'tag_add'
   AND user_id = tests.uid('alice') AND actor_id = tests.uid('bob') AND payload->>'name' = 'tagB'), 1,
   'editor tag: row belongs to owner, actor is the editor');
 
+-- editor links the owner's shared object to the editor's own private object:
+-- the owner's audit row must not carry the editor's private title
+RESET ROLE;
+INSERT INTO public.knowledge_objects (id, user_id, title) VALUES
+  ('00000000-0000-0000-0000-00000000000b', tests.uid('bob'), 'Bob private secret');
+SELECT tests.act_as('bob');
+SELECT lives_ok($$INSERT INTO public.link_edges (id, from_object_id, to_object_id, relationship_type) VALUES
+  ('00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-00000000000b', 'references')$$,
+  'editor can link from the shared object to their own object');
+SELECT tests.act_as('alice');
+SELECT is((SELECT count(*)::int FROM public.audit_logs WHERE action = 'link_add' AND user_id = tests.uid('alice')
+  AND entity_id = '00000000-0000-0000-0000-000000000005'
+  AND payload->>'to_object_id' = '00000000-0000-0000-0000-00000000000b' AND payload->>'to_title' IS NULL), 1,
+  'link_add to an editor-private object hides the title from the owner');
+
 -- cascade skip on permanent delete
 INSERT INTO public.knowledge_object_tags VALUES ('00000000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-0000000000a3');
 INSERT INTO public.knowledge_object_domains VALUES ('00000000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-0000000000d1');
@@ -100,7 +114,6 @@ SELECT is((SELECT count(*)::int FROM public.audit_logs WHERE action IN ('tag_rem
 INSERT INTO public.knowledge_object_tags VALUES
   ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a3'),
   ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-0000000000a3');
-DELETE FROM public.audit_logs WHERE FALSE;
 SELECT is((SELECT count(*)::int FROM public.audit_logs WHERE action = 'tag_add' AND payload->>'name' = 'tagC'), 3, 'tagC added three times');
 DELETE FROM public.tags WHERE id = '00000000-0000-0000-0000-0000000000a3';
 SELECT is((SELECT count(*)::int FROM public.audit_logs WHERE action = 'tag_remove' AND payload ? 'name'
