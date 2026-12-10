@@ -63,7 +63,7 @@ import { disposeAllSaveQueues } from './save/saveQueue';
 
 const OBJ = {
   id: 'o1', user_id: 'owner', type: 'note', title: 'First', content: 'body', content_json: null, summary: 'S', key_points: [],
-  is_deleted: false, revision: 3, current_version: 2, status: 'active', source: null, cover_url: null, due_at: null, remind_at: null,
+  deleted_at: null, revision: 3, current_version: 2, status: 'active', source: null, cover_url: null, due_at: null, remind_at: null,
   updated_at: '2026-11-01T00:00:00Z', created_at: '2026-11-01T00:00:00Z', is_pinned: false,
 };
 const OBJ2 = { ...OBJ, id: 'o2', title: 'Second' };
@@ -283,8 +283,8 @@ describe('ObjectPage', { timeout: 15_000 }, () => {
   it('a save that hits a newer revision shows the conflict bar', async () => {
     override = (call) => {
       if (call.table === 'knowledge_objects' && has(call, 'update')) return { data: [], error: null };
-      if (call.table === 'knowledge_objects' && call.ops.some(([m, a]) => m === 'select' && a[0] === 'revision, user_id, is_deleted')) {
-        return { data: { revision: 9, user_id: 'owner', is_deleted: false }, error: null };
+      if (call.table === 'knowledge_objects' && call.ops.some(([m, a]) => m === 'select' && a[0] === 'revision, user_id, deleted_at')) {
+        return { data: { revision: 9, user_id: 'owner', deleted_at: null }, error: null };
       }
       return undefined;
     };

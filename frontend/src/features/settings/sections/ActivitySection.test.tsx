@@ -106,4 +106,27 @@ describe('ActivitySection', () => {
       expect(auditCalls().some((c) => c.ops.some(([m, a]) => m === 'eq' && a[0] === 'action' && a[1] === 'object_delete'))).toBe(true);
     });
   });
+
+  it('words permanent deletes, and purges (done by the system, so no "You")', async () => {
+    sb.current!.respond = (call) => ({
+      data: call.table === 'audit_logs' ? [
+        { id: '6', action: 'object_purged', entity_type: 'knowledge_object', entity_id: 'o-p', payload: { title: 'Old' }, created_at: '2026-12-08T02:00:00Z' },
+        { id: '7', action: 'object_purged', entity_type: 'knowledge_object', entity_id: 'o-q', payload: {}, created_at: '2026-12-08T01:30:00Z' },
+        { id: '5', action: 'object_delete_permanent', entity_type: 'knowledge_object', entity_id: 'o-d', payload: { title: 'Gone' }, created_at: '2026-12-08T01:00:00Z' },
+      ] : [],
+      error: null,
+    });
+    renderSection();
+    const today = await screen.findByRole('region', { name: 'Today' });
+    const rows = within(today).getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent('“Old” was deleted after 30 days in Trash');
+    expect(rows[0]).not.toHaveTextContent('You');
+    expect(rows[1]).toHaveTextContent('An object was deleted after 30 days in Trash');
+    expect(rows[2]).toHaveTextContent('You deleted “Gone” forever');
+    // The objects are gone, so there is nothing to open.
+    expect(within(today).queryByRole('link')).not.toBeInTheDocument();
+    const filter = screen.getByRole('combobox', { name: 'Action' });
+    expect(within(filter).getByRole('option', { name: 'Deleted forever' })).toHaveValue('object_delete_permanent');
+    expect(within(filter).getByRole('option', { name: 'Deleted after 30 days in Trash' })).toHaveValue('object_purged');
+  });
 });

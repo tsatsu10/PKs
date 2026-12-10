@@ -64,7 +64,7 @@ class Queue extends QueueCore implements SaveQueue {
   async keepMine(): Promise<void> {
     await this.rpcSnapshot(null, KEEP_MINE_REASON);
     const check = await fetchSaveCheck(this.objectId, this.userId);
-    if (!check.row || check.row.is_deleted) { this.block(DELETED_MESSAGE); return; }
+    if (!check.row || check.row.deleted_at != null) { this.block(DELETED_MESSAGE); return; }
     this.base = check.row.revision;
     this.setState('pending');
     await this.flush();

@@ -46,8 +46,8 @@ let objectOwner = 'owner';
 let myShare: unknown = null;
 function respond(call: Call) {
   if (conflict && call.table === 'knowledge_objects' && has(call, 'update')) return { data: [], error: null };
-  if (conflict && call.table === 'knowledge_objects' && call.ops.some(([m, a]) => m === 'select' && a[0] === 'revision, user_id, is_deleted')) {
-    return { data: { revision: 9, user_id: 'owner', is_deleted: false }, error: null };
+  if (conflict && call.table === 'knowledge_objects' && call.ops.some(([m, a]) => m === 'select' && a[0] === 'revision, user_id, deleted_at')) {
+    return { data: { revision: 9, user_id: 'owner', deleted_at: null }, error: null };
   }
   if (call.table === 'knowledge_objects' && has(call, 'maybeSingle')) return { data: { ...OBJ, user_id: objectOwner }, error: null };
   if (call.table === 'share_permissions' && has(call, 'maybeSingle')) return { data: myShare, error: null };

@@ -23,6 +23,8 @@ const ACTION_LABELS: Record<string, string> = {
   object_delete: 'Moved to Trash',
   prompt_run: 'Prompt runs',
   export_run: 'Exports',
+  object_delete_permanent: 'Deleted forever',
+  object_purged: 'Deleted after 30 days in Trash',
 };
 
 const RANGE_DAYS: Partial<Record<Range, number>> = { '7d': 7, '30d': 30 };
@@ -47,6 +49,8 @@ function sentence(entry: AuditRow): string {
     case 'object_create': return `created ${what}`;
     case 'object_update': return `edited ${what}`;
     case 'object_delete': return `moved ${what} to Trash`;
+    case 'object_delete_permanent': return `deleted ${what} forever`;
+    case 'object_purged': return `${quotedTitle(entry) ?? 'An object'} was deleted after 30 days in Trash`;
     case 'prompt_run': return `ran a prompt on ${what}`;
     case 'export_run': {
       const n = typeof p.objectCount === 'number' ? p.objectCount : null;
@@ -77,8 +81,9 @@ function DayGroup({ label, entries, tz }: { label: string; entries: AuditRow[]; 
             return (
               <li key={entry.id} className="activity-row">
                 <span className="activity-dot" aria-hidden="true" />
-                <span className="activity-text"><strong>You</strong> {sentence(entry)}</span>
-                {entry.entity_type === 'knowledge_object' && entry.entity_id && (
+                <span className="activity-text">{entry.action !== 'object_purged' && <><strong>You</strong>{' '}</>}{sentence(entry)}</span>
+                {entry.entity_type === 'knowledge_object' && entry.entity_id
+                  && entry.action !== 'object_delete_permanent' && entry.action !== 'object_purged' && (
                   <Link className="settings-link" to={`/objects/${entry.entity_id}`} aria-label={title ? `View ${title}` : 'View object'}>View</Link>
                 )}
                 <time className="activity-time" dateTime={entry.created_at}>{timeIn(new Date(entry.created_at), tz)}</time>

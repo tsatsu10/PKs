@@ -18,7 +18,7 @@ export function useDueSoon(userId: string | null) {
     queryFn: async () => (unwrap(await db.from('knowledge_objects')
       .select('id, title, type, due_at')
       .eq('user_id', userId as string)
-      .eq('is_deleted', false)
+      .is('deleted_at', null)
       .not('due_at', 'is', null)
       .lte('due_at', new Date(Date.now() + WEEK_MS).toISOString())
       .order('due_at', { ascending: true })
@@ -39,7 +39,7 @@ export function useDueTodayCount(userId: string | null, timeZone: string) {
       const { count, error } = await db.from('knowledge_objects')
         .select('id', { count: 'exact', head: true })
         .eq('user_id', userId as string)
-        .eq('is_deleted', false)
+        .is('deleted_at', null)
         .gte('due_at', dayStart(today, timeZone).toISOString())
         .lt('due_at', dayStart(nextDayKey(today), timeZone).toISOString());
       if (error) throw error;
@@ -59,7 +59,7 @@ export function useDueOn(userId: string | null, fromIso: string, toIso: string) 
     queryFn: async () => (unwrap(await db.from('knowledge_objects')
       .select('id, title, type, due_at')
       .eq('user_id', userId as string)
-      .eq('is_deleted', false)
+      .is('deleted_at', null)
       .gte('due_at', fromIso)
       .lt('due_at', toIso)
       .order('due_at', { ascending: true })) ?? []) as DueSoonRow[],

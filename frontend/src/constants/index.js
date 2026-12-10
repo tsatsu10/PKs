@@ -54,7 +54,12 @@ export const AUDIT_ACTIONS = {
   OBJECT_DELETE: 'object_delete',
   PROMPT_RUN: 'prompt_run',
   EXPORT_RUN: 'export_run',
+  OBJECT_DELETE_PERMANENT: 'object_delete_permanent',
+  OBJECT_PURGED: 'object_purged',
 };
+
+/** Days an object stays in Trash before the daily purge (matches the SQL interval '30 days'). */
+export const TRASH_RETENTION_DAYS = 30;
 
 /** Entity types for audit logs (audit_logs.entity_type) */
 export const AUDIT_ENTITY_TYPES = {
@@ -70,6 +75,8 @@ export const AUDIT_ACTION_LIST = [
   'object_delete',
   'prompt_run',
   'export_run',
+  'object_delete_permanent',
+  'object_purged',
 ];
 
 /** localStorage: set once the user has run a prompt (Home's Getting started; per user). */

@@ -53,7 +53,7 @@ export const qk = {
     stats: () => ['dashboard', 'stats'] as const,
     activity: () => ['dashboard', 'activity'] as const,
   },
-  trash: { list: () => ['trash', 'list'] as const },
+  trash: { list: () => ['trash', 'list'] as const, count: () => ['trash', 'count'] as const },
   notifications: {
     all: ['notifications'] as const,
     list: (filter: 'all' | 'unread') => ['notifications', 'list', filter] as const,

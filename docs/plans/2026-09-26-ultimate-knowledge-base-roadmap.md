@@ -38,7 +38,7 @@ PKS already has a strong base: typed objects (21 types), domains/tags, versionin
 | 4 | **TypeScript for new code** (`features/*`). | Phase 0a | Yes: new files in TS, `checkJs` on lib/hooks |
 | 5 | **Embedding provider.** OpenAI `text-embedding-3-small` (1536-d, cheap), Voyage (1024-d, higher quality) or Google. Switching later means re-embedding everything. | Phase 4 | OpenAI 3-small |
 | 6 | **RAG scope.** Include objects shared with me? Keep DeepSeek as a provider (privacy statement)? | Phase 4 | Own objects only; DeepSeek opt-in |
-| 7 | **Trash retention** before the purge. | Phase 0c | 30 days |
+| 7 | ✅ **Decided 2026-12-09: 30 days.** Items in Trash are deleted forever 30 days after they're moved there, by a daily pg_cron purge (Phase 0c part 1). | Phase 0c | — |
 | 8 | **Email provider** for email-in, digests and Web Push (VAPID). iOS push needs an installed PWA. | Phase 3/5 | Postmark or Resend |
 | 9 | **Mobile strategy.** PWA only (no iOS share target) or a Capacitor wrapper. | Phase 3 | PWA only |
 | 10 | ✅ **Decided 2026-10-13: fold Journal and PasteBin into objects.** Journal entries become daily notes (`type = 'daily'`), opened from Today; PasteBin becomes snippets (`type = 'snippet'`). Migration per Phase 3 items 3–4. | Phase 3 | — |

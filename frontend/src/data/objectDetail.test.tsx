@@ -13,7 +13,7 @@ vi.mock('../lib/supabase', async () => {
 import { useObjectPage } from '../features/object/useObjectPage';
 import { fetchSaveCheck } from './objectDetail';
 
-const OBJ = { id: 'o1', user_id: 'u1', type: 'note', title: 'T', content: 'body', is_deleted: false, revision: 1 };
+const OBJ = { id: 'o1', user_id: 'u1', type: 'note', title: 'T', content: 'body', deleted_at: null, revision: 1 };
 
 function respondAll(failTable?: string) {
   sb.current!.respond = (call) => {
@@ -76,7 +76,7 @@ describe('useObjectPage', () => {
       if (call.table === 'link_edges' && eq('from_object_id')) return { data: [{ id: 'e1', to_object_id: 'a', relationship_type: 'references' }, { id: 'e2', to_object_id: 'b', relationship_type: 'references' }, { id: 'e4', to_object_id: 'x', relationship_type: 'references' }], error: null };
       if (call.table === 'link_edges' && eq('to_object_id')) return { data: [{ id: 'e3', from_object_id: 'b', relationship_type: 'references' }], error: null };
       if (call.table === 'knowledge_objects' && call.ops.some(([m]) => m === 'in')) {
-        return { data: [{ id: 'a', title: 'A', type: 'note', is_deleted: false }, { id: 'b', title: 'B', type: 'note', is_deleted: true }], error: null };
+        return { data: [{ id: 'a', title: 'A', type: 'note', deleted_at: null }, { id: 'b', title: 'B', type: 'note', deleted_at: '2026-12-01T00:00:00Z' }], error: null };
       }
       if (call.table === 'share_permissions') return { data: null, error: null };
       return { data: [], error: null };
@@ -93,12 +93,12 @@ describe('useObjectPage', () => {
 describe('objectDetail', () => {
   it('fetchSaveCheck returns the row and my share role', async () => {
     sb.current!.respond = (call) => {
-      if (call.table === 'knowledge_objects') return { data: { revision: 4, user_id: 'owner', is_deleted: false }, error: null };
+      if (call.table === 'knowledge_objects') return { data: { revision: 4, user_id: 'owner', deleted_at: null }, error: null };
       if (call.table === 'share_permissions') return { data: { role: 'editor' }, error: null };
       return { data: null, error: null };
     };
     await expect(fetchSaveCheck('o1', 'u2')).resolves.toEqual({
-      row: { revision: 4, user_id: 'owner', is_deleted: false }, shareRole: 'editor',
+      row: { revision: 4, user_id: 'owner', deleted_at: null }, shareRole: 'editor',
     });
     const share = sb.current!.calls.filter((c) => c.table === 'share_permissions').at(-1)!;
     expect(share.ops).toContainEqual(['eq', ['shared_with_user_id', 'u2']]);

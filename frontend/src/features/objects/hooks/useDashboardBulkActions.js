@@ -262,7 +262,7 @@ export function useDashboardBulkActions({
       return;
     }
     await runBulk(async () => {
-      const { error: err } = await supabase.from('knowledge_objects').update({ is_deleted: true }).in('id', ownedIds);
+      const { error: err } = await supabase.from('knowledge_objects').update({ deleted_at: new Date().toISOString() }).in('id', ownedIds);
       if (err) throw err;
       const msg = skipped > 0
         ? `Moved ${ownedIds.length} to Trash (${skipped} shared object${skipped === 1 ? '' : 's'} skipped)`

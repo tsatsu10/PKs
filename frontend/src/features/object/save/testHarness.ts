@@ -4,11 +4,11 @@ import type { mockSupabase } from '../../../test/supabaseMock';
 type Mock = ReturnType<typeof mockSupabase>;
 type Result = { data: unknown; error: unknown };
 type Call = Mock['calls'][number];
-type Row = Record<string, unknown> & { id: string; revision: number; user_id: string; is_deleted: boolean };
+type Row = Record<string, unknown> & { id: string; revision: number; user_id: string; deleted_at: string | null };
 
 const BASE = {
   type: 'note', title: 'T', content: 'body', content_json: null, summary: null, key_points: [], source: null,
-  status: 'active', current_version: 1, is_deleted: false, is_pinned: false, updated_at: '2026-11-01T00:00:00Z',
+  status: 'active', current_version: 1, deleted_at: null, is_pinned: false, updated_at: '2026-11-01T00:00:00Z',
 };
 
 const isUpdate = (c: Call) => c.table === 'knowledge_objects' && c.ops.some(([m]) => m === 'update');

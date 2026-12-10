@@ -46,7 +46,7 @@ import { disposeAllSaveQueues } from '../save/saveQueue';
 
 const OBJ = {
   id: 'o1', user_id: 'owner', type: 'note', title: 'First', content: 'body', content_json: null, summary: 'S', key_points: [],
-  is_deleted: false, revision: 3, current_version: 2, status: 'active', source: null, cover_url: null, due_at: null, remind_at: null,
+  deleted_at: null, revision: 3, current_version: 2, status: 'active', source: null, cover_url: null, due_at: null, remind_at: null,
   updated_at: '2026-11-01T00:00:00Z', created_at: '2026-11-01T00:00:00Z', is_pinned: false,
 };
 const VERSION = { id: 'v1', version: 1, title: 'Old', created_at: '2026-10-01T00:00:00Z' };

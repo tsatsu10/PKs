@@ -497,6 +497,7 @@ export type Database = {
           cover_url: string | null
           created_at: string
           current_version: number
+          deleted_at: string | null
           due_at: string | null
           fts: unknown
           id: string
@@ -522,6 +523,7 @@ export type Database = {
           cover_url?: string | null
           created_at?: string
           current_version?: number
+          deleted_at?: string | null
           due_at?: string | null
           fts?: unknown
           id?: string
@@ -547,6 +549,7 @@ export type Database = {
           cover_url?: string | null
           created_at?: string
           current_version?: number
+          deleted_at?: string | null
           due_at?: string | null
           fts?: unknown
           id?: string
@@ -911,6 +914,36 @@ export type Database = {
           },
         ]
       }
+      storage_deletions: {
+        Row: {
+          attempts: number
+          bucket: string
+          enqueued_at: string
+          id: string
+          last_error: string | null
+          path: string
+          user_id: string
+        }
+        Insert: {
+          attempts?: number
+          bucket?: string
+          enqueued_at?: string
+          id?: string
+          last_error?: string | null
+          path: string
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          bucket?: string
+          enqueued_at?: string
+          id?: string
+          last_error?: string | null
+          path?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       tags: {
         Row: {
           created_at: string
@@ -1095,6 +1128,7 @@ export type Database = {
         Args: { p_object_id: string }
         Returns: Json
       }
+      empty_trash: { Args: never; Returns: Json }
       get_dashboard_activity: { Args: never; Returns: Json }
       get_dashboard_stats: { Args: never; Returns: Json }
       get_object_links_batch: {
@@ -1149,6 +1183,7 @@ export type Database = {
           cover_url: string | null
           created_at: string
           current_version: number
+          deleted_at: string | null
           due_at: string | null
           fts: unknown
           id: string
@@ -1211,6 +1246,7 @@ export type Database = {
           cover_url: string | null
           created_at: string
           current_version: number
+          deleted_at: string | null
           due_at: string | null
           fts: unknown
           id: string

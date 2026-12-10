@@ -9,7 +9,7 @@ import { LIST_COLS } from './objects';
 import { whenCreated } from './createObject';
 
 export const OBJECT_COLS = `${LIST_COLS}, content_json`;
-export type ObjectRow = Record<string, unknown> & { id: string; user_id: string; is_deleted: boolean; revision: number };
+export type ObjectRow = Record<string, unknown> & { id: string; user_id: string; deleted_at: string | null; revision: number };
 type Named = { id: string; name: string };
 type LinkTarget = { id: string; title: string; type: string };
 
@@ -36,14 +36,14 @@ export async function fetchVersionSnapshotByNumber(objectId: string, version: nu
 }
 
 export type SaveCheck = {
-  row: { revision: number; user_id: string; is_deleted: boolean } | null;
+  row: { revision: number; user_id: string; deleted_at: string | null } | null;
   shareRole: 'viewer' | 'editor' | null;
 };
 
 /** After a save matched zero rows (R7): is the object gone, moved on, or no longer mine to edit? */
 export async function fetchSaveCheck(id: string, userId: string): Promise<SaveCheck> {
   const [row, share] = await Promise.all([
-    db.from('knowledge_objects').select('revision, user_id, is_deleted').eq('id', id).maybeSingle(),
+    db.from('knowledge_objects').select('revision, user_id, deleted_at').eq('id', id).maybeSingle(),
     db.from('share_permissions').select('role').eq('knowledge_object_id', id).eq('shared_with_user_id', userId).maybeSingle(),
   ]);
   const role = (unwrap(share) as { role: string } | null)?.role;
@@ -73,9 +73,9 @@ async function fetchLinks(id: string) {
   const targets: Record<string, LinkTarget> = {};
   const trashed = new Set<string>();
   if (ids.length) {
-    const rows = (unwrap(await db.from('knowledge_objects').select('id, title, type, is_deleted').in('id', ids)) ?? []) as Array<LinkTarget & { is_deleted: boolean }>;
-    for (const { is_deleted, ...o } of rows) {
-      if (is_deleted) trashed.add(o.id);
+    const rows = (unwrap(await db.from('knowledge_objects').select('id, title, type, deleted_at').in('id', ids)) ?? []) as Array<LinkTarget & { deleted_at: string | null }>;
+    for (const { deleted_at, ...o } of rows) {
+      if (deleted_at != null) trashed.add(o.id);
       else targets[o.id] = o;
     }
   }
@@ -111,7 +111,7 @@ export function useObjectPanels(id: string | undefined, userId: string | undefin
     myShare: useQuery({ queryKey: qk.object.myShare(oid), enabled: on, queryFn: async () => unwrap(await db
       .from('share_permissions').select('id, role').eq('knowledge_object_id', oid).eq('shared_with_user_id', userId as string).maybeSingle()) }),
     linkCandidates: useQuery({ queryKey: qk.objects.linkCandidates(oid), enabled: on, queryFn: async () => unwrap(await db
-      .from('knowledge_objects').select('id, title, type').eq('user_id', userId as string).eq('is_deleted', false)
+      .from('knowledge_objects').select('id, title, type').eq('user_id', userId as string).is('deleted_at', null)
       .neq('id', oid).order('title').limit(200)) ?? [] }),
     prompts: useQuery({ ...promptsQuery(userId ?? ''), enabled: on }),
     suggestedTags: useQuery({ queryKey: qk.suggestions.tags(oid), enabled: on, queryFn: async () => {

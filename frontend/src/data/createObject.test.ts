@@ -62,7 +62,7 @@ describe('createObject', () => {
     inserts = [h.promise];
     const id = createObject({ userId: 'u1', row: ROW }, client);
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
-    expect(client.getQueryData(qk.object.detail(id))).toMatchObject({ id, user_id: 'u1', title: 'New', is_deleted: false, revision: 1 });
+    expect(client.getQueryData(qk.object.detail(id))).toMatchObject({ id, user_id: 'u1', title: 'New', deleted_at: null, revision: 1 });
     expect(client.getQueryData(qk.object.tags(id))).toEqual([]);
     expect(objectInserts()[0].ops).toContainEqual(['insert', [expect.objectContaining({ id, user_id: 'u1', title: 'New' })]]);
     h.resolve(OK);

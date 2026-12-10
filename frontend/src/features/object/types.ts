@@ -1,7 +1,7 @@
 import type { Tables } from '../../data/client';
 
 type ObjectColumns =
-  | 'id' | 'user_id' | 'title' | 'content' | 'source' | 'summary' | 'key_points' | 'is_deleted'
+  | 'id' | 'user_id' | 'title' | 'content' | 'source' | 'summary' | 'key_points' | 'deleted_at'
   | 'current_version' | 'created_at' | 'updated_at' | 'is_pinned' | 'status' | 'slug' | 'cover_url'
   | 'due_at' | 'remind_at' | 'revision';
 

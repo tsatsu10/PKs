@@ -10,7 +10,7 @@ export type ExportObject = AnyRow & { id: string; domains: Entity[]; tags: Entit
 
 // "Export my data" means every column, but never the fts search index (P5). Confirmed against
 // supabase/migrations: add any new column (except fts) that is missing here.
-export const OBJECT_EXPORT_COLS = 'id, user_id, type, title, source, content, summary, key_points, is_deleted, current_version, created_at, updated_at, is_pinned, status, slug, cover_url, due_at, remind_at, last_viewed_at, revision';
+export const OBJECT_EXPORT_COLS = 'id, user_id, type, title, source, content, summary, key_points, deleted_at, current_version, created_at, updated_at, is_pinned, status, slug, cover_url, due_at, remind_at, last_viewed_at, revision';
 export const JOURNAL_EXPORT_COLS = 'id, user_id, entry_date, content, created_at, updated_at';
 export const PASTE_EXPORT_COLS = 'id, user_id, title, content, created_at, updated_at';
 
@@ -49,7 +49,7 @@ async function attachTaxonomy(objs: Array<AnyRow & { id: string }>): Promise<Exp
 /** All of the user's non-deleted objects, newest first (the Markdown ZIP numbers files in this order). */
 export async function fetchOwnObjectsForExport(userId: string): Promise<ExportObject[]> {
   const objs = await fetchAll<AnyRow & { id: string }>((from, to) => supabase.from('knowledge_objects')
-    .select(OBJECT_EXPORT_COLS).eq('user_id', userId).eq('is_deleted', false)
+    .select(OBJECT_EXPORT_COLS).eq('user_id', userId).is('deleted_at', null)
     .order('updated_at', { ascending: false }).order('id', { ascending: false }).range(from, to));
   return attachTaxonomy(objs);
 }

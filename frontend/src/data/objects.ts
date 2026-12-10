@@ -11,7 +11,7 @@ export const DASHBOARD_PAGE_SIZE = 20;
  * Columns for list and dashboard rows: the detail columns minus content_json (and never
  * content_text), which can be megabytes per row. Applied to RPCs returning SETOF knowledge_objects.
  */
-export const LIST_COLS = 'id, user_id, type, title, content, source, summary, key_points, is_deleted, current_version, created_at, updated_at, is_pinned, status, slug, cover_url, due_at, remind_at, revision';
+export const LIST_COLS = 'id, user_id, type, title, content, source, summary, key_points, deleted_at, current_version, created_at, updated_at, is_pinned, status, slug, cover_url, due_at, remind_at, revision';
 export type ObjectRow = { id: string } & Record<string, unknown>;
 
 // The search RPCs return computed rows (snippets, rank), so they use the untyped client.
@@ -69,7 +69,7 @@ export async function invalidateObjectLists(client: QueryClient = defaultClient)
   await Promise.all([
     client.invalidateQueries({ queryKey: qk.objects.all }),
     client.invalidateQueries({ queryKey: ['search'] }),
-    client.invalidateQueries({ queryKey: qk.trash.list() }),
+    client.invalidateQueries({ queryKey: ['trash'] }),
     client.invalidateQueries({ queryKey: ['dashboard'] }),
   ]);
 }

@@ -86,8 +86,8 @@ test('move to trash, undo, then trash and restore', async ({ page }) => {
   const title = marker('Trashable');
   const { id } = await createObject(title);
   const isDeleted = async () => {
-    const { data } = await adminClient().from('knowledge_objects').select('is_deleted').eq('id', id).single();
-    return data?.is_deleted;
+    const { data } = await adminClient().from('knowledge_objects').select('deleted_at').eq('id', id).single();
+    return data?.deleted_at != null;
   };
   await openObject(page, id);
 
@@ -107,6 +107,7 @@ test('move to trash, undo, then trash and restore', async ({ page }) => {
 
   await page.goto('/trash');
   const row = page.locator('.trash-item').filter({ hasText: title });
+  await expect(row).toContainText('Deletes in 30 days');
   await row.getByRole('button', { name: 'Restore' }).click();
   await expect(row).toHaveCount(0);
   await expect.poll(isDeleted, { timeout: SERVER_TIMEOUT_MS }).toBe(false);

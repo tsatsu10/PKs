@@ -17,11 +17,12 @@ import Checkbox from '../components/ui/Checkbox';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import EmptyState from '../components/ui/EmptyState';
 import Page from '../components/ui/Page';
-import { useTrashList, setTrashed } from '../data/trash';
+import { useTrashList, useTrashCount, setTrashed, emptyTrash } from '../data/trash';
+import { daysUntilPurge, purgeLabel } from '../lib/trashRetention';
 import { optimistic } from '../data/optimistic';
 import { qk } from '../data/keys';
 import { invalidateObjectLists } from '../data/objects';
-import { deleteObjectsForever } from './trash/deleteForever';
+import { deleteObjectsForever, removeOrphanFiles } from './trash/deleteForever';
 import './Trash.css';
 
 const titleOf = (o) => o.title || 'Untitled';
@@ -34,8 +35,9 @@ export default function Trash() {
   const { addToast } = useToast();
   const notifyError = useNotifyError();
   const { rows: objects, query, removeRow } = useTrashList(user?.id ?? null);
+  const { data: count } = useTrashCount(user?.id ?? null);
   const [selected, setSelected] = useState(() => new Set());
-  /** The rows "Delete forever" asks about: `{ ids, title }`. Kept after closing, so the title holds still. */
+  /** What the dialog asks about: `{ kind: 'delete', ids, title }` or `{ kind: 'empty', count }`. Kept after closing, so the text holds still. */
   const [confirm, setConfirm] = useState(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -67,7 +69,12 @@ export default function Trash() {
   }
 
   function askDelete(ids, title) {
-    setConfirm({ ids, title });
+    setConfirm({ kind: 'delete', ids, title });
+    setConfirmOpen(true);
+  }
+
+  function askEmpty() {
+    setConfirm({ kind: 'empty', count });
     setConfirmOpen(true);
   }
 
@@ -125,7 +132,10 @@ export default function Trash() {
     const { deleted, failed, firstError, filesLeft } = await deleteObjectsForever(ids, user.id, removeRow);
     setDeleting(false);
     setConfirmOpen(false);
-    if (deleted.length) focusAfterRemoving(deleted, before);
+    if (deleted.length) {
+      focusAfterRemoving(deleted, before);
+      client.invalidateQueries({ queryKey: qk.trash.count() });
+    }
     if (failed.length && ids.length === 1) {
       notifyError(firstError, 'Delete failed');
     } else if (failed.length) {
@@ -137,8 +147,34 @@ export default function Trash() {
     else if (!failed.length) addToast('success', ids.length === 1 ? 'Deleted forever' : `${ids.length} objects deleted forever`);
   }
 
+  /** Empty trash: the server deletes everything, then the attached files leave Storage. */
+  async function emptyAll() {
+    const before = objects;
+    setDeleting(true);
+    try {
+      const { deleted, files } = await emptyTrash();
+      setConfirmOpen(false);
+      if (before.length) {
+        pendingFocus.current = { gone: new Set(before.map((o) => o.id)), target: null };
+        setFocusTick((t) => t + 1);
+      }
+      setSelected(new Set());
+      invalidateObjectLists(client);
+      const filesLeft = await removeOrphanFiles(files, user.id);
+      if (filesLeft) addToast('info', 'Deleted, but some attached files couldn’t be removed.');
+      else addToast('success', `${deleted} object${deleted === 1 ? '' : 's'} deleted forever`);
+    } catch (e) {
+      setConfirmOpen(false);
+      notifyError(e, 'Empty trash failed');
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   const n = selectedRows.length;
-  const actions = n > 0 && (
+  const actions = n === 0 ? (count > 0 && (
+    <Button size="sm" variant="danger" onClick={askEmpty}>Empty trash</Button>
+  )) : (
     <>
       <Button size="sm" onClick={() => restore(selectedRows)}>Restore {n} selected</Button>
       <Button size="sm" variant="danger" onClick={() => askDelete(selectedRows.map((o) => o.id), titleOf(selectedRows[0]))}>
@@ -149,7 +185,11 @@ export default function Trash() {
 
   return (
     <Page title="Trash" width="wide" className="trash" actions={actions}>
-      <p className="trash-desc">Objects you moved to Trash</p>
+      <p className="trash-desc">
+        {count > 0
+          ? `${count} object${count === 1 ? '' : 's'} · Deleted forever 30 days after they’re moved here`
+          : 'Objects you moved to Trash'}
+      </p>
 
       {query.isPending ? (
         <SkeletonList lines={6} />
@@ -178,7 +218,7 @@ export default function Trash() {
                     />
                   </th>
                   <th>Title</th>
-                  <th>Moved to Trash</th>
+                  <th>Deletes</th>
                   <th><span className="ui-visually-hidden">Actions</span></th>
                 </tr>
               </thead>
@@ -194,7 +234,7 @@ export default function Trash() {
                         <span className="trash-title" title={titleOf(o)}>{titleOf(o)}</span>
                       </div>
                     </td>
-                    <td className="trash-when">{formatRelativeTime(o.updated_at)}</td>
+                    <td className="trash-when" title={`Moved to Trash ${formatRelativeTime(o.deleted_at)}`}>{purgeLabel(daysUntilPurge(o.deleted_at))}</td>
                     <td>
                       <div className="trash-actions">
                         <Button variant="ghost" size="sm" className="trash-restore" onClick={() => restore([o])}>Restore</Button>
@@ -213,11 +253,13 @@ export default function Trash() {
       <ConfirmDialog
         open={confirmOpen}
         danger
-        title={confirm?.ids.length === 1 ? `Delete “${confirm.title}” forever?` : `Delete ${confirm?.ids.length ?? 0} objects forever?`}
-        message={`This also deletes ${confirm?.ids.length === 1 ? 'its' : 'their'} attached files. You can’t undo this.`}
-        confirmLabel="Delete forever"
+        title={confirm?.kind === 'empty' ? 'Empty trash?' : confirm?.ids.length === 1 ? `Delete “${confirm.title}” forever?` : `Delete ${confirm?.ids.length ?? 0} objects forever?`}
+        message={confirm?.kind === 'empty'
+          ? `This deletes ${confirm.count === 1 ? '1 object' : `all ${confirm.count} objects`} in Trash and ${confirm.count === 1 ? 'its' : 'their'} attached files forever. You can’t undo this.`
+          : `This also deletes ${confirm?.ids.length === 1 ? 'its' : 'their'} attached files. You can’t undo this.`}
+        confirmLabel={confirm?.kind === 'empty' ? 'Empty trash' : 'Delete forever'}
         busy={deleting}
-        onConfirm={() => deleteForever(confirm.ids)}
+        onConfirm={() => (confirm.kind === 'empty' ? emptyAll() : deleteForever(confirm.ids))}
         onCancel={() => setConfirmOpen(false)}
       />
     </Page>

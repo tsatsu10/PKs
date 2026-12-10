@@ -24,7 +24,7 @@ describe('useDueSoon', () => {
     await waitFor(() => expect(result.current.data).toEqual(rows));
 
     const call = sb.current!.calls.find((c) => c.table === 'knowledge_objects')!;
-    expect(call.ops).toContainEqual(['eq', ['is_deleted', false]]);
+    expect(call.ops).toContainEqual(['is', ['deleted_at', null]]);
     expect(call.ops).toContainEqual(['not', ['due_at', 'is', null]]);
     expect(call.ops).toContainEqual(['lte', ['due_at', '2026-10-20T09:00:00.000Z']]);
     expect(call.ops).toContainEqual(['order', ['due_at', { ascending: true }]]);
@@ -51,7 +51,7 @@ describe('useDueTodayCount', () => {
 
     const call = sb.current!.calls.filter((c) => c.table === 'knowledge_objects').at(-1)!;
     expect(call.ops).toContainEqual(['select', ['id', { count: 'exact', head: true }]]);
-    expect(call.ops).toContainEqual(['eq', ['is_deleted', false]]);
+    expect(call.ops).toContainEqual(['is', ['deleted_at', null]]);
     expect(call.ops).toContainEqual(['gte', ['due_at', '2026-10-12T11:00:00.000Z']]);
     expect(call.ops).toContainEqual(['lt', ['due_at', '2026-10-13T11:00:00.000Z']]);
     expect(client.getQueryCache().find({ queryKey: ['objects', 'dueTodayCount', '2026-10-13'] })).toBeTruthy();
@@ -81,7 +81,7 @@ describe('useDueOn', () => {
 
     const call = sb.current!.calls.filter((c) => c.table === 'knowledge_objects').at(-1)!;
     expect(call.ops).toContainEqual(['eq', ['user_id', 'u1']]);
-    expect(call.ops).toContainEqual(['eq', ['is_deleted', false]]);
+    expect(call.ops).toContainEqual(['is', ['deleted_at', null]]);
     expect(call.ops).toContainEqual(['gte', ['due_at', from]]);
     expect(call.ops).toContainEqual(['lt', ['due_at', to]]);
     expect(call.ops).toContainEqual(['order', ['due_at', { ascending: true }]]);
