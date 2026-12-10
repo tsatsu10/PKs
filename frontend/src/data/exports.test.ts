@@ -7,7 +7,10 @@ vi.mock('../lib/supabase', async () => {
   return { supabase: sb.current.client };
 });
 
-import { fetchByIdsChunked, fetchObjectsByIdsForExport, fetchFilteredObjectIds, OBJECT_EXPORT_COLS } from './exports';
+vi.mock('../lib/reportError', () => ({ reportError: vi.fn() }));
+
+import { fetchByIdsChunked, fetchObjectsByIdsForExport, fetchFilteredObjectIds, recordExport, OBJECT_EXPORT_COLS } from './exports';
+import { reportError } from '../lib/reportError';
 import { fetchProfile } from './profile';
 import { IN_CHUNK } from './chunk';
 import type { SearchPayload } from './keys';
@@ -57,5 +60,18 @@ describe('exports', () => {
   it('profile is null when the row is missing', async () => {
     sb.current!.respond = () => ({ data: null, error: null });
     expect(await fetchProfile('u1')).toBeNull();
+  });
+
+  it('recordExport calls the record_export rpc with the ids and format', async () => {
+    sb.current!.rpc.mockClear();
+    await recordExport(['a'], 'md');
+    expect(sb.current!.rpc).toHaveBeenCalledWith('record_export', { p_object_ids: ['a'], p_format: 'md' });
+  });
+
+  it('recordExport reports an rpc error and resolves', async () => {
+    const error = { code: 'XX000', message: 'boom' };
+    sb.current!.rpc.mockImplementationOnce(() => Promise.resolve({ data: null, error }));
+    await expect(recordExport(['a'], 'pdf')).resolves.toBeUndefined();
+    expect(reportError).toHaveBeenCalledWith(error);
   });
 });

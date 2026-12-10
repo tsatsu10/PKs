@@ -2,10 +2,8 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../../lib/supabase';
-import { logAudit } from '../../../lib/audit';
 import { useNotifyError } from '../../../lib/useNotifyError';
 import { useToast } from '../../../components/ui/Toaster';
-import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from '../../../constants';
 import { fetchVersionSnapshot, fetchVersionSnapshotByNumber, invalidateObject, type VersionSnapshot } from '../../../data/objectDetail';
 import { restoreFromTrash } from '../../../data/trash';
 import { createObject } from '../../../data/createObject';
@@ -93,7 +91,6 @@ export function useObjectActions({ object, userId, objectDomains, objectTags, qu
       await queue?.flush();
       const src = client.getQueryData<ObjectRow>(qk.object.detail(object.id)) ?? object;
       const title = `Copy of ${src.title}`.slice(0, 500);
-      const sourceId = object.id;
       const newId = createObject({
         userId,
         row: {
@@ -113,9 +110,6 @@ export function useObjectActions({ object, userId, objectDomains, objectTags, qu
         tagIds: objectTags.map((t) => t.id),
         domains: objectDomains,
         tags: objectTags,
-        onCreated: (createdId) => {
-          logAudit(userId, AUDIT_ACTIONS.OBJECT_CREATE, AUDIT_ENTITY_TYPES.KNOWLEDGE_OBJECT, createdId, { title, duplicated_from: sourceId });
-        },
       }, client);
       addToast('success', 'Object duplicated');
       navigate(`/objects/${newId}`);
@@ -134,7 +128,7 @@ export function useObjectActions({ object, userId, objectDomains, objectTags, qu
     if (!object || !userId) return;
     setDeleting(true);
     setError('');
-    const { id, title } = object;
+    const { id } = object;
     try {
       // Save what was just typed first, so restoring from Trash brings it back.
       await queue?.flush();
@@ -159,7 +153,6 @@ export function useObjectActions({ object, userId, objectDomains, objectTags, qu
     }, pending);
     try {
       await pending;
-      logAudit(userId, AUDIT_ACTIONS.OBJECT_DELETE, AUDIT_ENTITY_TYPES.KNOWLEDGE_OBJECT, id, { title });
       void invalidateObjectLists(client);
     } catch (err) {
       withdraw();

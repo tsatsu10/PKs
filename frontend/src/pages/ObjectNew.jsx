@@ -2,11 +2,8 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getErrorMessage } from '../lib/errors';
-import { logAudit } from '../lib/audit';
 import { deliverWebhookEvent } from '../lib/webhooks';
-import { createNotification } from '../lib/notifications';
 import { getDraft, setDraft, clearDraft, DRAFT_KEYS } from '../lib/draftStorage';
-import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from '../constants';
 import { useToast } from '../components/ui/Toaster';
 import { OBJECT_TYPES, OBJECT_STATUSES, formatObjectTypeLabel } from '../constants';
 import { slugify } from '../lib/slugify';
@@ -185,9 +182,7 @@ export default function ObjectNew() {
         onCreated: (createdId) => {
           // The draft goes only once the row exists: a failed create must not lose what was typed.
           clearDraft(DRAFT_KEYS.new);
-          logAudit(user.id, AUDIT_ACTIONS.OBJECT_CREATE, AUDIT_ENTITY_TYPES.KNOWLEDGE_OBJECT, createdId, { title: finalTitle, type: form.type });
           deliverWebhookEvent('object.created', { objectId: createdId, title: finalTitle, type: form.type });
-          createNotification(user.id, 'object_created', 'Object created', finalTitle.slice(0, 80), { type: 'knowledge_object', id: createdId });
         },
       }, queryClient);
       addToast('success', 'Object created');

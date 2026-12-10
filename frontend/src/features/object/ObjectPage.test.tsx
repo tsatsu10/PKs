@@ -38,8 +38,6 @@ vi.mock('./Editor', () => ({
 vi.mock('../../components/BlockNoteViewer', () => ({
   default: ({ content }: { content: string }) => <div data-testid="viewer">{content}</div>,
 }));
-vi.mock('../../lib/audit', () => ({ logAudit: vi.fn() }));
-vi.mock('../../lib/notifications', () => ({ createNotification: vi.fn() }));
 vi.mock('../../lib/webhooks', () => ({ deliverWebhookEvent: vi.fn() }));
 vi.mock('../../lib/objectView', () => ({ touchObjectView: vi.fn() }));
 vi.mock('../../lib/reportError', () => ({ reportError: vi.fn() }));

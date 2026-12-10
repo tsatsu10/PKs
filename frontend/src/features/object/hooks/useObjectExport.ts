@@ -5,12 +5,10 @@ import {
 } from '../../../lib/export';
 import { markdownToHtml } from '../../../lib/markdown';
 import { downloadBlob, printHtml } from '../../../lib/download';
-import { createNotification } from '../../../lib/notifications';
-import { logAudit } from '../../../lib/audit';
 import { deliverWebhookEvent } from '../../../lib/webhooks';
 import { getErrorMessage } from '../../../lib/errors';
 import { useToast } from '../../../components/ui/Toaster';
-import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from '../../../constants';
+import { recordExport } from '../../../data/exports';
 import type { ExportFormat } from '../exportFormats';
 import type { ObjectRow, Named, OutgoingLink, IncomingLink, ExportInclude, SetError } from '../types';
 
@@ -62,10 +60,9 @@ export function useObjectExport({ object, userId, objectDomains, objectTags, out
 
       const formatLabel = LABELS[fmt] || fmt;
       if (fmt !== 'pdf') {
-        createNotification(userId, 'export_completed', 'Export completed', `"${object.title.slice(0, 50)}${object.title.length > 50 ? '…' : ''}" as ${formatLabel}`, { type: 'knowledge_object', id: object.id });
         deliverWebhookEvent('export.completed', { objectId: object.id, title: object.title, format: fmt });
       }
-      logAudit(userId, AUDIT_ACTIONS.EXPORT_RUN, AUDIT_ENTITY_TYPES.KNOWLEDGE_OBJECT, object.id, { format: fmt, title: object.title });
+      void recordExport([object.id], fmt);
       addToast('success', fmt === 'pdf' ? 'Print dialog opened: choose "Save as PDF"' : `Export downloaded as ${formatLabel}`);
       setShow(false);
     } catch (err) {
