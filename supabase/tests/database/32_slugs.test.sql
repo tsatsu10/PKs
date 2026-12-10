@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(20);
+SELECT plan(23);
 
 SELECT tests.create_user('alice');
 SELECT tests.create_user('bob');
@@ -55,18 +55,37 @@ SELECT throws_ok(
   $$UPDATE public.knowledge_objects SET status = 'archived' WHERE id = 'abcdef12-0000-0000-0000-000000000001'$$,
   '42501', NULL, 'editor still cannot change status');
 
--- backfill
+-- backfill: put two rows into a genuinely stale state (triggers bypassed), then run the
+-- migration's exact backfill statement.
 RESET ROLE; SELECT set_config('request.jwt.claims', '', true);
-CREATE TEMP TABLE rev0 AS SELECT revision, updated_at FROM public.knowledge_objects
+SET session_replication_role = replica;
+UPDATE public.knowledge_objects SET slug = NULL, updated_at = now() - interval '1 day'
   WHERE id = 'abcdef34-0000-0000-0000-000000000002';
-ALTER TABLE rev0 OWNER TO CURRENT_USER;
+UPDATE public.knowledge_objects SET slug = '', updated_at = now() - interval '1 day'
+  WHERE id = '11112222-aaaa-0000-0000-000000000001';
+SET session_replication_role = origin;
+CREATE TEMP TABLE rev0 AS SELECT id, revision, updated_at FROM public.knowledge_objects
+  WHERE id IN ('abcdef34-0000-0000-0000-000000000002', '11112222-aaaa-0000-0000-000000000001');
+SELECT is((SELECT count(*)::int FROM public.knowledge_objects WHERE slug IS NULL OR slug = ''), 2,
+  'two rows start with a missing slug');
 SELECT set_config('pks.backfill', 'on', true);
-UPDATE public.knowledge_objects SET slug = NULL WHERE slug IS NULL OR slug = '' OR id = 'abcdef34-0000-0000-0000-000000000002';
+UPDATE public.knowledge_objects SET slug = NULL WHERE slug IS NULL OR slug = '';
 SELECT set_config('pks.backfill', 'off', true);
 SELECT is((SELECT slug FROM public.knowledge_objects WHERE id = 'abcdef34-0000-0000-0000-000000000002'),
   'untitled-abcdef34', 'backfill fills a NULL slug');
-SELECT is((SELECT (o.revision, o.updated_at) = (r.revision, r.updated_at) FROM public.knowledge_objects o, rev0 r
-  WHERE o.id = 'abcdef34-0000-0000-0000-000000000002'), true, 'backfill keeps revision and updated_at');
+SELECT is((SELECT slug FROM public.knowledge_objects WHERE id = '11112222-aaaa-0000-0000-000000000001'),
+  'same-11112222', 'backfill fills an empty slug');
+SELECT is((SELECT count(*)::int FROM public.knowledge_objects o JOIN rev0 r USING (id)
+  WHERE o.revision = r.revision AND o.updated_at = r.updated_at), 2,
+  'backfill keeps revision and updated_at');
+
+-- control: the same real slug change without the flag is an edit
+SET session_replication_role = replica;
+UPDATE public.knowledge_objects SET slug = NULL WHERE id = 'abcdef34-0000-0000-0000-000000000002';
+SET session_replication_role = origin;
+UPDATE public.knowledge_objects SET slug = NULL WHERE slug IS NULL OR slug = '';
+SELECT is((SELECT o.revision > r.revision FROM public.knowledge_objects o JOIN rev0 r USING (id)
+  WHERE id = 'abcdef34-0000-0000-0000-000000000002'), true, 'without the flag the same change bumps revision');
 
 SELECT * FROM finish();
 ROLLBACK;
