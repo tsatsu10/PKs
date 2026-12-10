@@ -59,6 +59,13 @@ export const AUDIT_ACTION_LIST = [
   'export_run',
   'object_delete_permanent',
   'object_purged',
+  'object_restore',
+  'link_add',
+  'link_remove',
+  'tag_add',
+  'tag_remove',
+  'domain_add',
+  'domain_remove',
 ];
 
 /** localStorage: set once the user has run a prompt (Home's Getting started; per user). */

@@ -14,7 +14,7 @@ import { dayKey, daysBetween, shortDate, timeIn } from '../../../lib/homeDates';
 import { browserTimeZone } from '../../../lib/timezone';
 import { SETTINGS_SECTIONS } from '../../shell/routeMeta';
 
-type AuditPayload = { title?: unknown; format?: unknown; objectCount?: unknown };
+type AuditPayload = { title?: unknown; format?: unknown; objectCount?: unknown; to_title?: unknown; name?: unknown };
 type Range = 'all' | '7d' | '30d' | 'custom';
 
 const ACTION_LABELS: Record<string, string> = {
@@ -25,6 +25,13 @@ const ACTION_LABELS: Record<string, string> = {
   export_run: 'Exports',
   object_delete_permanent: 'Deleted forever',
   object_purged: 'Deleted after 30 days in Trash',
+  object_restore: 'Restored from Trash',
+  link_add: 'Links added',
+  link_remove: 'Links removed',
+  tag_add: 'Tags added',
+  tag_remove: 'Tags removed',
+  domain_add: 'Domains added',
+  domain_remove: 'Domains removed',
 };
 
 const RANGE_DAYS: Partial<Record<Range, number>> = { '7d': 7, '30d': 30 };
@@ -41,6 +48,8 @@ function quotedTitle(entry: AuditRow): string | null {
   return `“${t.length > 60 ? `${t.slice(0, 60)}…` : t}”`;
 }
 
+const quote = (v: unknown, fallback: string) => (v ? `“${String(v)}”` : fallback);
+
 /** The part after "You": "created “Alpha”", "exported 3 objects as json". */
 function sentence(entry: AuditRow): string {
   const p = payloadOf(entry);
@@ -51,6 +60,13 @@ function sentence(entry: AuditRow): string {
     case 'object_delete': return `moved ${what} to Trash`;
     case 'object_delete_permanent': return `deleted ${what} forever`;
     case 'object_purged': return `${quotedTitle(entry) ?? 'An object'} was deleted after 30 days in Trash`;
+    case 'object_restore': return `restored ${what} from Trash`;
+    case 'link_add': return `linked ${what} to ${quote(p.to_title, 'another object')}`;
+    case 'link_remove': return `removed a link from ${what}`;
+    case 'tag_add': return `tagged ${what} ${quote(p.name, 'a tag')}`;
+    case 'tag_remove': return `removed tag ${quote(p.name, 'a tag')} from ${what}`;
+    case 'domain_add': return `added ${what} to domain ${quote(p.name, 'a domain')}`;
+    case 'domain_remove': return `removed ${what} from domain ${quote(p.name, 'a domain')}`;
     case 'prompt_run': return `ran a prompt on ${what}`;
     case 'export_run': {
       const n = typeof p.objectCount === 'number' ? p.objectCount : null;
@@ -69,7 +85,7 @@ function dayLabel(key: string, todayKey: string, sample: Date, tz: string): stri
   return key.slice(0, 4) === todayKey.slice(0, 4) ? label : `${label} ${key.slice(0, 4)}`;
 }
 
-function DayGroup({ label, entries, tz }: { label: string; entries: AuditRow[]; tz: string }) {
+function DayGroup({ label, entries, tz, userId }: { label: string; entries: AuditRow[]; tz: string; userId: string | null }) {
   const id = useId();
   return (
     <section className="activity-day" aria-labelledby={id}>
@@ -81,7 +97,7 @@ function DayGroup({ label, entries, tz }: { label: string; entries: AuditRow[]; 
             return (
               <li key={entry.id} className="activity-row">
                 <span className="activity-dot" aria-hidden="true" />
-                <span className="activity-text">{entry.action !== 'object_purged' && <><strong>You</strong>{' '}</>}{sentence(entry)}</span>
+                <span className="activity-text">{entry.action !== 'object_purged' && <><strong>{entry.actor_id && entry.actor_id !== userId ? 'A collaborator' : 'You'}</strong>{' '}</>}{sentence(entry)}</span>
                 {entry.entity_type === 'knowledge_object' && entry.entity_id
                   && entry.action !== 'object_delete_permanent' && entry.action !== 'object_purged' && (
                   <Link className="settings-link" to={`/objects/${entry.entity_id}`} aria-label={title ? `View ${title}` : 'View object'}>View</Link>
@@ -168,7 +184,7 @@ export default function ActivitySection() {
         </Card>
       ) : (
         <>
-          {groups.map((g) => <DayGroup key={g.key} label={g.label} entries={g.entries} tz={tz} />)}
+          {groups.map((g) => <DayGroup key={g.key} label={g.label} entries={g.entries} tz={tz} userId={user?.id ?? null} />)}
           <LoadMore query={query} />
         </>
       )}
