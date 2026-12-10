@@ -6,7 +6,6 @@ import { deliverWebhookEvent } from '../lib/webhooks';
 import { getDraft, setDraft, clearDraft, DRAFT_KEYS } from '../lib/draftStorage';
 import { useToast } from '../components/ui/Toaster';
 import { OBJECT_TYPES, OBJECT_STATUSES, formatObjectTypeLabel } from '../constants';
-import { slugify } from '../lib/slugify';
 import { useTaxonomy } from '../data/taxonomy';
 import { useTemplatesList } from '../data/templates';
 import { createObject } from '../data/createObject';
@@ -159,8 +158,6 @@ export default function ObjectNew() {
           if (parts.length) content = parts.join('\n\n');
         }
       }
-      const baseSlug = slugify(title || 'Untitled') || 'untitled';
-      const slug = baseSlug ? `${baseSlug}-${Date.now().toString(36)}` : `untitled-${Date.now().toString(36)}`;
       const finalTitle = title || 'Untitled';
       const objectId = createObject({
         userId: user.id,
@@ -173,7 +170,6 @@ export default function ObjectNew() {
           status: form.status || 'active',
           due_at: form.due_at ? new Date(form.due_at).toISOString() : null,
           remind_at: form.remind_at ? new Date(form.remind_at).toISOString() : null,
-          slug,
         },
         domainIds: form.domainIds,
         tagIds: form.tagIds,

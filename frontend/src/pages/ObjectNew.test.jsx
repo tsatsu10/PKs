@@ -97,7 +97,7 @@ describe('ObjectNew', () => {
     expect(client.getQueryData(qk.object.detail(id))).toMatchObject({ id, title: 'Fresh idea', user_id: 'owner' });
     const sent = sb.current.calls.find(isObjectInsert).ops.find(([m]) => m === 'insert')[1][0];
     expect(sent).toMatchObject({ id, user_id: 'owner', title: 'Fresh idea', type: 'note' });
-    expect(sent.slug).toMatch(/^fresh-idea-/);
+    expect(sent.slug).toBeUndefined();
     await act(async () => { insert.resolve(OK); await Promise.resolve(); });
     await waitFor(() => expect(side.deliverWebhookEvent).toHaveBeenCalledWith('object.created', expect.objectContaining({ objectId: id })));
   });

@@ -272,7 +272,7 @@ describe('ObjectPage', { timeout: 15_000 }, () => {
     expect(updates()).toHaveLength(0);
     await act(() => vi.advanceTimersByTimeAsync(800));
     const [call] = updates();
-    expect(call.ops).toContainEqual(['update', [{ title: 'New', slug: expect.stringMatching(/^new-/) }]]);
+    expect(call.ops).toContainEqual(['update', [{ title: 'New' }]]);
     expect(call.ops).toContainEqual(['eq', ['revision', 3]]);
     vi.useRealTimers(); // findBy polls with real timers
     expect(await screen.findByText('✓ Saved')).toBeInTheDocument();
