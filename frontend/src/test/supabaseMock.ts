@@ -46,7 +46,13 @@ export function mockSupabase() {
     return chain;
   };
   const auth = { refreshSession: vi.fn(() => Promise.resolve({ data: { session: null }, error: null })) };
-  const client = { from: vi.fn(from), rpc, storage, auth };
+  // Realtime: a channel whose on/subscribe chain and removeChannel do nothing.
+  const channel = vi.fn((_name: string) => {
+    const ch = { on: vi.fn(() => ch), subscribe: vi.fn(() => ch) };
+    return ch;
+  });
+  const removeChannel = vi.fn(() => Promise.resolve('ok'));
+  const client = { from: vi.fn(from), rpc, storage, auth, channel, removeChannel };
   return {
     client,
     calls,
