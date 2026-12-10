@@ -27,9 +27,9 @@ SELECT throws_ok(
   '42501', NULL, 'editor cannot rewrite created_at');
 SELECT lives_ok(
   $$UPDATE public.knowledge_objects SET title = 'Live 2', slug = 'live-2-00000000' WHERE id = '00000000-0000-0000-0000-000000000001'$$,
-  'editor update with slug (old client) is kept but slug is not changed');
-SELECT isnt((SELECT slug FROM public.knowledge_objects WHERE id = '00000000-0000-0000-0000-000000000001'),
-  'live-2-00000000', 'slug kept unchanged despite editor sending a new slug');
+  'editor rename with a client-sent slug lives');
+SELECT is((SELECT slug FROM public.knowledge_objects WHERE id = '00000000-0000-0000-0000-000000000001'),
+  'live-2-00000000', 'slug follows the editor rename (server-made)');
 SELECT isnt((SELECT title FROM public.knowledge_objects WHERE id = '00000000-0000-0000-0000-000000000001'),
   'Live', 'title did change from editor update');
 SELECT lives_ok(
