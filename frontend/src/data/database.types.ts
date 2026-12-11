@@ -1202,6 +1202,7 @@ export type Database = {
           key_points: Json | null
           last_viewed_at: string | null
           remind_at: string | null
+          reminder_notified_at: string | null
           revision: number
           slug: string | null
           source: string | null
@@ -1265,6 +1266,7 @@ export type Database = {
           key_points: Json | null
           last_viewed_at: string | null
           remind_at: string | null
+          reminder_notified_at: string | null
           revision: number
           slug: string | null
           source: string | null
