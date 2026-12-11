@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import { useIsMobile } from '../../breakpoints';
 import { isTypingTarget } from '../../lib/keyboard';
 import { CaptureProvider, useCapture } from '../capture/CaptureContext';
@@ -14,6 +15,7 @@ import { useRouteMeta } from './routeMeta';
 import ShortcutsModal from './ShortcutsModal';
 import Sidebar from './Sidebar';
 import TopBar from './TopBar';
+import { useNotificationsRealtime } from './useNotificationsRealtime';
 import { useHiddenForKeyboard } from './useKeyboardOpen';
 import { useRootClass } from './useRootClass';
 import './AppLayout.css';
@@ -40,6 +42,8 @@ export default function AppLayout({ children }) {
 
 function AppFrame({ children }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  useNotificationsRealtime(user?.id ?? null);
   const palette = usePalette();
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const isMobile = useIsMobile(768);

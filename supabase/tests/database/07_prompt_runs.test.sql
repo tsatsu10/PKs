@@ -18,11 +18,11 @@ SELECT is((SELECT count(*)::int FROM public.prompt_runs WHERE prompt_template_id
 SELECT throws_ok(
   format($$INSERT INTO public.prompt_runs (user_id, knowledge_object_id, status)
            VALUES (%L, '00000000-0000-0000-0000-000000000002', 'completed')$$, tests.uid('alice')),
-  '42501', NULL, 'cannot record a run against an object you cannot read (S13)');
-SELECT lives_ok(
+  '42501', NULL, 'clients cannot insert runs at all, even against an object they cannot read (S13)');
+SELECT throws_ok(
   format($$INSERT INTO public.prompt_runs (user_id, knowledge_object_id, status)
            VALUES (%L, '00000000-0000-0000-0000-000000000001', 'completed')$$, tests.uid('alice')),
-  'can record a run against your own object');
+  '42501', NULL, 'clients cannot record runs; run-prompt does');
 
 SELECT * FROM finish();
 ROLLBACK;

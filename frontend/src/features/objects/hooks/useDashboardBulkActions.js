@@ -1,14 +1,11 @@
 import { useState, useCallback, useMemo, useRef } from 'react';
 import { supabase } from '../../../lib/supabase';
-import { createNotification } from '../../../lib/notifications';
-import { logAudit } from '../../../lib/audit';
-import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from '../../../constants';
 import { getExportIncludeFromTemplate, buildObjectMarkdown, zipEntryName } from '../../../lib/export';
 import { downloadBlob } from '../../../lib/download';
 import { getErrorMessage } from '../../../lib/errors';
 import { resolveOwnedObjectIds } from '../lib/dashboardUtils';
 import { invalidateObjectLists } from '../../../data/objects';
-import { fetchFilteredObjectIds, fetchObjectsByIdsForExport } from '../../../data/exports';
+import { fetchFilteredObjectIds, fetchObjectsByIdsForExport, recordExport } from '../../../data/exports';
 
 /**
  * Dashboard selection, export, and bulk-action state/handlers.
@@ -102,8 +99,7 @@ export function useDashboardBulkActions({
       const blob = await zip.generateAsync({ type: 'blob' });
       downloadBlob(blob, `pks-export-${ids.length}-objects.zip`);
 
-      createNotification(user.id, 'export_completed', 'Bundle export completed', `${ids.length} objects exported as ZIP`, {});
-      logAudit(user.id, AUDIT_ACTIONS.EXPORT_RUN, AUDIT_ENTITY_TYPES.EXPORT_JOB, null, { objectCount: ids.length, format: exportFormat });
+      void recordExport(objs.map((o) => o.id), exportFormat);
       addToast('success', `Exported ${ids.length} objects`);
       setShowExportModal(false);
       if (exportScope === 'selected') clearSelection();
@@ -115,7 +111,7 @@ export function useDashboardBulkActions({
       setExporting(false);
     }
   }, [
-    addToast, setError, user?.id, exportScope, selectedIds, exportTemplate, exportFormat,
+    addToast, setError, exportScope, selectedIds, exportTemplate, exportFormat,
     fetchFilteredIds, clearSelection,
   ]);
 

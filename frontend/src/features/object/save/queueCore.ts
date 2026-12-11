@@ -7,7 +7,6 @@ import { onlineManager, type QueryClient } from '@tanstack/react-query';
 import { supabase } from '../../../lib/supabase';
 import { classifyError, getErrorMessage } from '../../../lib/errors';
 import { reportError } from '../../../lib/reportError';
-import { slugForTitle } from '../../../lib/objectForm';
 import { withKeepalive } from '../../../lib/keepalive';
 import { queryClient as defaultClient } from '../../../data/queryClient';
 import { qk } from '../../../data/keys';
@@ -114,7 +113,6 @@ export abstract class QueueCore {
     if (this.closed) return;
     const next: Patch = { ...fields };
     if (!this.isOwner) for (const k of OWNER_ONLY) delete next[k];
-    if (this.isOwner && typeof next.title === 'string') next.slug = slugForTitle(next.title, this.objectId);
     if (Object.keys(next).length === 0) return;
     this.queued = { ...this.queued, ...next };
     writeLocalCopy(this.userId, this.objectId, { fields: this.pending(), baseRevision: this.base });

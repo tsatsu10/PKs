@@ -30,14 +30,10 @@ vi.mock('../../components/BlockNoteEditor', () => ({
 vi.mock('../../lib/reportError', () => ({ reportError: vi.fn() }));
 const side = vi.hoisted(() => ({
   createObject: vi.fn(),
-  logAudit: vi.fn(),
   deliverWebhookEvent: vi.fn(),
-  createNotification: vi.fn(),
 }));
 vi.mock('../../data/createObject', () => ({ createObject: side.createObject }));
-vi.mock('../../lib/audit', () => ({ logAudit: side.logAudit }));
 vi.mock('../../lib/webhooks', () => ({ deliverWebhookEvent: side.deliverWebhookEvent }));
-vi.mock('../../lib/notifications', () => ({ createNotification: side.createNotification }));
 // Counts imports of the lazy form module: the factory runs on the first import only.
 const loads = vi.hoisted(() => ({ n: 0 }));
 vi.mock('./QuickCaptureForm', async (importOriginal) => {
@@ -118,7 +114,7 @@ describe('QuickCaptureDialog', () => {
     expect(side.createObject).not.toHaveBeenCalled();
   });
 
-  it('Save creates the object and its notification, toasts "Captured" with Open, and closes', async () => {
+  it('Save creates the object, toasts "Captured" with Open, and closes', async () => {
     mount();
     openWithShortcut();
     fireEvent.change(await titleField(), { target: { value: 'Thought' } });
@@ -129,7 +125,6 @@ describe('QuickCaptureDialog', () => {
       expect.objectContaining({ userId: 'u1', row: expect.objectContaining({ type: 'note', title: 'Thought', content: 'details' }) }),
       expect.anything(),
     );
-    expect(side.createNotification).toHaveBeenCalledWith('u1', 'object_created', 'Quick capture', 'Thought', { type: 'knowledge_object', id: 'obj-1' });
     expect(screen.getByText('Captured')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     expect(screen.getByTestId('where')).toHaveTextContent('/objects/obj-1');

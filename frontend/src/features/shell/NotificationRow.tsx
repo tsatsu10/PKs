@@ -1,11 +1,18 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, FilePlus, Sparkles, type LucideIcon } from 'lucide-react';
+import { AlarmClock, Bell, Download, FilePlus, Sparkles, type LucideIcon } from 'lucide-react';
 import type { NotificationRow as Notification } from '../../data/notifications';
 import { formatRelativeTime } from '../../lib/relativeTime';
 import './NotificationCenter.css';
 
-const ICONS: Record<string, LucideIcon> = { object_created: FilePlus, prompt_completed: Sparkles };
+const ICONS: Record<string, LucideIcon> = {
+  export_completed: Download,
+  prompt_saved: Sparkles,
+  reminder_due: AlarmClock,
+  // Rows written before the server took over notifications.
+  object_created: FilePlus,
+  prompt_completed: Sparkles,
+};
 
 export interface NotificationRowProps {
   notification: Notification;

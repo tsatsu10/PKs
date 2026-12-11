@@ -13,6 +13,7 @@ import {
   EMPTY_OUTPUT_BODY,
   failedRunOutput,
   isProvider,
+  ownedTemplateId,
   parseRunRequest,
   pickModel,
   type Provider,
@@ -337,12 +338,24 @@ Deno.serve(async (req) => {
         output_tokens: usage.output,
         truncated: truncated || outputTruncated, // input or output was cut
       };
-      const insertRun = (promptTemplateId: string | null | undefined) =>
-        supabase.from("prompt_runs").insert({ ...runFields, prompt_template_id: promptTemplateId })
+      // prompt_runs has no client INSERT policy: write with the admin client. Object access was proven by the
+      // RLS load above (404 otherwise); the template must be checked here, and a foreign one is recorded as NULL.
+      const admin = getAdminClient();
+      const insertRun = (promptTemplateId: string | null) =>
+        admin.from("prompt_runs").insert({ ...runFields, prompt_template_id: promptTemplateId })
           .select("id, created_at").single();
-      let { data: runRow, error: runErr } = await insertRun(input.promptTemplateId);
-      // The AI call is already paid for: a bad/deleted template id must not drop the run row.
-      if (runErr && input.promptTemplateId) {
+      const templateId = await ownedTemplateId(input.promptTemplateId, async (id) => {
+        const { data, error } = await admin.from("prompt_templates").select("id")
+          .eq("id", id).eq("user_id", user.id).maybeSingle();
+        if (error) {
+          console.error("Template ownership lookup failed", error.message);
+          throw error;
+        }
+        return !!data;
+      });
+      let { data: runRow, error: runErr } = await insertRun(templateId);
+      // The AI call is already paid for: a template deleted since the check must not drop the run row.
+      if (runErr && templateId) {
         console.error("Failed to record prompt run with template; retrying without it", runErr.message);
         ({ data: runRow, error: runErr } = await insertRun(null));
       }

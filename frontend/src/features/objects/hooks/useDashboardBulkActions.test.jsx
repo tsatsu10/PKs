@@ -13,10 +13,16 @@ vi.mock('../../../lib/supabase', () => ({
   },
 }));
 vi.mock('../../../data/objects', () => ({ invalidateObjectLists: vi.fn(async () => {}) }));
-vi.mock('../../../lib/notifications', () => ({ createNotification: vi.fn() }));
-vi.mock('../../../lib/audit', () => ({ logAudit: vi.fn() }));
+vi.mock('../../../data/exports', () => ({
+  fetchFilteredObjectIds: vi.fn(),
+  fetchObjectsByIdsForExport: vi.fn(async (ids) => ids.map((id) => ({ id, title: `T${id}`, content: 'x', domains: [], tags: [] }))),
+  recordExport: vi.fn(async () => {}),
+}));
+vi.mock('../../../lib/download', () => ({ downloadBlob: vi.fn() }));
 
 import { useDashboardBulkActions } from './useDashboardBulkActions';
+import { recordExport } from '../../../data/exports';
+import { downloadBlob } from '../../../lib/download';
 
 const objects = [{ id: 'a', user_id: 'u1' }, { id: 'b', user_id: 'u1' }];
 
@@ -43,5 +49,16 @@ describe('useDashboardBulkActions', () => {
     expect(result.current.bulkActionLoading).toBe(false);
     expect(addToast).toHaveBeenCalledTimes(1);
     expect(addToast).toHaveBeenCalledWith('success', 'Moved 2 to Trash');
+  });
+
+  it('records the export for the objects it bundled, in the chosen format', async () => {
+    const { result } = renderHook(() =>
+      useDashboardBulkActions({ user: { id: 'u1' }, addToast: vi.fn(), setError: vi.fn(), objects, appliedRpcPayload: {} }),
+    );
+    act(() => result.current.selectAllOnPage());
+    act(() => result.current.setExportFormat('txt'));
+    await act(async () => { await result.current.handleExportSelected(); });
+    expect(downloadBlob).toHaveBeenCalledTimes(1);
+    expect(recordExport).toHaveBeenCalledWith(['a', 'b'], 'txt');
   });
 });

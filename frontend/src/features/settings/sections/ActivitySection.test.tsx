@@ -107,6 +107,22 @@ describe('ActivitySection', () => {
     });
   });
 
+  it('words tag and link rows, and says "A collaborator" when someone else did it', async () => {
+    sb.current!.respond = (call) => ({
+      data: call.table === 'audit_logs' ? [
+        { id: '9', action: 'link_add', entity_type: 'knowledge_object', entity_id: 'o-a', actor_id: 'u2', payload: { title: 'Alpha', to_title: 'Beta' }, created_at: '2026-12-08T02:00:00Z' },
+        { id: '8', action: 'tag_add', entity_type: 'knowledge_object', entity_id: 'o-a', actor_id: 'u1', payload: { title: 'Alpha', name: 'work' }, created_at: '2026-12-08T01:00:00Z' },
+      ] : [],
+      error: null,
+    });
+    renderSection();
+    const today = await screen.findByRole('region', { name: 'Today' });
+    const rows = within(today).getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent('A collaborator linked “Alpha” to “Beta”');
+    expect(rows[1]).toHaveTextContent('You tagged “Alpha” “work”');
+    expect(within(screen.getByRole('combobox', { name: 'Action' })).getByRole('option', { name: 'Restored from Trash' })).toHaveValue('object_restore');
+  });
+
   it('words permanent deletes, and purges (done by the system, so no "You")', async () => {
     sb.current!.respond = (call) => ({
       data: call.table === 'audit_logs' ? [
