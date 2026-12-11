@@ -7,6 +7,11 @@ import { qk } from '../../data/keys';
 const h = vi.hoisted(() => ({
   subs: [] as Array<{ userId: string; onInsert: () => void; unsubscribe: ReturnType<typeof vi.fn> }>,
 }));
+// notifications.ts imports the real client, which throws without VITE_SUPABASE_* (as in CI).
+vi.mock('../../lib/supabase', async () => {
+  const { mockSupabase } = await import('../../test/supabaseMock');
+  return { supabase: mockSupabase().client };
+});
 vi.mock('../../data/notificationsRealtime', () => ({
   subscribeToNotifications: (userId: string, onInsert: () => void) => {
     const unsubscribe = vi.fn();
