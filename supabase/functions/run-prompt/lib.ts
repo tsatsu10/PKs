@@ -151,3 +151,16 @@ export function parseRunRequest(body: unknown): { ok: true; value: RunRequest } 
     },
   };
 }
+
+/** The template id to record on a run: only when the caller owns it; otherwise null (never throws). */
+export async function ownedTemplateId(
+  templateId: string | null | undefined,
+  isOwned: (id: string) => Promise<boolean>,
+): Promise<string | null> {
+  if (!templateId) return null;
+  try {
+    return (await isOwned(templateId)) ? templateId : null;
+  } catch {
+    return null;
+  }
+}

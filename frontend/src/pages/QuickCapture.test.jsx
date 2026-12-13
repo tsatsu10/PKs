@@ -16,10 +16,8 @@ vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'owner'
 vi.mock('../components/BlockNoteEditor', () => ({
   default: ({ value, onChange }) => <textarea aria-label="Body" value={value} onChange={(e) => onChange(e.target.value)} />,
 }));
-const side = vi.hoisted(() => ({ logAudit: vi.fn(), deliverWebhookEvent: vi.fn(), createNotification: vi.fn() }));
-vi.mock('../lib/audit', () => ({ logAudit: side.logAudit }));
+const side = vi.hoisted(() => ({ deliverWebhookEvent: vi.fn() }));
 vi.mock('../lib/webhooks', () => ({ deliverWebhookEvent: side.deliverWebhookEvent }));
-vi.mock('../lib/notifications', () => ({ createNotification: side.createNotification }));
 const navigate = vi.hoisted(() => vi.fn());
 vi.mock('react-router-dom', async (orig) => ({ ...(await orig()), useNavigate: () => navigate }));
 
@@ -55,9 +53,7 @@ describe('QuickCapture', () => {
     const id = path.split('/').pop();
     const sent = sb.current.calls.find(isObjectInsert).ops.find(([m]) => m === 'insert')[1][0];
     expect(sent).toMatchObject({ id, user_id: 'owner', type: 'note', title: 'Thought', content: 'details' });
-    expect(side.logAudit).not.toHaveBeenCalled();
     await act(async () => { insert.resolve(OK); await Promise.resolve(); });
-    await waitFor(() => expect(side.logAudit).toHaveBeenCalledWith('owner', expect.anything(), expect.anything(), id, expect.objectContaining({ title: 'Thought' })));
-    expect(side.createNotification).toHaveBeenCalled();
+    await waitFor(() => expect(side.deliverWebhookEvent).toHaveBeenCalledWith('object.created', expect.objectContaining({ objectId: id })));
   });
 });

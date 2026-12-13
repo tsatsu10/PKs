@@ -37,7 +37,7 @@ afterEach(() => cleanup());
 
 const mount = () => renderWithClient(<MemoryRouter><NotificationCenter /></MemoryRouter>);
 const openPanel = async () => {
-  fireEvent.click(await screen.findByRole('button', { name: /^Notifications, 3 unread/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Notifications, \d+ unread/ }));
   return screen.getByRole('dialog', { name: 'Notifications' });
 };
 
@@ -75,6 +75,20 @@ describe('NotificationCenter', () => {
     expect(link).toHaveAttribute('href', '/objects/o1');
     expect(link).toHaveTextContent('5m ago');
     expect(link).toHaveAccessibleName(/unread/i);
+  });
+
+  it('a reminder links to its object; a bundle export has no object to link to', async () => {
+    const unread = { read_at: null, body: null, created_at: new Date(now - 60_000).toISOString() };
+    const NEW_ROWS = [
+      { id: 'n3', type: 'reminder_due', title: 'Reminder: Call Sam', related_type: 'knowledge_object', related_id: 'o9', ...unread },
+      { id: 'n4', type: 'export_completed', title: 'Export ready', related_type: null, related_id: null, ...unread },
+    ];
+    sb.current!.respond = (call: Call) => (isCount(call) ? { data: null, error: null, count: 2 } : { data: NEW_ROWS, error: null });
+    mount();
+    const panel = await openPanel();
+    expect(await within(panel).findByRole('link', { name: /Reminder: Call Sam/ })).toHaveAttribute('href', '/objects/o9');
+    expect(within(panel).getByText('Export ready')).toBeInTheDocument();
+    expect(within(panel).queryByRole('link', { name: /Export ready/ })).toBeNull();
   });
 
   it('"Mark all read" updates every unread notification of the user', async () => {

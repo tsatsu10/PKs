@@ -21,8 +21,6 @@ vi.mock('../../lib/supabase', async () => {
 });
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'owner', email: 'me@example.com' } }) }));
 vi.mock('./Editor', () => ({ default: () => <textarea aria-label="Content" /> }));
-vi.mock('../../lib/audit', () => ({ logAudit: vi.fn() }));
-vi.mock('../../lib/notifications', () => ({ createNotification: vi.fn() }));
 vi.mock('../../lib/webhooks', () => ({ deliverWebhookEvent: vi.fn() }));
 vi.mock('../../lib/objectView', () => ({ touchObjectView: vi.fn() }));
 vi.mock('../../lib/reportError', () => ({ reportError: vi.fn() }));

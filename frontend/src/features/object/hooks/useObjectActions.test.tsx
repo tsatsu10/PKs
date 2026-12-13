@@ -14,13 +14,11 @@ vi.mock('../../../lib/supabase', async () => {
   sb.current = mockSupabase();
   return { supabase: sb.current.client };
 });
-vi.mock('../../../lib/audit', () => ({ logAudit: vi.fn() }));
 const navigate = vi.hoisted(() => vi.fn());
 vi.mock('react-router-dom', async (orig) => ({ ...(await orig<typeof import('react-router-dom')>()), useNavigate: () => navigate }));
 
 import { useObjectActions } from './useObjectActions';
 import { qk } from '../../../data/keys';
-import { logAudit } from '../../../lib/audit';
 
 function setup() {
   const client = createTestQueryClient();
@@ -40,7 +38,6 @@ beforeEach(() => {
   sb.current!.calls.length = 0;
   sb.current!.respond = () => OK;
   navigate.mockReset();
-  vi.mocked(logAudit).mockReset();
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -155,9 +152,7 @@ describe('useObjectActions', () => {
     expect(client.getQueryData(qk.object.detail(id))).toMatchObject({ id, title: 'Copy of First', content: 'body' });
     expect(client.getQueryData(qk.object.domains(id))).toEqual(domains);
     expect(client.getQueryData(qk.object.tags(id))).toEqual(tags);
-    expect(logAudit).not.toHaveBeenCalled();
     await act(async () => { insert.resolve(OK); await Promise.resolve(); });
-    await waitFor(() => expect(logAudit).toHaveBeenCalledWith('owner', expect.anything(), expect.anything(), id, expect.objectContaining({ duplicated_from: 'o1' })));
     const junction = (t: string) => sb.current!.calls.find((c) => c.table === t)!.ops.find(([m]) => m === 'insert')![1][0];
     expect(junction('knowledge_object_domains')).toEqual([{ knowledge_object_id: id, domain_id: 'd1' }]);
     expect(junction('knowledge_object_tags')).toEqual([{ knowledge_object_id: id, tag_id: 't1' }]);

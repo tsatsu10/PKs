@@ -1,4 +1,7 @@
 import { supabase } from '../lib/supabase';
+import { db } from './client';
+import { reportError } from '../lib/reportError';
+import type { ExportFormat } from '../features/object/exportFormats';
 import { unwrap } from './unwrap';
 import { chunk, IN_CHUNK } from './chunk';
 import { fetchAll } from './fetchAll';
@@ -82,5 +85,14 @@ export async function fetchFilteredObjectIds(payload: SearchPayload): Promise<st
       : unwrap(await supabase.rpc(rpc, args))) ?? []) as { id: string }[];
     ids.push(...rows.map((r) => r.id));
     if (rows.length < PAGE) return ids;
+  }
+}
+
+/** Tell the database a download succeeded; it writes the audit row and the notification. Never throws. */
+export async function recordExport(ids: string[], format: ExportFormat): Promise<void> {
+  try {
+    unwrap(await db.rpc('record_export', { p_object_ids: ids, p_format: format }));
+  } catch (error) {
+    reportError(error);
   }
 }

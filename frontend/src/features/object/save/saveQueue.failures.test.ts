@@ -14,7 +14,6 @@ vi.mock('../../../lib/reportError', () => ({ reportError: vi.fn() }));
 
 import { openSaveQueue, disposeAllSaveQueues, flushAllSaveQueues, prepareSignOut } from './saveQueue';
 import { readLocalCopy, writeLocalCopyNow } from './localCopy';
-import { slugForTitle } from '../../../lib/objectForm';
 
 const h = saveHarness(() => sb.current!);
 let n = 0;
@@ -182,7 +181,7 @@ describe('saveQueue: review fixes', () => {
   it('a save whose response was lost is recognised on reopen instead of raising a conflict', async () => {
     const json = [{ type: 'paragraph', props: { textColor: 'default', backgroundColor: 'default' }, content: [], children: [] }];
     const serverJson = [{ children: [], content: [], props: { backgroundColor: 'default', textColor: 'default' }, type: 'paragraph' }];
-    h.row = { ...h.row!, revision: 9, title: 'A', slug: slugForTitle('A', id), content: 'x', content_json: serverJson };
+    h.row = { ...h.row!, revision: 9, title: 'A', slug: `a-${id.slice(0, 8)}`, content: 'x', content_json: serverJson };
     await writeLocalCopyNow('u1', id, { fields: { title: 'A', content: 'x', content_json: json }, baseRevision: 3 });
     const { queue } = await open();
     await vi.advanceTimersByTimeAsync(800);

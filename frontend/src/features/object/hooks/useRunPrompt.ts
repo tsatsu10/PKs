@@ -2,14 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../../lib/supabase';
 import { isTypingTarget } from '../../../lib/keyboard';
-import { createNotification } from '../../../lib/notifications';
-import { logAudit } from '../../../lib/audit';
 import { deliverWebhookEvent } from '../../../lib/webhooks';
 import { getDeepSeekErrorMessage } from '../../../lib/deepseekKey';
 import { resolveRunSelection, modelForProvider, isServerSelection } from '../../../lib/aiProviders';
 import { getErrorMessage } from '../../../lib/errors';
 import { useNotifyError } from '../../../lib/useNotifyError';
-import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES, DEFAULT_AI_MODEL } from '../../../constants';
+import { DEFAULT_AI_MODEL } from '../../../constants';
 import { markOnboarding } from '../../../lib/onboardingProgress';
 import { useAiProviders } from '../../../data/settings';
 import { invalidateObjectLists } from '../../../data/objects';
@@ -34,8 +32,6 @@ const QUOTA_CODES = ['SERVER_KEY_QUOTA', 'SERVER_KEY_GLOBAL_QUOTA'];
 
 const appliesTo = (t: PromptTemplate, type: string | undefined) =>
   !(t.applies_to_types && t.applies_to_types.length) || (t.applies_to_types || []).includes(type as string);
-
-const ellipsis = (s: string, n: number) => `${s.slice(0, n)}${s.length > n ? '…' : ''}`;
 
 /**
  * The run-prompt panel: its state, the Ctrl+Shift+R shortcut, the `?runPrompt=` link,
@@ -245,8 +241,6 @@ export function useRunPrompt({ object, userId, promptTemplates, setPromptRuns, s
       setLastRun(null);
       setRunPromptText('');
       setRunTemplateId('');
-      createNotification(userId, 'prompt_completed', 'Prompt run saved', `Run saved for "${ellipsis(object.title, 50)}"`, { type: 'knowledge_object', id: object.id });
-      logAudit(userId, AUDIT_ACTIONS.PROMPT_RUN, AUDIT_ENTITY_TYPES.KNOWLEDGE_OBJECT, object.id, { prompt_template_id: runTemplateId || null });
       deliverWebhookEvent('prompt_run.completed', { objectId: object.id, objectTitle: object.title, promptTemplateId: runTemplateId || null });
     } catch (e) {
       setError(notifyError(e, 'Failed to save run'));
@@ -273,8 +267,6 @@ export function useRunPrompt({ object, userId, promptTemplates, setPromptRuns, s
       setLastRun(null);
       setRunTemplateId('');
       setRunPromptText('');
-      createNotification(userId, 'prompt_completed', 'Prompt saved as new object', `Created "${ellipsis(title, 60)}"`, { type: 'knowledge_object', id: newId });
-      logAudit(userId, AUDIT_ACTIONS.PROMPT_RUN, AUDIT_ENTITY_TYPES.KNOWLEDGE_OBJECT, object.id, { prompt_template_id: runTemplateId || null, created_object_id: newId });
       deliverWebhookEvent('prompt_run.completed', { objectId: object.id, createdObjectId: newId, promptTemplateId: runTemplateId || null });
       await invalidateObjectLists();
       navigate(`/objects/${newId}`);

@@ -52,7 +52,7 @@ export const LOAD_THEIRS_REASON = 'Unsaved edit kept from a conflict';
 export const SNAPSHOT_KEYS = ['title', 'content', 'content_json', 'summary', 'key_points'] as const;
 
 export const OWNER_ONLY = ['type', 'status', 'due_at', 'remind_at', 'cover_url'] as const;
-export type Patch = SaveFields & { slug?: string | null };
+export type Patch = SaveFields;
 export type Row = Record<string, unknown> & { id: string; revision: number; title?: string; updated_at?: string; current_version?: number };
 
 export type Options = { objectId: string; userId: string; isOwner: boolean; baseRevision: number; client?: QueryClient };

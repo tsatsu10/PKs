@@ -23,8 +23,6 @@ const auth = vi.hoisted(() => ({ currentUser: 'owner' }));
 vi.mock('../../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: auth.currentUser, timezone: 'Africa/Accra' } }) }));
 vi.mock('../Editor', () => ({ default: () => <textarea aria-label="Content" /> }));
 vi.mock('../../../components/BlockNoteViewer', () => ({ default: () => null }));
-vi.mock('../../../lib/audit', () => ({ logAudit: vi.fn() }));
-vi.mock('../../../lib/notifications', () => ({ createNotification: vi.fn() }));
 vi.mock('../../../lib/webhooks', () => ({ deliverWebhookEvent: vi.fn() }));
 vi.mock('../../../lib/objectView', () => ({ touchObjectView: vi.fn() }));
 vi.mock('../../../lib/reportError', () => ({ reportError: vi.fn() }));

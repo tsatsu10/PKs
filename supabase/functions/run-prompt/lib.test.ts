@@ -6,6 +6,7 @@ import {
   EMPTY_OUTPUT_BODY,
   failedRunOutput,
   LIMITS,
+  ownedTemplateId,
   parseRunRequest,
   pickModel,
   redactSecrets,
@@ -122,4 +123,14 @@ Deno.test("upstreamFailure: other errors are 502 UPSTREAM_ERROR, generic on the 
 Deno.test("server-key runs default to Claude", () => {
   assertEquals(DEFAULT_SERVER_PROVIDER, "anthropic");
   assertEquals(pickModel(DEFAULT_SERVER_PROVIDER, "claude-opus-5", true), "claude-sonnet-5");
+});
+
+Deno.test("ownedTemplateId records only templates the caller owns", async () => {
+  assertEquals(await ownedTemplateId("t1", async () => false), null);
+  assertEquals(await ownedTemplateId("t1", async () => true), "t1");
+  let called = false;
+  const spy = async () => { called = true; return true; };
+  assertEquals(await ownedTemplateId(null, spy), null);
+  assertEquals(called, false);
+  assertEquals(await ownedTemplateId("t1", async () => { throw new Error("x"); }), null);
 });

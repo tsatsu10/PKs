@@ -80,11 +80,12 @@ describe('saveQueue: one request in flight', () => {
 });
 
 describe('saveQueue: patch rules', () => {
-  it('an owner title change sends a slug', async () => {
+  it('a title change sends no slug', async () => {
     const { queue } = await open();
     queue.change({ title: 'New title' });
     await vi.advanceTimersByTimeAsync(800);
-    expect(String(h.patch(0).slug)).toMatch(/^new-title-/);
+    expect(h.patch(0)).toEqual({ title: 'New title' });
+    expect('slug' in h.patch(0)).toBe(false);
   });
 
   it('an editor title change sends no slug, and owner-only fields are dropped', async () => {

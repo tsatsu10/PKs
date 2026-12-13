@@ -38,8 +38,6 @@ vi.mock('./Editor', () => ({
 vi.mock('../../components/BlockNoteViewer', () => ({
   default: ({ content }: { content: string }) => <div data-testid="viewer">{content}</div>,
 }));
-vi.mock('../../lib/audit', () => ({ logAudit: vi.fn() }));
-vi.mock('../../lib/notifications', () => ({ createNotification: vi.fn() }));
 vi.mock('../../lib/webhooks', () => ({ deliverWebhookEvent: vi.fn() }));
 vi.mock('../../lib/objectView', () => ({ touchObjectView: vi.fn() }));
 vi.mock('../../lib/reportError', () => ({ reportError: vi.fn() }));
@@ -274,7 +272,7 @@ describe('ObjectPage', { timeout: 15_000 }, () => {
     expect(updates()).toHaveLength(0);
     await act(() => vi.advanceTimersByTimeAsync(800));
     const [call] = updates();
-    expect(call.ops).toContainEqual(['update', [{ title: 'New', slug: expect.stringMatching(/^new-/) }]]);
+    expect(call.ops).toContainEqual(['update', [{ title: 'New' }]]);
     expect(call.ops).toContainEqual(['eq', ['revision', 3]]);
     vi.useRealTimers(); // findBy polls with real timers
     expect(await screen.findByText('✓ Saved')).toBeInTheDocument();

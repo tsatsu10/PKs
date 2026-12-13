@@ -2,14 +2,10 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getErrorMessage } from '../lib/errors';
-import { logAudit } from '../lib/audit';
 import { deliverWebhookEvent } from '../lib/webhooks';
-import { createNotification } from '../lib/notifications';
 import { getDraft, setDraft, clearDraft, DRAFT_KEYS } from '../lib/draftStorage';
-import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from '../constants';
 import { useToast } from '../components/ui/Toaster';
 import { OBJECT_TYPES, OBJECT_STATUSES, formatObjectTypeLabel } from '../constants';
-import { slugify } from '../lib/slugify';
 import { useTaxonomy } from '../data/taxonomy';
 import { useTemplatesList } from '../data/templates';
 import { createObject } from '../data/createObject';
@@ -162,8 +158,6 @@ export default function ObjectNew() {
           if (parts.length) content = parts.join('\n\n');
         }
       }
-      const baseSlug = slugify(title || 'Untitled') || 'untitled';
-      const slug = baseSlug ? `${baseSlug}-${Date.now().toString(36)}` : `untitled-${Date.now().toString(36)}`;
       const finalTitle = title || 'Untitled';
       const objectId = createObject({
         userId: user.id,
@@ -176,7 +170,6 @@ export default function ObjectNew() {
           status: form.status || 'active',
           due_at: form.due_at ? new Date(form.due_at).toISOString() : null,
           remind_at: form.remind_at ? new Date(form.remind_at).toISOString() : null,
-          slug,
         },
         domainIds: form.domainIds,
         tagIds: form.tagIds,
@@ -185,9 +178,7 @@ export default function ObjectNew() {
         onCreated: (createdId) => {
           // The draft goes only once the row exists: a failed create must not lose what was typed.
           clearDraft(DRAFT_KEYS.new);
-          logAudit(user.id, AUDIT_ACTIONS.OBJECT_CREATE, AUDIT_ENTITY_TYPES.KNOWLEDGE_OBJECT, createdId, { title: finalTitle, type: form.type });
           deliverWebhookEvent('object.created', { objectId: createdId, title: finalTitle, type: form.type });
-          createNotification(user.id, 'object_created', 'Object created', finalTitle.slice(0, 80), { type: 'knowledge_object', id: createdId });
         },
       }, queryClient);
       addToast('success', 'Object created');

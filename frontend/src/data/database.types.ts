@@ -17,6 +17,7 @@ export type Database = {
       audit_logs: {
         Row: {
           action: string
+          actor_id: string | null
           created_at: string
           entity_id: string | null
           entity_type: string
@@ -26,6 +27,7 @@ export type Database = {
         }
         Insert: {
           action: string
+          actor_id?: string | null
           created_at?: string
           entity_id?: string | null
           entity_type: string
@@ -35,6 +37,7 @@ export type Database = {
         }
         Update: {
           action?: string
+          actor_id?: string | null
           created_at?: string
           entity_id?: string | null
           entity_type?: string
@@ -506,6 +509,7 @@ export type Database = {
           key_points: Json | null
           last_viewed_at: string | null
           remind_at: string | null
+          reminder_notified_at: string | null
           revision: number
           slug: string | null
           source: string | null
@@ -532,6 +536,7 @@ export type Database = {
           key_points?: Json | null
           last_viewed_at?: string | null
           remind_at?: string | null
+          reminder_notified_at?: string | null
           revision?: number
           slug?: string | null
           source?: string | null
@@ -558,6 +563,7 @@ export type Database = {
           key_points?: Json | null
           last_viewed_at?: string | null
           remind_at?: string | null
+          reminder_notified_at?: string | null
           revision?: number
           slug?: string | null
           source?: string | null
@@ -1142,6 +1148,10 @@ export type Database = {
       markdown_plain_text: { Args: { p_md: string }; Returns: string }
       merge_case_duplicate_taxonomy: { Args: never; Returns: undefined }
       owns_knowledge_object: { Args: { obj_id: string }; Returns: boolean }
+      record_export: {
+        Args: { p_format: string; p_object_ids: string[] }
+        Returns: undefined
+      }
       report_client_error: {
         Args: {
           p_app_version: string
@@ -1192,6 +1202,7 @@ export type Database = {
           key_points: Json | null
           last_viewed_at: string | null
           remind_at: string | null
+          reminder_notified_at: string | null
           revision: number
           slug: string | null
           source: string | null
@@ -1255,6 +1266,7 @@ export type Database = {
           key_points: Json | null
           last_viewed_at: string | null
           remind_at: string | null
+          reminder_notified_at: string | null
           revision: number
           slug: string | null
           source: string | null

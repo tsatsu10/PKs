@@ -3,13 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { getErrorMessage } from '../../lib/errors';
-import { logAudit } from '../../lib/audit';
 import { deliverWebhookEvent } from '../../lib/webhooks';
-import { createNotification } from '../../lib/notifications';
 import { getDraft, setDraft, clearDraft, DRAFT_KEYS } from '../../lib/draftStorage';
 import { ariaKeyshortcuts } from '../../lib/keyboardMap';
 import { createObject } from '../../data/createObject';
-import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from '../../constants';
 import { useToast } from '../../components/ui/Toaster';
 import BlockNoteEditor from '../../components/BlockNoteEditor';
 import Button, { ButtonLink } from '../../components/ui/Button';
@@ -95,9 +92,7 @@ export default function QuickCaptureForm({ variant, onDone }: QuickCaptureFormPr
           // typed), and only if it is still this capture's draft, not the next one's.
           const stored = getDraft(DRAFT_KEYS.quick);
           if (!stored || (stored.title === saved.title && stored.content === saved.content)) clearDraft(DRAFT_KEYS.quick);
-          logAudit(user.id, AUDIT_ACTIONS.OBJECT_CREATE, AUDIT_ENTITY_TYPES.KNOWLEDGE_OBJECT, createdId, { title: t, type: 'note' });
           deliverWebhookEvent('object.created', { objectId: createdId, title: t, type: 'note' });
-          createNotification(user.id, 'object_created', 'Quick capture', t.slice(0, 80), { type: 'knowledge_object', id: createdId });
         },
         // The dialog has already closed or reset: say so, and open the object, where Retry lives.
         // (The page variant navigates to the object, which shows the failure itself.)

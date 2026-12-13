@@ -94,7 +94,8 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 2.118.0
-      # The app needs auth (gotrue), REST (kong + postgrest) and storage; nothing here uses realtime.
+      # The app needs auth (gotrue), REST (kong + postgrest) and storage. It also opens a Realtime socket for the
+      # notification bell; that fails harmlessly without the realtime service (TanStack refetch-on-focus is the fallback).
       # The image registry sometimes rate-limits pulls ("Rate exceeded"); the CLI's own retry then
       # trips over ports held by its first attempt. Stop cleanly and try once more.
       - name: Start the local stack
