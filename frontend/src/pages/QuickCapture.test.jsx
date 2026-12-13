@@ -16,8 +16,6 @@ vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'owner'
 vi.mock('../components/BlockNoteEditor', () => ({
   default: ({ value, onChange }) => <textarea aria-label="Body" value={value} onChange={(e) => onChange(e.target.value)} />,
 }));
-const side = vi.hoisted(() => ({ deliverWebhookEvent: vi.fn() }));
-vi.mock('../lib/webhooks', () => ({ deliverWebhookEvent: side.deliverWebhookEvent }));
 const navigate = vi.hoisted(() => vi.fn());
 vi.mock('react-router-dom', async (orig) => ({ ...(await orig()), useNavigate: () => navigate }));
 
@@ -31,7 +29,6 @@ beforeEach(() => {
   sessionStorage.clear();
   sb.current.calls.length = 0;
   navigate.mockReset();
-  Object.values(side).forEach((f) => f.mockReset());
 });
 
 describe('QuickCapture', () => {
@@ -54,6 +51,5 @@ describe('QuickCapture', () => {
     const sent = sb.current.calls.find(isObjectInsert).ops.find(([m]) => m === 'insert')[1][0];
     expect(sent).toMatchObject({ id, user_id: 'owner', type: 'note', title: 'Thought', content: 'details' });
     await act(async () => { insert.resolve(OK); await Promise.resolve(); });
-    await waitFor(() => expect(side.deliverWebhookEvent).toHaveBeenCalledWith('object.created', expect.objectContaining({ objectId: id })));
   });
 });

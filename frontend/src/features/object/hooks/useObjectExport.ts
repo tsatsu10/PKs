@@ -5,7 +5,6 @@ import {
 } from '../../../lib/export';
 import { markdownToHtml } from '../../../lib/markdown';
 import { downloadBlob, printHtml } from '../../../lib/download';
-import { deliverWebhookEvent } from '../../../lib/webhooks';
 import { getErrorMessage } from '../../../lib/errors';
 import { useToast } from '../../../components/ui/Toaster';
 import { recordExport } from '../../../data/exports';
@@ -62,9 +61,6 @@ export function useObjectExport({ object, userId, objectDomains, objectTags, out
       }
 
       const formatLabel = LABELS[fmt] || fmt;
-      if (fmt !== 'pdf') {
-        deliverWebhookEvent('export.completed', { objectId: object.id, title: object.title, format: fmt });
-      }
       if (fmt !== 'docx') void recordExport([object.id], fmt); // docx records inside its blob guard
       addToast('success', fmt === 'pdf' ? 'Print dialog opened: choose "Save as PDF"' : `Export downloaded as ${formatLabel}`);
       setShow(false);

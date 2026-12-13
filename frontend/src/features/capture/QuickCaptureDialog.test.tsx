@@ -30,10 +30,8 @@ vi.mock('../../components/BlockNoteEditor', () => ({
 vi.mock('../../lib/reportError', () => ({ reportError: vi.fn() }));
 const side = vi.hoisted(() => ({
   createObject: vi.fn(),
-  deliverWebhookEvent: vi.fn(),
 }));
 vi.mock('../../data/createObject', () => ({ createObject: side.createObject }));
-vi.mock('../../lib/webhooks', () => ({ deliverWebhookEvent: side.deliverWebhookEvent }));
 // Counts imports of the lazy form module: the factory runs on the first import only.
 const loads = vi.hoisted(() => ({ n: 0 }));
 vi.mock('./QuickCaptureForm', async (importOriginal) => {
