@@ -128,14 +128,6 @@ export async function assertResolvesToPublicIp(hostname: string): Promise<void> 
   }
 }
 
-/** Event names clients may send. Keep in sync with WEBHOOK_EVENTS in frontend/src/constants/index.js. */
-export const WEBHOOK_EVENTS = ["object.created", "prompt_run.completed", "export.completed"] as const;
-export const MAX_PAYLOAD_BYTES = 16 * 1024;
-
-export function isAllowedEvent(event: unknown): event is typeof WEBHOOK_EVENTS[number] {
-  return typeof event === "string" && (WEBHOOK_EVENTS as readonly string[]).includes(event);
-}
-
 async function hmac(secret: string, message: string): Promise<Uint8Array> {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -151,10 +143,6 @@ export async function signPayload(secret: string, timestamp: number, body: strin
 /** Legacy base64 HMAC over the body only; removed in the contract task. */
 export async function legacySignature(secret: string, body: string): Promise<string> {
   return btoa(String.fromCharCode(...await hmac(secret, body)));
-}
-
-export function countDelivered(results: PromiseSettledResult<Response | undefined>[]): number {
-  return results.filter((r) => r.status === "fulfilled" && r.value?.ok === true).length;
 }
 
 /**
