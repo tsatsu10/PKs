@@ -11,19 +11,28 @@ export async function deliverOne(
 ): Promise<{ status: number | null; error: string | null }> {
   const doFetch = deps.fetch ?? fetch;
   const assertPublic = deps.assertPublic ?? assertResolvesToPublicIp;
+  if (!row.url) return { status: null, error: "No webhook URL" };
+  const check = isWebhookUrlAllowed(row.url);
+  if (!check.allowed) return { status: null, error: check.reason ?? "Webhook URL not allowed" };
+  // Our own guard: its messages are fixed strings about the user's own URL, safe to show.
   try {
-    if (!row.url) return { status: null, error: "No webhook URL" };
-    const check = isWebhookUrlAllowed(row.url);
-    if (!check.allowed) return { status: null, error: check.reason ?? "Webhook URL not allowed" };
     await assertPublic(new URL(row.url).hostname.toLowerCase());
+  } catch (e) {
+    return { status: null, error: e instanceof Error ? e.message : "Webhook host not allowed" };
+  }
+  // Network errors can describe internal hosts (DNS rebinding), and last_error is user-visible:
+  // log the raw error server-side and return a generic message.
+  try {
     const { body, headers } = await buildDeliveryRequest(row, Math.floor(Date.now() / 1000));
     const res = await doFetch(row.url, {
       method: "POST", headers, body, redirect: "manual", signal: AbortSignal.timeout(10_000),
     });
-    try { await res.body?.cancel(); } catch { /* best-effort */ }
+    try { await res.body?.cancel(); } catch (e) { console.error("webhook body cancel failed", row.id, e); }
     return { status: res.status, error: null };
   } catch (e) {
-    return { status: null, error: e instanceof Error ? e.message : String(e) };
+    console.error("webhook delivery failed", row.id, e);
+    const timedOut = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
+    return { status: null, error: timedOut ? "Timed out after 10 seconds" : "Could not connect" };
   }
 }
 
