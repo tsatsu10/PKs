@@ -14,9 +14,30 @@ Deno.test("200 and 500 report status", async () => {
   assertEquals(await deliverOne(row(), { fetch: fakeFetch(500), assertPublic }), { status: 500, error: null });
 });
 
-Deno.test("thrown error returns message", async () => {
-  const f = (() => Promise.reject(new Error("boom"))) as typeof fetch;
-  assertEquals(await deliverOne(row(), { fetch: f, assertPublic }), { status: null, error: "boom" });
+function quiet<T>(fn: () => Promise<T>): Promise<T> {
+  const orig = console.error;
+  console.error = () => {};
+  return fn().finally(() => { console.error = orig; });
+}
+
+Deno.test("thrown error is mapped, raw message not exposed", async () => {
+  const f = (() => Promise.reject(new Error("boom 10.0.0.5:5432"))) as typeof fetch;
+  assertEquals(await quiet(() => deliverOne(row(), { fetch: f, assertPublic })), { status: null, error: "Could not connect" });
+});
+
+Deno.test("timeout is mapped", async () => {
+  const f = (() => Promise.reject(new DOMException("t", "TimeoutError"))) as typeof fetch;
+  assertEquals(await quiet(() => deliverOne(row(), { fetch: f, assertPublic })), { status: null, error: "Timed out after 10 seconds" });
+});
+
+Deno.test("assertPublic rejection is returned, fetch not called, host lower-cased", async () => {
+  const calls: string[] = [];
+  const hosts: string[] = [];
+  const ap = (h: string) => { hosts.push(h); return Promise.reject(new Error("Webhook host resolves to a private address")); };
+  const r = await deliverOne(row({ url: "https://Hooks.Example.com/x" }), { fetch: fakeFetch(200, calls), assertPublic: ap });
+  assertEquals(r, { status: null, error: "Webhook host resolves to a private address" });
+  assertEquals(calls.length, 0);
+  assertEquals(hosts, ["hooks.example.com"]);
 });
 
 Deno.test("disallowed or missing url never fetches", async () => {
