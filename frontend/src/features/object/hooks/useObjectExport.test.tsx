@@ -3,7 +3,6 @@ import { renderHook, act } from '@testing-library/react';
 
 vi.mock('../../../data/exports', () => ({ recordExport: vi.fn(async () => {}) }));
 vi.mock('../../../lib/download', () => ({ downloadBlob: vi.fn(), printHtml: vi.fn(() => true) }));
-vi.mock('../../../lib/webhooks', () => ({ deliverWebhookEvent: vi.fn() }));
 vi.mock('../../../components/ui/Toaster', () => ({ useToast: () => ({ addToast: vi.fn() }) }));
 
 import { useObjectExport } from './useObjectExport';

@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { getErrorMessage } from '../../lib/errors';
-import { deliverWebhookEvent } from '../../lib/webhooks';
 import { getDraft, setDraft, clearDraft, DRAFT_KEYS } from '../../lib/draftStorage';
 import { ariaKeyshortcuts } from '../../lib/keyboardMap';
 import { createObject } from '../../data/createObject';
@@ -87,12 +86,11 @@ export default function QuickCaptureForm({ variant, onDone }: QuickCaptureFormPr
       const objectId = createObject({
         userId: user.id,
         row: { type: 'note', title: t, content: c, summary: null, source: null },
-        onCreated: (createdId: string) => {
+        onCreated: () => {
           // The draft goes only once the row exists (a failed create must not lose what was
           // typed), and only if it is still this capture's draft, not the next one's.
           const stored = getDraft(DRAFT_KEYS.quick);
           if (!stored || (stored.title === saved.title && stored.content === saved.content)) clearDraft(DRAFT_KEYS.quick);
-          deliverWebhookEvent('object.created', { objectId: createdId, title: t, type: 'note' });
         },
         // The dialog has already closed or reset: say so, and open the object, where Retry lives.
         // (The page variant navigates to the object, which shows the failure itself.)

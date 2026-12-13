@@ -38,7 +38,6 @@ vi.mock('./Editor', () => ({
 vi.mock('../../components/BlockNoteViewer', () => ({
   default: ({ content }: { content: string }) => <div data-testid="viewer">{content}</div>,
 }));
-vi.mock('../../lib/webhooks', () => ({ deliverWebhookEvent: vi.fn() }));
 vi.mock('../../lib/objectView', () => ({ touchObjectView: vi.fn() }));
 vi.mock('../../lib/reportError', () => ({ reportError: vi.fn() }));
 const dl = vi.hoisted(() => ({ downloadBlob: vi.fn(), printHtml: vi.fn(() => true) }));
