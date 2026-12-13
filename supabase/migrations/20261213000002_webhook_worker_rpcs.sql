@@ -54,8 +54,8 @@ BEGIN
   UPDATE public.webhook_deliveries d
   SET status = 'cancelled',
       last_error = CASE
-        WHEN NOT (i.type = 'webhook' AND i.enabled AND jsonb_typeof(COALESCE(i.config, '{}'::jsonb)->'url') = 'string'
-                  AND COALESCE(i.config, '{}'::jsonb)->>'url' <> '')
+        WHEN (i.type = 'webhook' AND i.enabled AND jsonb_typeof(COALESCE(i.config, '{}'::jsonb)->'url') = 'string'
+                  AND COALESCE(i.config, '{}'::jsonb)->>'url' <> '') IS NOT TRUE
           THEN 'Webhook turned off'
         ELSE 'No longer subscribed'
       END
@@ -64,8 +64,8 @@ BEGIN
     AND (d.status = 'pending'
          OR (d.status = 'delivering' AND COALESCE(d.claimed_at, d.created_at) < now() - interval '5 minutes'))
     AND (
-      NOT (i.type = 'webhook' AND i.enabled AND jsonb_typeof(COALESCE(i.config, '{}'::jsonb)->'url') = 'string'
-           AND COALESCE(i.config, '{}'::jsonb)->>'url' <> '')
+      (i.type = 'webhook' AND i.enabled AND jsonb_typeof(COALESCE(i.config, '{}'::jsonb)->'url') = 'string'
+           AND COALESCE(i.config, '{}'::jsonb)->>'url' <> '') IS NOT TRUE
       OR (d.event <> 'ping' AND NOT (
         CASE WHEN jsonb_typeof(COALESCE(i.config, '{}'::jsonb)->'events') = 'array'
              THEN jsonb_array_length(COALESCE(i.config, '{}'::jsonb)->'events') = 0

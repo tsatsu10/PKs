@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(84);
+SELECT plan(86);
 
 SELECT tests.create_user('alice');
 SELECT tests.create_user('bob');
@@ -105,6 +105,23 @@ INSERT INTO public.webhook_deliveries (id, user_id, integration_id, event, next_
   ('d1000000-0000-0000-0000-000000000033', tests.uid('alice'), 'a0000000-0000-0000-0000-00000000000d', 'export.completed', now() - interval '1 minute');
 INSERT INTO claimed SELECT * FROM public.claim_webhook_deliveries();
 SELECT is((SELECT array_agg(id)::text FROM claimed), '{d1000000-0000-0000-0000-000000000033}', 'a string events value counts as all events');
+TRUNCATE claimed;
+
+-- no usable url (config '{}', NULL, or url null): cancelled, never claimed with a NULL url
+INSERT INTO public.integrations (id, user_id, name, type, enabled, config) VALUES
+  ('a0000000-0000-0000-0000-000000000021', tests.uid('bob'), 'U1', 'webhook', true, '{"url":"https://u1.example.com/h"}'),
+  ('a0000000-0000-0000-0000-000000000022', tests.uid('bob'), 'U2', 'webhook', true, '{"url":"https://u2.example.com/h"}'),
+  ('a0000000-0000-0000-0000-000000000023', tests.uid('bob'), 'U3', 'webhook', true, '{"url":"https://u3.example.com/h"}');
+INSERT INTO public.webhook_deliveries (id, user_id, integration_id, event, next_attempt_at) VALUES
+  ('d1000000-0000-0000-0000-0000000000a1', tests.uid('bob'), 'a0000000-0000-0000-0000-000000000021', 'object.created', now() - interval '1 minute'),
+  ('d1000000-0000-0000-0000-0000000000a2', tests.uid('bob'), 'a0000000-0000-0000-0000-000000000022', 'object.created', now() - interval '1 minute'),
+  ('d1000000-0000-0000-0000-0000000000a3', tests.uid('bob'), 'a0000000-0000-0000-0000-000000000023', 'ping', now() - interval '1 minute');
+UPDATE public.integrations SET config = '{}' WHERE id = 'a0000000-0000-0000-0000-000000000021';
+UPDATE public.integrations SET config = NULL WHERE id = 'a0000000-0000-0000-0000-000000000022';
+UPDATE public.integrations SET config = '{"url":null}' WHERE id = 'a0000000-0000-0000-0000-000000000023';
+INSERT INTO claimed SELECT * FROM public.claim_webhook_deliveries();
+SELECT is((SELECT count(*)::int FROM claimed), 0, 'config {}, NULL or url null: nothing claimed');
+SELECT is((SELECT count(*)::int FROM public.webhook_deliveries WHERE id::text LIKE 'd1000000-0000-0000-0000-0000000000a%' AND status = 'cancelled' AND last_error = 'Webhook turned off'), 3, 'those rows are cancelled');
 TRUNCATE claimed;
 
 -- deleting the integration removes its rows
