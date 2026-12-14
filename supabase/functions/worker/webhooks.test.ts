@@ -167,3 +167,11 @@ Deno.test("runStorage: loops on full batches and stops at the budget", async () 
   await runStorage(b.admin, { now: () => (t += 25_000), budgetMs: 40_000 });
   assertEquals(b.calls.filter((c) => c.name === "list_storage_deletions").length, 2);
 });
+
+Deno.test("runStorage: a failure in a full batch ends the run (one attempt per row per run)", async () => {
+  const full = Array.from({ length: 100 }, (_, i) => stRow(i));
+  const { admin, calls } = fakeAdmin([full, full], { removeFails: true });
+  const r = await runStorage(admin, { now: () => 0 });
+  assertEquals(r.failed, 100);
+  assertEquals(calls.filter((c) => c.name === "list_storage_deletions").length, 1);
+});
