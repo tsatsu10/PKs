@@ -211,7 +211,7 @@
   align-items: center;
   gap: var(--pks-space-3);
   min-width: 0;
-  height: 36px;
+  height: var(--pks-topbar-control);
   padding: 0 var(--pks-space-3) 0 var(--pks-space-4);
   border: 1px solid var(--pks-border-subtle);
   border-radius: var(--pks-radius-md);
@@ -236,8 +236,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: var(--pks-topbar-control);
+  height: var(--pks-topbar-control);
   padding: 0;
   border: 1px solid var(--pks-border-subtle);
   border-radius: var(--pks-radius-md);

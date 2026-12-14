@@ -1,5 +1,5 @@
 .ui-card {
-  padding: 18px var(--pks-space-6);
+  padding: var(--pks-card-padding);
   border: 1px solid var(--pks-border-divider);
   border-radius: var(--pks-radius-xl);
   background: var(--pks-surface-card);
