@@ -234,6 +234,22 @@ describe('IntegrationsSection', () => {
     expect(await screen.findByText('Turn this webhook on to send a test.')).toBeInTheDocument();
   });
 
+  it('shows "Webhook not found" for a 42501, not the sign-in hint', async () => {
+    sendTest.mockRejectedValue({ code: '42501', message: 'Webhook not found' });
+    renderSection();
+    await openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Send test' }));
+    expect(await screen.findByText('Webhook not found')).toBeInTheDocument();
+  });
+
+  it('keeps the sign-in hint for any other 42501', async () => {
+    sendTest.mockRejectedValue({ code: '42501', message: 'permission denied' });
+    renderSection();
+    await openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Send test' }));
+    expect(await screen.findByText(/Sign out and sign in again/)).toBeInTheDocument();
+  });
+
   it('the log shows each delivery with its status, HTTP code and error', async () => {
     deliveries = [
       delivery({ id: 'a', status: 'failed', attempts: 6, last_status: 500, last_error: 'HTTP 500' }),

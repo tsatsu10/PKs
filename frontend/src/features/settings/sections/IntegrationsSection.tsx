@@ -225,9 +225,11 @@ export default function IntegrationsSection() {
       addToast('success', 'Test event queued');
       setLogId(id);
     } catch (err) {
-      // 22023 is the server's "turn this webhook on" message: written for people, but not a P0001.
+      // The RPC's 22023 and "Webhook not found" (42501) messages are written for people but are not P0001.
+      // Its other 42501 (no signed-in user) keeps the sign-in hint.
       const { code, message } = (err ?? {}) as { code?: string; message?: string };
-      notifyError(err, code === '22023' && message ? { message } : 'Failed to send test');
+      const own = code === '22023' || (code === '42501' && message === 'Webhook not found');
+      notifyError(err, own && message ? { message } : 'Failed to send test');
     }
   }
 
