@@ -17,6 +17,14 @@
   --pks-layout-settings-nav: 220px;
   --pks-layout-mobile-gutter: 16px;
   --pks-layout-mobile-text-gutter: 20px;
+  /* Primitive sizes the compact media query below shrinks. */
+  --pks-nav-item-height: 36px;
+  --pks-topbar-control: 36px;
+  --pks-button-padding: 10px 18px;
+  --pks-button-sm-height: 32px;
+  --pks-card-padding: 18px var(--pks-space-6);
+  --pks-object-row-height: 60px;
+  --pks-object-row-sm-height: 44px;
   /* Where sticky page parts stop: under the desktop top bar, at the top on mobile. */
   --pks-sticky-top: 0px;
 
@@ -43,6 +51,43 @@
 
 @media (min-width: 769px) {
   :root { --pks-sticky-top: var(--pks-layout-topbar); }
+}
+
+/*
+ * Compact density for laptop-size desktop screens (mouse, under 1400px wide or 800px tall,
+ * e.g. 1366x768 leaves ~1366x550 for the page). Shrinks type, spacing and controls by
+ * about 15%; phones, touch screens and big monitors keep the full size.
+ */
+@media (min-width: 769px) and (max-width: 1399px) and (pointer: fine),
+  (min-width: 769px) and (max-height: 800px) and (pointer: fine) {
+  :root {
+    --pks-text-size-display-lg: 1.625rem;
+    --pks-text-size-display: 1.5rem;
+    --pks-text-size-title-lg: 1.25rem;
+    --pks-text-size-title: 1.125rem;
+    --pks-text-size-heading: 1rem;
+    --pks-text-size-input: 0.9375rem;
+    --pks-text-size-body-lg: 0.875rem;
+    --pks-text-size-body: 0.8125rem;
+    --pks-text-size-meta: 0.75rem;
+    --pks-space-7: 20px;
+    --pks-space-8: 24px;
+    --pks-space-9: 32px;
+    --pks-space-10: 36px;
+    --pks-space-11: 48px;
+    --pks-size-control-height: 34px;
+    --pks-layout-topbar: 52px;
+    --pks-layout-gutter: 24px;
+    --pks-nav-item-height: 30px;
+    --pks-topbar-control: 30px;
+    --pks-button-padding: 6px 14px;
+    --pks-button-sm-height: 28px;
+    --pks-card-padding: 14px var(--pks-space-5);
+    --pks-object-row-height: 48px;
+    --pks-object-row-sm-height: 36px;
+  }
+  /* Text that sets no size inherits this instead of the browser's 16px. */
+  body { font-size: 0.9375rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

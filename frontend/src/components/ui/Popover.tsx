@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
+import usePanelAlign from './usePanelAlign';
 import './Popover.css';
 
 export interface PopoverTriggerProps {
@@ -30,6 +31,7 @@ export default function Popover({ trigger, label, align = 'start', className, ch
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
+  usePanelAlign(open, align, triggerRef, panelRef);
   const onCloseRef = useRef(onClose);
   useEffect(() => { onCloseRef.current = onClose; });
   const wasOpen = useRef(false);
