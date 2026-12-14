@@ -19,3 +19,6 @@
 
 .ui-popover-panel--start { inset-inline-start: 0; }
 .ui-popover-panel--end { inset-inline-end: 0; }
+/* usePanelAlign: the asked-for side would be clipped, so open the other way. */
+.ui-popover-panel--start[data-flip] { inset-inline: auto 0; }
+.ui-popover-panel--end[data-flip] { inset-inline: 0 auto; }

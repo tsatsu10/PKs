@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type Keyboard
 import type { LucideIcon } from 'lucide-react';
 import { ariaKeyshortcuts } from '../../lib/keyboardMap';
 import Kbd from './Kbd';
+import usePanelAlign from './usePanelAlign';
 import './Popover.css';
 import './Menu.css';
 
@@ -50,6 +51,7 @@ export default function Menu({ trigger, items, align = 'start' }: MenuProps) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const rows = useMemo(() => arrange(items), [items]);
+  usePanelAlign(open, align, triggerRef, menuRef);
 
   const itemEls = useCallback(
     () => Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []),
