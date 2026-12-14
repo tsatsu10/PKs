@@ -3,6 +3,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { assertResolvesToPublicIp, isWebhookUrlAllowed } from "../_shared/webhook.ts";
 import { buildDeliveryRequest, type ClaimedDelivery } from "./lib.ts";
 
+export const redactUrls = (s: string) => s.replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s)'"]+/gi, "[url]");
+const describeError = (e: unknown) =>
+  e instanceof Error ? `${e.name}: ${redactUrls(e.message)}` : redactUrls(String(e));
+
+export type RunDeps = { now?: () => number; budgetMs?: number };
+export const RUN_BUDGET_MS = 40_000;
+
 type Deps = { fetch?: typeof fetch; assertPublic?: (host: string) => Promise<void> };
 
 export async function deliverOne(
@@ -27,27 +34,43 @@ export async function deliverOne(
     const res = await doFetch(row.url, {
       method: "POST", headers, body, redirect: "manual", signal: AbortSignal.timeout(10_000),
     });
-    try { await res.body?.cancel(); } catch (e) { console.error("webhook body cancel failed", row.id, e); }
+    try { await res.body?.cancel(); } catch (e) { console.error("webhook body cancel failed", row.id, describeError(e)); }
     return { status: res.status, error: null };
   } catch (e) {
-    console.error("webhook delivery failed", row.id, e);
+    console.error("webhook delivery failed", row.id, describeError(e));
     const timedOut = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
     return { status: null, error: timedOut ? "Timed out after 10 seconds" : "Could not connect" };
   }
 }
 
-export async function runWebhooks(admin: SupabaseClient): Promise<{ claimed: number; delivered: number; failed: number }> {
-  const { data, error } = await admin.rpc("claim_webhook_deliveries", { p_limit: 50 });
-  if (error) throw new Error(`claim_webhook_deliveries failed: ${error.message}`);
-  const rows = (data ?? []) as ClaimedDelivery[];
-  const results = await Promise.all(rows.map(async (row) => {
-    const result = await deliverOne(row);
-    const { error: finErr } = await admin.rpc("finish_webhook_delivery", {
-      p_id: row.id, p_attempt: row.attempts, p_http_status: result.status, p_error: result.error,
-    });
-    if (finErr) console.error("finish_webhook_delivery failed", row.id, finErr.message);
-    return { ...result, reported: !finErr };
-  }));
-  const delivered = results.filter((r) => r.status !== null && r.status >= 200 && r.status < 300).length;
-  return { claimed: rows.length, delivered, failed: rows.length - delivered };
+const BATCH = 50;
+
+export async function runWebhooks(
+  admin: SupabaseClient,
+  deps: RunDeps & { deliver?: typeof deliverOne } = {},
+): Promise<{ claimed: number; delivered: number; failed: number }> {
+  const now = deps.now ?? Date.now;
+  const budget = deps.budgetMs ?? RUN_BUDGET_MS;
+  const deliver = deps.deliver ?? deliverOne;
+  const start = now();
+  let claimed = 0;
+  let delivered = 0;
+  // Keep going while batches come back full and there is time left (the kick times out at 60 s).
+  for (;;) {
+    const { data, error } = await admin.rpc("claim_webhook_deliveries", { p_limit: BATCH });
+    if (error) throw new Error(`claim_webhook_deliveries failed: ${error.message}`);
+    const rows = (data ?? []) as ClaimedDelivery[];
+    const results = await Promise.all(rows.map(async (row) => {
+      const result = await deliver(row);
+      const { error: finErr } = await admin.rpc("finish_webhook_delivery", {
+        p_id: row.id, p_attempt: row.attempts, p_http_status: result.status, p_error: result.error,
+      });
+      if (finErr) console.error("finish_webhook_delivery failed", row.id, redactUrls(finErr.message));
+      return result;
+    }));
+    claimed += rows.length;
+    delivered += results.filter((r) => r.status !== null && r.status >= 200 && r.status < 300).length;
+    if (rows.length < BATCH || now() - start >= budget) break;
+  }
+  return { claimed, delivered, failed: claimed - delivered };
 }
