@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { getErrorMessage } from '../lib/errors';
+import { getAuthErrorMessage } from '../lib/errors';
 import AuthLayout from '../components/AuthLayout';
 import AuthField from '../components/auth/AuthField';
 import Turnstile from '../components/Turnstile';
@@ -31,8 +31,7 @@ export default function ForgotPassword() {
       if (err) throw err;
       setSent(true);
     } catch (err) {
-      const msg = getErrorMessage(err, 'Failed to send reset email');
-      setError(msg.toLowerCase().includes('captcha') ? 'Please complete the security check and try again.' : msg);
+      setError(getAuthErrorMessage(err, 'Failed to send reset email', captchaSiteKey));
       setCaptchaToken('');
       setCaptchaKey((k) => k + 1);
     } finally {

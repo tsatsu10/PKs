@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
-import { getErrorMessage } from '../lib/errors';
+import { getAuthErrorMessage } from '../lib/errors';
 import { fetchProfile } from '../data/profile';
 import AuthLayout from '../components/AuthLayout';
 import AuthField from '../components/auth/AuthField';
@@ -58,16 +58,7 @@ export default function Login() {
         password,
         options: { captchaToken: captchaToken || undefined },
       });
-      if (err) {
-        const msg = getErrorMessage(err, 'Login failed');
-        if (msg.toLowerCase().includes('email not confirmed')) {
-          throw new Error('Please check your email and click the confirmation link before signing in.');
-        }
-        if (msg.toLowerCase().includes('invalid login')) {
-          throw new Error('Invalid email or password. Please try again.');
-        }
-        throw new Error(msg);
-      }
+      if (err) throw err;
       if (!data?.user) throw new Error('Login failed');
       if (!data.session?.access_token) {
         throw new Error('Sign-in did not create a session. Please try again.');
@@ -89,8 +80,7 @@ export default function Login() {
       });
       if (!loggedIn) throw new Error('Sign-in did not create a session. Please try again.');
     } catch (err) {
-      const msg = getErrorMessage(err, 'Login failed');
-      setError(msg.toLowerCase().includes('captcha') ? 'Please complete the security check and try again.' : msg);
+      setError(getAuthErrorMessage(err, 'Login failed', captchaSiteKey));
       setCaptchaToken('');
       setCaptchaKey((k) => k + 1);
     } finally {
