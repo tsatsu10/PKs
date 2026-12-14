@@ -91,6 +91,16 @@ describe('NotificationCenter', () => {
     expect(within(panel).queryByRole('link', { name: /Export ready/ })).toBeNull();
   });
 
+  it('a webhook_failing notification links to the integrations settings', async () => {
+    const NEW_ROWS = [
+      { id: 'n5', type: 'webhook_failing', title: 'Webhook failing', body: null, related_type: 'integration', related_id: 'i1', read_at: null, created_at: new Date(now - 60_000).toISOString() },
+    ];
+    sb.current!.respond = (call: Call) => (isCount(call) ? { data: null, error: null, count: 1 } : { data: NEW_ROWS, error: null });
+    mount();
+    const panel = await openPanel();
+    expect(await within(panel).findByRole('link', { name: /Webhook failing/ })).toHaveAttribute('href', '/settings/integrations');
+  });
+
   it('"Mark all read" updates every unread notification of the user', async () => {
     mount();
     const panel = await openPanel();

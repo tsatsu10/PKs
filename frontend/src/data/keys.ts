@@ -74,7 +74,10 @@ export const qk = {
   },
   prompts: { list: () => ['prompts', 'list'] as const },
   templates: { list: () => ['templates', 'list'] as const },
-  integrations: { list: () => ['integrations', 'list'] as const },
+  integrations: {
+    list: () => ['integrations', 'list'] as const,
+    deliveries: (id: string) => ['integrations', 'deliveries', id] as const,
+  },
   settings: {
     aiProviders: () => ['settings', 'aiProviders'] as const,
     profile: () => ['settings', 'profile'] as const,

@@ -82,6 +82,9 @@ export default function Notifications() {
                     {n.related_type === 'knowledge_object' && n.related_id && (
                       <ButtonLink to={`/objects/${n.related_id}`} size="sm">View object</ButtonLink>
                     )}
+                    {n.related_type === 'integration' && (
+                      <ButtonLink to="/settings/integrations" size="sm">View webhooks</ButtonLink>
+                    )}
                     {n.read_at ? (
                       <Button size="sm" onClick={() => setRead(n.id, false)}>Mark unread</Button>
                     ) : (
