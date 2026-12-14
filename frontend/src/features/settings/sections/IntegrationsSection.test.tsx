@@ -11,10 +11,18 @@ vi.mock('../../../lib/supabase', async () => {
 });
 vi.mock('../../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }));
 
+const sendTest = vi.hoisted(() => vi.fn());
+vi.mock('../../../data/webhookDeliveries', async (orig) => ({
+  ...(await orig<typeof import('../../../data/webhookDeliveries')>()),
+  sendTestWebhook: sendTest,
+}));
+
 import IntegrationsSection from './IntegrationsSection';
 
 type Row = { id: string; name: string; type: string; enabled: boolean; config: unknown; created_at: string; has_secret: boolean };
 let rows: Row[] = [];
+type Delivery = { id: string; event: string; status: string; attempts: number; next_attempt_at: string | null; last_status: number | null; last_error: string | null; created_at: string; delivered_at: string | null };
+let deliveries: Delivery[] = [];
 
 const opOf = (method: string) => sb.current!.calls.find((c) => c.table === 'integrations' && c.ops.some(([m]) => m === method));
 
@@ -28,8 +36,12 @@ beforeEach(() => {
     created_at: '2026-12-01T00:00:00Z',
     has_secret: true,
   }];
+  deliveries = [];
+  sendTest.mockReset();
+  sendTest.mockResolvedValue(undefined);
   sb.current!.calls.length = 0;
   sb.current!.respond = (call) => {
+    if (call.table === 'webhook_deliveries') return { data: deliveries, error: null };
     if (call.table !== 'integrations') return { data: [], error: null };
     const update = call.ops.find(([m]) => m === 'update');
     if (update) {
@@ -168,5 +180,84 @@ describe('IntegrationsSection', () => {
       expect(del?.ops).toContainEqual(['eq', ['id', 'w1']]);
       expect(del?.ops).toContainEqual(['eq', ['user_id', 'u1']]);
     });
+  });
+
+  const openMenu = async () => {
+    const li = await card();
+    fireEvent.click(within(li).getByRole('button', { name: 'More actions for https://hooks.zapier.com/pks' }));
+  };
+  const delivery = (o: Partial<Delivery>): Delivery => ({
+    id: 'd1', event: 'object.created', status: 'delivered', attempts: 1, next_attempt_at: null,
+    last_status: null, last_error: null, created_at: '2026-12-13T10:00:00Z', delivered_at: null, ...o,
+  });
+
+  it('an enabled webhook has "Send test" and "Delivery log" in its menu', async () => {
+    renderSection();
+    await openMenu();
+    expect(screen.getByRole('menuitem', { name: 'Send test' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Delivery log' })).toBeInTheDocument();
+  });
+
+  it('a disabled webhook has "Delivery log" but no "Send test"', async () => {
+    rows[0].enabled = false;
+    renderSection();
+    await openMenu();
+    expect(screen.getByRole('menuitem', { name: 'Delivery log' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Send test' })).toBeNull();
+  });
+
+  it('"Send test" queues the event, toasts, and opens the delivery log', async () => {
+    deliveries = [delivery({ id: 'd9', event: 'ping', status: 'pending', attempts: 0 })];
+    renderSection();
+    await openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Send test' }));
+    await waitFor(() => expect(sendTest).toHaveBeenCalledWith('w1'));
+    expect(await screen.findByText('Test event queued')).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Deliveries: Zapier' });
+    expect(await within(dialog).findByText('Queued')).toBeInTheDocument();
+  });
+
+  it('shows the server message when "Send test" is refused', async () => {
+    sendTest.mockRejectedValue(new Error('Turn this webhook on to send a test.'));
+    renderSection();
+    await openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Send test' }));
+    expect(await screen.findByText('Turn this webhook on to send a test.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Deliveries: Zapier' })).toBeNull();
+  });
+
+  it('shows the server message for a 22023 error too', async () => {
+    sendTest.mockRejectedValue({ code: '22023', message: 'Turn this webhook on to send a test.' });
+    renderSection();
+    await openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Send test' }));
+    expect(await screen.findByText('Turn this webhook on to send a test.')).toBeInTheDocument();
+  });
+
+  it('the log shows each delivery with its status, HTTP code and error', async () => {
+    deliveries = [
+      delivery({ id: 'a', status: 'failed', attempts: 6, last_status: 500, last_error: 'HTTP 500' }),
+      delivery({ id: 'b', status: 'delivered', last_status: 200, delivered_at: '2026-12-13T10:00:01Z' }),
+      delivery({ id: 'c', status: 'pending', attempts: 2, next_attempt_at: '2099-01-01T00:00:00Z', last_error: 'timed out' }),
+    ];
+    renderSection();
+    await openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delivery log' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Deliveries: Zapier' });
+    expect(await within(dialog).findByText('Failed')).toBeInTheDocument();
+    expect(within(dialog).getByText('500')).toBeInTheDocument();
+    expect(within(dialog).getByText('HTTP 500')).toBeInTheDocument();
+    expect(within(dialog).getByText('Delivered')).toBeInTheDocument();
+    expect(within(dialog).getByText('200')).toBeInTheDocument();
+    expect(within(dialog).getByText('Retrying')).toBeInTheDocument();
+    expect(within(dialog).getByText('timed out')).toBeInTheDocument();
+  });
+
+  it('an empty log says so', async () => {
+    renderSection();
+    await openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delivery log' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Deliveries: Zapier' });
+    expect(await within(dialog).findByText('No deliveries yet.')).toBeInTheDocument();
   });
 });

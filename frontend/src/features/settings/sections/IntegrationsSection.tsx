@@ -4,6 +4,7 @@ import { Ellipsis, Plus } from 'lucide-react';
 import QueryError from '../../../components/QueryError';
 import { SkeletonList } from '../../../components/Skeleton';
 import AdaptiveDialog from '../../../components/ui/AdaptiveDialog';
+import Badge, { type BadgeProps } from '../../../components/ui/Badge';
 import Button from '../../../components/ui/Button';
 import Card from '../../../components/ui/Card';
 import Checkbox from '../../../components/ui/Checkbox';
@@ -13,9 +14,12 @@ import IconButton from '../../../components/ui/IconButton';
 import Input from '../../../components/ui/Input';
 import Menu from '../../../components/ui/Menu';
 import Switch from '../../../components/ui/Switch';
+import { useToast } from '../../../components/ui/Toaster';
 import { useAuth } from '../../../context/AuthContext';
 import { WEBHOOK_EVENTS } from '../../../constants';
 import { useIntegrationsList, invalidateIntegrations, type IntegrationRow } from '../../../data/integrations';
+import { sendTestWebhook, useWebhookDeliveries, type DeliveryRow } from '../../../data/webhookDeliveries';
+import { formatRelativeTime } from '../../../lib/relativeTime';
 import { supabase } from '../../../lib/supabase';
 import { useNotifyError } from '../../../lib/useNotifyError';
 
@@ -26,6 +30,14 @@ type EditConfig = { url: string; events: string[]; secret: string };
 const EMPTY_FORM: AddForm = { name: '', webhookUrl: '', webhookEvents: [], webhookSecret: '' };
 const EMPTY_EDIT: EditConfig = { url: '', events: [], secret: '' };
 const webhookConfig = (i: IntegrationRow) => (i.config ?? {}) as WebhookConfig;
+const STATUS_BADGE: Record<DeliveryRow['status'], { label: string; tone: NonNullable<BadgeProps['tone']> }> = {
+  pending: { label: 'Queued', tone: 'neutral' },
+  delivering: { label: 'Sending', tone: 'neutral' },
+  delivered: { label: 'Delivered', tone: 'success' },
+  failed: { label: 'Failed', tone: 'danger' },
+  cancelled: { label: 'Cancelled', tone: 'neutral' },
+};
+const statusBadge = (d: DeliveryRow) => (d.status === 'pending' && d.attempts > 0 ? { label: 'Retrying', tone: 'warning' as const } : STATUS_BADGE[d.status]);
 const toggled = (list: string[], id: string) => (list.includes(id) ? list.filter((e) => e !== id) : [...list, id]);
 
 function EventChecks({ selected, onToggle }: { selected: string[]; onToggle: (id: string) => void }) {
@@ -39,11 +51,41 @@ function EventChecks({ selected, onToggle }: { selected: string[]; onToggle: (id
   );
 }
 
+function DeliveryLog({ integrationId }: { integrationId: string }) {
+  const q = useWebhookDeliveries(integrationId);
+  if (q.error) return <QueryError what="deliveries" error={q.error} onRetry={() => q.refetch()} />;
+  if (q.isPending) return <div role="status" aria-live="polite"><SkeletonList lines={4} /></div>;
+  const rows = q.data ?? [];
+  if (rows.length === 0) return <p className="settings-muted">No deliveries yet.</p>;
+  return (
+    <table className="ui-table">
+      <thead>
+        <tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Status</th><th scope="col">HTTP</th><th scope="col">Error</th></tr>
+      </thead>
+      <tbody>
+        {rows.map((d) => {
+          const badge = statusBadge(d);
+          return (
+            <tr key={d.id}>
+              <td><time dateTime={d.created_at} title={new Date(d.created_at).toLocaleString()}>{formatRelativeTime(d.created_at)}</time></td>
+              <td>{d.event}</td>
+              <td><Badge tone={badge.tone}>{badge.label}</Badge></td>
+              <td>{d.last_status ?? ''}</td>
+              <td>{d.last_error ?? ''}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
 /** Webhooks: add, edit, enable or disable, delete. */
 export default function IntegrationsSection() {
   const { user } = useAuth() as { user: { id: string } | null };
   const queryClient = useQueryClient();
   const notifyError = useNotifyError();
+  const { addToast } = useToast();
   const addFormId = useId();
   const editFormId = useId();
   const listQ = useIntegrationsList(user?.id ?? null);
@@ -59,6 +101,7 @@ export default function IntegrationsSection() {
   /** Webhooks whose enabled update is running: their switch stays off until the list has refetched. */
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set());
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [logId, setLogId] = useState<string | null>(null);
 
   async function handleAdd(e: FormEvent) {
     e.preventDefault();
@@ -176,6 +219,18 @@ export default function IntegrationsSection() {
     }
   }
 
+  async function sendTest(id: string) {
+    try {
+      await sendTestWebhook(id);
+      addToast('success', 'Test event queued');
+      setLogId(id);
+    } catch (err) {
+      // 22023 is the server's "turn this webhook on" message: written for people, but not a P0001.
+      const { code, message } = (err ?? {}) as { code?: string; message?: string };
+      notifyError(err, code === '22023' && message ? { message } : 'Failed to send test');
+    }
+  }
+
   async function handleDelete(id: string) {
     setDeleteId(null);
     if (!user) return;
@@ -243,6 +298,8 @@ export default function IntegrationsSection() {
                   trigger={(p) => <IconButton {...p} label={`More actions for ${title}`} icon={Ellipsis} iconSize={16} />}
                   items={[
                     ...(i.type === 'webhook' ? [{ id: 'edit', label: 'Edit', onSelect: () => openEditConfig(i) }] : []),
+                    ...(i.type === 'webhook' && i.enabled ? [{ id: 'send-test', label: 'Send test', onSelect: () => { void sendTest(i.id); } }] : []),
+                    ...(i.type === 'webhook' ? [{ id: 'log', label: 'Delivery log', onSelect: () => setLogId(i.id) }] : []),
                     { id: 'delete', label: 'Delete', danger: true, onSelect: () => setDeleteId(i.id) },
                   ]}
                 />
@@ -300,6 +357,15 @@ export default function IntegrationsSection() {
             {(ids) => <Input id={ids.id} aria-describedby={ids.describedBy} type="password" value={editConfig.secret} onChange={(e) => setEditConfig((c) => ({ ...c, secret: e.target.value }))} placeholder="Leave blank or ******** to keep" autoComplete="off" />}
           </Field>
         </form>
+      </AdaptiveDialog>
+
+      <AdaptiveDialog
+        open={logId !== null}
+        onClose={() => setLogId(null)}
+        title={`Deliveries: ${list.find((i) => i.id === logId)?.name ?? ''}`}
+        footer={<Button onClick={() => setLogId(null)}>Close</Button>}
+      >
+        {logId && <DeliveryLog integrationId={logId} />}
       </AdaptiveDialog>
 
       <ConfirmDialog
