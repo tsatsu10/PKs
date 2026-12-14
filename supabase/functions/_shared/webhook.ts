@@ -148,8 +148,9 @@ export async function legacySignature(secret: string, body: string): Promise<str
 /**
  * Dedupe items by normalized URL (protocol + host + pathname + sorted query; no fragment, no
  * trailing slash), keeping the first item seen for each URL. Ten webhooks pointing at the same
- * URL should trigger one POST, not ten. Items whose URL is missing/invalid sort into their own
- * "undefined" bucket and are kept as-is (the caller's per-item URL validation still runs on them).
+ * URL should trigger one POST, not ten. The SQL twin is pks_webhook_url_key, used when events are
+ * queued. Items whose URL is missing/invalid sort into their own
+ * "undefined" bucket and are kept as-is (per-item URL validation, e.g. isWebhookUrlAllowed, still runs on them).
  */
 export function normalizeWebhookUrl(urlString: unknown): string {
   if (typeof urlString !== "string") return "";
