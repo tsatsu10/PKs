@@ -20,6 +20,7 @@ export async function runStorage(
     const { data, error } = await admin.rpc("list_storage_deletions", { p_limit: BATCH });
     if (error) throw new Error(`list_storage_deletions failed: ${error.message}`);
     const rows = (data ?? []) as StorageRow[];
+    let batchFailed = 0;
     for (const row of rows) {
       let errMsg: string | null = null;
       if (!isOwnedPath(row.path, row.user_id)) {
@@ -34,9 +35,10 @@ export async function runStorage(
       }
       const { error: finErr } = await admin.rpc("finish_storage_deletion", { p_id: row.id, p_error: errMsg });
       if (finErr) console.error("finish_storage_deletion failed", row.id, finErr.message);
-      if (errMsg === null) deleted++; else failed++;
+      if (errMsg === null) deleted++; else { failed++; batchFailed++; }
     }
-    if (rows.length < BATCH || now() - start >= budget) break;
+    // A failed row is re-listed (attempts < 10); stop so each row gets one attempt per run.
+    if (batchFailed > 0 || rows.length < BATCH || now() - start >= budget) break;
   }
   return { deleted, failed };
 }
