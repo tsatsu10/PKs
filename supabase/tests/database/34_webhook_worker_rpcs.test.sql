@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(86);
+SELECT plan(89);
 
 SELECT tests.create_user('alice');
 SELECT tests.create_user('bob');
@@ -195,6 +195,18 @@ SELECT is((SELECT attempts FROM claimed), 2, 'a stale claim is reclaimed as atte
 SELECT is(public.finish_webhook_delivery('d1000000-0000-0000-0000-000000000061', 1, 200, NULL), 'delivering', 'a late report for attempt 1 is ignored');
 SELECT is((SELECT status || '|' || attempts || '|' || (last_status IS NULL)::text FROM public.webhook_deliveries WHERE id = 'd1000000-0000-0000-0000-000000000061'),
   'delivering|2|true', 'and changes nothing');
+SELECT is(public.finish_webhook_delivery('d1000000-0000-0000-0000-000000000061', NULL, 200, NULL), 'delivering', 'a NULL attempt is ignored');
+SELECT is((SELECT status || '|' || attempts FROM public.webhook_deliveries WHERE id = 'd1000000-0000-0000-0000-000000000061'),
+  'delivering|2', 'and changes nothing');
+TRUNCATE claimed;
+
+-- a due ping is claimed before older due events when the limit is 1
+DELETE FROM public.webhook_deliveries;
+INSERT INTO public.webhook_deliveries (id, user_id, integration_id, event, next_attempt_at) VALUES
+  ('d1000000-0000-0000-0000-000000000062', tests.uid('alice'), 'a0000000-0000-0000-0000-00000000000a', 'object.created', now() - interval '10 minutes'),
+  ('d1000000-0000-0000-0000-000000000063', tests.uid('alice'), 'a0000000-0000-0000-0000-00000000000a', 'ping', now() - interval '1 minute');
+INSERT INTO claimed SELECT * FROM public.claim_webhook_deliveries(1);
+SELECT is((SELECT array_agg(id)::text FROM claimed), '{d1000000-0000-0000-0000-000000000063}', 'a due ping is claimed before older events');
 TRUNCATE claimed;
 
 DELETE FROM public.webhook_deliveries;
