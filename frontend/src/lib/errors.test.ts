@@ -1,7 +1,10 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { onlineManager } from '@tanstack/react-query';
 import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js';
-import { classifyError, getErrorMessage, isAppMessage, ERROR_MESSAGES, type ErrorKind } from './errors';
+import {
+  classifyError, getErrorMessage, isAppMessage, ERROR_MESSAGES, type ErrorKind,
+  getAuthErrorMessage, AUTH_ERROR_MESSAGES, CAPTCHA_RETRY, CAPTCHA_NOT_CONFIGURED,
+} from './errors';
 
 const pg = (code: string, message = 'x') => ({ code, message, details: '', hint: '' });
 
@@ -89,5 +92,50 @@ describe('isAppMessage', () => {
   it('is false for programming errors and true for plain Errors', () => {
     expect(isAppMessage(new TypeError('boom'))).toBe(false);
     expect(isAppMessage(new Error('Name is required'))).toBe(true);
+  });
+});
+
+describe('getAuthErrorMessage', () => {
+  // Shaped like supabase-js AuthApiError: a 400/422 that getErrorMessage alone would call "validation".
+  const auth = (code: string | undefined, message: string, status = 400) => ({ code, message, status, name: 'AuthApiError' });
+
+  it.each([
+    ['invalid_credentials', 'Invalid login credentials'],
+    ['email_not_confirmed', 'Email not confirmed'],
+    ['user_already_exists', 'User already registered'],
+    ['email_exists', 'Email address already exists'],
+    ['same_password', 'New password should be different from the old password.'],
+    ['email_address_invalid', 'Email address is invalid'],
+    ['signup_disabled', 'Signups not allowed for this instance'],
+  ])('maps %s to its own message, not the generic validation line', (code, message) => {
+    const msg = getAuthErrorMessage(auth(code, message, 422), 'fallback');
+    expect(msg).toBe(AUTH_ERROR_MESSAGES[code]);
+    expect(msg).not.toBe(ERROR_MESSAGES.validation);
+  });
+
+  it('passes through the weak_password text, which lists what is missing', () => {
+    const msg = 'Password should be at least 8 characters.';
+    expect(getAuthErrorMessage(auth('weak_password', msg, 422), 'fallback')).toBe(msg);
+  });
+
+  it('asks to redo the captcha when the page shows one', () => {
+    const err = auth('captcha_failed', 'captcha protection: request disallowed (no captcha_token found)');
+    expect(getAuthErrorMessage(err, 'fallback', 'site-key')).toBe(CAPTCHA_RETRY);
+  });
+
+  it('names the missing site key when the build has none', () => {
+    const err = auth('captcha_failed', 'captcha protection: request disallowed (no captcha_token found)');
+    expect(getAuthErrorMessage(err, 'fallback')).toBe(CAPTCHA_NOT_CONFIGURED);
+  });
+
+  it('matches the text of older auth errors that carry no code', () => {
+    expect(getAuthErrorMessage(auth(undefined, 'Invalid login credentials'), 'f')).toBe(AUTH_ERROR_MESSAGES.invalid_credentials);
+    expect(getAuthErrorMessage(auth(undefined, 'Email not confirmed'), 'f')).toBe(AUTH_ERROR_MESSAGES.email_not_confirmed);
+  });
+
+  it('falls back to getErrorMessage for everything else', () => {
+    expect(getAuthErrorMessage(auth('over_email_send_rate_limit', 'rate limit', 429), 'f')).toBe(ERROR_MESSAGES.rate_limited);
+    expect(getAuthErrorMessage(new Error('Sign-in did not create a session.'), 'f')).toBe('Sign-in did not create a session.');
+    expect(getAuthErrorMessage(null, 'Login failed')).toBe('Login failed');
   });
 });

@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
-import { getErrorMessage } from '../lib/errors';
+import { getAuthErrorMessage } from '../lib/errors';
 import { fetchProfile } from '../data/profile';
 import AuthLayout from '../components/AuthLayout';
 import AuthField from '../components/auth/AuthField';
@@ -51,7 +51,7 @@ export default function Register() {
           captchaToken: captchaToken || undefined,
         },
       });
-      if (err) throw new Error(getErrorMessage(err, 'Sign up failed'));
+      if (err) throw err;
       if (!data.user) throw new Error('Sign up failed');
       if (!data.session?.access_token) {
         setPendingEmail(email.trim());
@@ -72,8 +72,7 @@ export default function Register() {
       }
       setTimeout(() => navigate('/', { replace: true }), 50);
     } catch (err) {
-      const msg = getErrorMessage(err, 'Registration failed');
-      setError(msg.toLowerCase().includes('captcha') ? 'Please complete the security check and try again.' : msg);
+      setError(getAuthErrorMessage(err, 'Registration failed', captchaSiteKey));
       setCaptchaToken('');
       setCaptchaKey((k) => k + 1);
     } finally {
@@ -89,7 +88,7 @@ export default function Register() {
       if (err) throw err;
       return undefined;
     } catch (err) {
-      return { error: getErrorMessage(err, 'Could not resend the email') };
+      return { error: getAuthErrorMessage(err, 'Could not resend the email', captchaSiteKey) };
     } finally {
       setResending(false);
     }

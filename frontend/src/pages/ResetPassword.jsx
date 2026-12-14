@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase, isPasswordRecovery, clearPasswordRecovery } from '../lib/supabase';
-import { getErrorMessage } from '../lib/errors';
+import { getAuthErrorMessage } from '../lib/errors';
 import AuthLayout from '../components/AuthLayout';
 import AuthField from '../components/auth/AuthField';
 import PasswordInput from '../components/auth/PasswordInput';
@@ -45,7 +45,7 @@ export default function ResetPassword() {
       setDone(true);
       setTimeout(() => navigate('/', { replace: true }), 2000);
     } catch (err) {
-      setError(getErrorMessage(err, 'Failed to update password'));
+      setError(getAuthErrorMessage(err, 'Failed to update password'));
     } finally {
       setSubmitting(false);
     }

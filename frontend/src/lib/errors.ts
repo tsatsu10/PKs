@@ -53,6 +53,41 @@ export function classifyError(err: unknown): ErrorKind {
   return 'unknown';
 }
 
+const ALREADY_REGISTERED = 'An account with this email already exists. Sign in instead.';
+
+/** Supabase Auth error codes whose meaning the generic 400/422 "validation" line would hide. */
+export const AUTH_ERROR_MESSAGES: Record<string, string> = {
+  invalid_credentials: 'Invalid email or password. Please try again.',
+  email_not_confirmed: 'Please check your email and click the confirmation link before signing in.',
+  user_already_exists: ALREADY_REGISTERED,
+  email_exists: ALREADY_REGISTERED,
+  same_password: 'Your new password must be different from your current one.',
+  email_address_invalid: 'Enter a valid email address.',
+  signup_disabled: 'New sign-ups are turned off right now.',
+};
+
+export const CAPTCHA_RETRY = 'Please complete the security check and try again.';
+export const CAPTCHA_NOT_CONFIGURED =
+  'This form needs a security check, but this build has no captcha site key (VITE_TURNSTILE_SITE_KEY).';
+
+/**
+ * Message for a Supabase Auth error (sign-in, sign-up, password reset). Checks the auth error
+ * code first, since getErrorMessage maps every 400/422 to the generic "input isn't valid" line.
+ * `captchaSiteKey` says whether the page can show the captcha widget at all.
+ */
+export function getAuthErrorMessage(err: unknown, fallback: string, captchaSiteKey = ''): string {
+  const { message, code } = fields(err);
+  if (AUTH_ERROR_MESSAGES[code]) return AUTH_ERROR_MESSAGES[code];
+  // Supabase's weak_password text lists what the password is missing.
+  if (code === 'weak_password') return message || 'That password is too weak. Choose a stronger one.';
+  const raw = `${code} ${message}`.toLowerCase();
+  if (raw.includes('captcha')) return captchaSiteKey ? CAPTCHA_RETRY : CAPTCHA_NOT_CONFIGURED;
+  // Older auth servers send no code; match their text.
+  if (raw.includes('email not confirmed')) return AUTH_ERROR_MESSAGES.email_not_confirmed;
+  if (raw.includes('invalid login')) return AUTH_ERROR_MESSAGES.invalid_credentials;
+  return getErrorMessage(err, fallback);
+}
+
 /** Messages written for people: strings, plain `Error`s thrown by app code, and SQL `RAISE EXCEPTION` text. */
 export function isAppMessage(err: unknown): boolean {
   if (typeof err === 'string') return true;
