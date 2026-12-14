@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, fireEvent, within, waitFor } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
+import { qk } from '../../../data/keys';
 import { renderWithClient } from '../../../test/queryTestUtils';
 import { ToastProvider } from '../../../components/ui/Toaster';
 
@@ -213,6 +215,18 @@ describe('IntegrationsSection', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Send test' }));
     await waitFor(() => expect(sendTest).toHaveBeenCalledWith('w1'));
     expect(await screen.findByText('Test event queued')).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Deliveries: Zapier' });
+    expect(await within(dialog).findByText('Queued')).toBeInTheDocument();
+  });
+
+  it('"Send test" shows the new ping even when the cached log is still fresh', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+    const old = delivery({ id: 'old', event: 'object.created', status: 'delivered', attempts: 1 });
+    client.setQueryData(qk.integrations.deliveries('w1'), [old]);
+    deliveries = [delivery({ id: 'd9', event: 'ping', status: 'pending', attempts: 0 }), old];
+    renderWithClient(<ToastProvider><IntegrationsSection /></ToastProvider>, client);
+    await openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Send test' }));
     const dialog = await screen.findByRole('dialog', { name: 'Deliveries: Zapier' });
     expect(await within(dialog).findByText('Queued')).toBeInTheDocument();
   });
