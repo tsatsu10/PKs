@@ -18,6 +18,7 @@ import { useToast } from '../../../components/ui/Toaster';
 import { useAuth } from '../../../context/AuthContext';
 import { WEBHOOK_EVENTS } from '../../../constants';
 import { useIntegrationsList, invalidateIntegrations, type IntegrationRow } from '../../../data/integrations';
+import { qk } from '../../../data/keys';
 import { sendTestWebhook, useWebhookDeliveries, type DeliveryRow } from '../../../data/webhookDeliveries';
 import { formatRelativeTime } from '../../../lib/relativeTime';
 import { supabase } from '../../../lib/supabase';
@@ -222,6 +223,7 @@ export default function IntegrationsSection() {
   async function sendTest(id: string) {
     try {
       await sendTestWebhook(id);
+      await queryClient.invalidateQueries({ queryKey: qk.integrations.deliveries(id) });
       addToast('success', 'Test event queued');
       setLogId(id);
     } catch (err) {

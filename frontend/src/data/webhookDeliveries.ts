@@ -33,6 +33,7 @@ function aboutToChange(rows: DeliveryQueryRow[] | undefined): boolean {
 export const useWebhookDeliveries = (integrationId: string | null) => useQuery({
   queryKey: qk.integrations.deliveries(integrationId ?? ''),
   enabled: !!integrationId,
+  staleTime: 0, // the app default (30 s) would show a cached log without a just-queued test
   queryFn: async () => (unwrap(await db.from('webhook_deliveries').select(DELIVERY_COLS)
     .eq('integration_id', integrationId as string).order('created_at', { ascending: false }).limit(20)) ?? []) as DeliveryQueryRow[],
   refetchInterval: (query) => (aboutToChange(query.state.data) ? POLL_MS : false),
