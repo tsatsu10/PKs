@@ -21,12 +21,13 @@ CREATE TABLE public.webhook_deliveries (
 ALTER TABLE public.webhook_deliveries ENABLE ROW LEVEL SECURITY;
 CREATE POLICY webhook_deliveries_owner_select ON public.webhook_deliveries
   FOR SELECT TO authenticated USING (user_id = (SELECT auth.uid()));
-REVOKE INSERT, UPDATE, DELETE ON public.webhook_deliveries FROM anon, authenticated;
+REVOKE ALL ON public.webhook_deliveries FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.webhook_deliveries TO authenticated;
 
 CREATE INDEX webhook_deliveries_due_idx ON public.webhook_deliveries (status, next_attempt_at);
 CREATE INDEX webhook_deliveries_integration_idx ON public.webhook_deliveries (integration_id, created_at DESC);
 
--- Mirrors normalizeWebhookUrl (webhook-deliver/lib.ts) for http(s) URLs. It never normalises more
+-- Mirrors normalizeWebhookUrl (_shared/webhook.ts) for http(s) URLs. It never normalises more
 -- than JS does; skipping userinfo, "..", query re-encoding and punycode only misses a dedupe.
 CREATE OR REPLACE FUNCTION public.pks_webhook_url_key(p_url text)
 RETURNS text
@@ -79,6 +80,22 @@ BEGIN
 END;
 $$;
 
+-- The one events-matching rule: `events` not an array, or an empty array, means all events;
+-- otherwise the array must contain the event. CASE keeps jsonb_array_length off non-arrays.
+CREATE OR REPLACE FUNCTION public.pks_webhook_accepts(p_cfg jsonb, p_event text)
+RETURNS boolean
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public
+AS $$
+  SELECT CASE
+    WHEN jsonb_typeof(p_cfg->'events') = 'array'
+      THEN jsonb_array_length(p_cfg->'events') = 0 OR p_cfg->'events' ? p_event
+    ELSE true
+  END
+$$;
+REVOKE ALL ON FUNCTION public.pks_webhook_accepts(jsonb, text) FROM PUBLIC, anon, authenticated;
+
 -- Queues one pending row per matching integration of the user. Not callable by clients.
 CREATE OR REPLACE FUNCTION public.enqueue_webhook_event(p_user_id uuid, p_event text, p_payload jsonb)
 RETURNS int
@@ -99,11 +116,7 @@ BEGIN
       WHERE i.user_id = p_user_id AND i.type = 'webhook' AND i.enabled
     ) c
     WHERE jsonb_typeof(c.cfg->'url') = 'string' AND c.cfg->>'url' <> ''
-      AND (
-        COALESCE(jsonb_typeof(c.cfg->'events'), 'null') <> 'array'
-        OR jsonb_array_length(c.cfg->'events') = 0
-        OR c.cfg->'events' ? p_event
-      )
+      AND public.pks_webhook_accepts(c.cfg, p_event)
     ORDER BY public.pks_webhook_url_key(c.cfg->>'url'), c.created_at, c.id
   ) m;
   GET DIAGNOSTICS v_n = ROW_COUNT;
@@ -119,6 +132,9 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.integrations i WHERE i.user_id = NEW.user_id AND i.type = 'webhook' AND i.enabled) THEN
+    RETURN NULL;
+  END IF;
   BEGIN
     PERFORM public.enqueue_webhook_event(NEW.user_id, 'object.created',
       jsonb_build_object('objectId', NEW.id, 'title', NEW.title, 'type', NEW.type));
@@ -141,6 +157,9 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.integrations i WHERE i.user_id = NEW.user_id AND i.type = 'webhook' AND i.enabled) THEN
+    RETURN NULL;
+  END IF;
   BEGIN
     PERFORM public.enqueue_webhook_event(NEW.user_id, 'prompt_run.completed',
       jsonb_build_object(

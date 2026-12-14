@@ -18,6 +18,8 @@ DECLARE
   v_user uuid;
   v_name text;
 BEGIN
+  -- A failure here must never abort claim/finish: it loses only the notification.
+  BEGIN
   PERFORM pg_advisory_xact_lock(hashtext('webhook_failing:' || p_integration_id));
   SELECT i.user_id, i.name INTO v_user, v_name FROM public.integrations i WHERE i.id = p_integration_id;
   IF v_user IS NULL THEN RETURN; END IF;
@@ -34,6 +36,9 @@ BEGIN
          chr(8220) || left(v_name, 60) || chr(8221) || ' could not receive ' || p_event || ' after 6 attempts.',
          'integration', p_integration_id
   WHERE EXISTS (SELECT 1 FROM auth.users u WHERE u.id = v_user);
+  EXCEPTION WHEN others THEN
+    RAISE WARNING 'pks_notify_webhook_failing: %', SQLERRM;
+  END;
 END;
 $$;
 REVOKE ALL ON FUNCTION public.pks_notify_webhook_failing(uuid, text) FROM PUBLIC, anon, authenticated, service_role;
@@ -50,7 +55,7 @@ DECLARE
   v_n int;
 BEGIN
   -- 1. Cancel rows whose webhook was turned off, is no longer a webhook, has no url, or (for
-  --    events other than ping) no longer subscribes. Same events rule as enqueue_webhook_event.
+  --    events other than ping) no longer subscribes. Same events rule as enqueue_webhook_event (pks_webhook_accepts).
   UPDATE public.webhook_deliveries d
   SET status = 'cancelled',
       last_error = CASE
@@ -66,12 +71,7 @@ BEGIN
     AND (
       (i.type = 'webhook' AND i.enabled AND jsonb_typeof(COALESCE(i.config, '{}'::jsonb)->'url') = 'string'
            AND COALESCE(i.config, '{}'::jsonb)->>'url' <> '') IS NOT TRUE
-      OR (d.event <> 'ping' AND NOT (
-        CASE WHEN jsonb_typeof(COALESCE(i.config, '{}'::jsonb)->'events') = 'array'
-             THEN jsonb_array_length(COALESCE(i.config, '{}'::jsonb)->'events') = 0
-                  OR COALESCE(i.config, '{}'::jsonb)->'events' ? d.event
-             ELSE true
-        END))
+      OR (d.event <> 'ping' AND NOT public.pks_webhook_accepts(COALESCE(i.config, '{}'::jsonb), d.event))
     );
 
   -- 2. Stale claims already on their last attempt: the worker died, give up.
@@ -87,14 +87,14 @@ BEGIN
   FROM f
   WHERE f.event <> 'ping';
 
-  -- 3. Claim due rows (pending and due, or stale), oldest first.
+  -- 3. Claim due rows (pending and due, or stale): pings first, then oldest first.
   RETURN QUERY
   WITH c AS (
     SELECT d.id
     FROM public.webhook_deliveries d
     WHERE (d.status = 'pending' AND d.next_attempt_at <= now())
        OR (d.status = 'delivering' AND COALESCE(d.claimed_at, d.created_at) < now() - interval '5 minutes')
-    ORDER BY d.next_attempt_at
+    ORDER BY (d.event = 'ping') DESC, d.next_attempt_at
     LIMIT p_limit
     FOR UPDATE SKIP LOCKED
   ), u AS (
@@ -128,7 +128,7 @@ DECLARE
 BEGIN
   SELECT * INTO r FROM public.webhook_deliveries d WHERE d.id = p_id FOR UPDATE;
   IF NOT FOUND THEN RETURN NULL; END IF;
-  IF r.status <> 'delivering' OR r.attempts <> p_attempt THEN RETURN r.status; END IF;
+  IF r.status <> 'delivering' OR r.attempts IS DISTINCT FROM p_attempt THEN RETURN r.status; END IF;
 
   IF p_error IS NULL AND p_http_status BETWEEN 200 AND 299 THEN
     UPDATE public.webhook_deliveries
