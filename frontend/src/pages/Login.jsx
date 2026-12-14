@@ -59,14 +59,21 @@ export default function Login() {
         options: { captchaToken: captchaToken || undefined },
       });
       if (err) {
-        const msg = getErrorMessage(err, 'Login failed');
-        if (msg.toLowerCase().includes('email not confirmed')) {
+        // Check the raw auth error: getErrorMessage maps every 400 to a generic
+        // "input isn't valid" line, which hides these three.
+        const raw = `${err.code ?? ''} ${err.message ?? ''}`.toLowerCase();
+        if (raw.includes('email_not_confirmed') || raw.includes('email not confirmed')) {
           throw new Error('Please check your email and click the confirmation link before signing in.');
         }
-        if (msg.toLowerCase().includes('invalid login')) {
+        if (raw.includes('invalid_credentials') || raw.includes('invalid login')) {
           throw new Error('Invalid email or password. Please try again.');
         }
-        throw new Error(msg);
+        if (raw.includes('captcha')) {
+          throw new Error(captchaSiteKey
+            ? 'Please complete the security check and try again.'
+            : 'Sign-in needs a security check, but this build has no captcha site key (VITE_TURNSTILE_SITE_KEY).');
+        }
+        throw new Error(getErrorMessage(err, 'Login failed'));
       }
       if (!data?.user) throw new Error('Login failed');
       if (!data.session?.access_token) {
@@ -89,8 +96,7 @@ export default function Login() {
       });
       if (!loggedIn) throw new Error('Sign-in did not create a session. Please try again.');
     } catch (err) {
-      const msg = getErrorMessage(err, 'Login failed');
-      setError(msg.toLowerCase().includes('captcha') ? 'Please complete the security check and try again.' : msg);
+      setError(getErrorMessage(err, 'Login failed'));
       setCaptchaToken('');
       setCaptchaKey((k) => k + 1);
     } finally {
