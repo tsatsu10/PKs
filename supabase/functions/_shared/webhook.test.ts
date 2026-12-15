@@ -1,8 +1,7 @@
 import { assertEquals } from "@std/assert";
 import {
-  countDelivered, dedupeByUrl, isAllowedEvent, isWebhookUrlAllowed, legacySignature,
-  MAX_PAYLOAD_BYTES, normalizeWebhookUrl, signPayload,
-} from "./lib.ts";
+  dedupeByUrl, isWebhookUrlAllowed, legacySignature, normalizeWebhookUrl, signPayload,
+} from "./webhook.ts";
 
 Deno.test("signs timestamp.body with HMAC-SHA256 (hex)", async () => {
   const sig = await signPayload("whsec_test", 1700000000, '{"event":"object.created"}');
@@ -15,30 +14,11 @@ Deno.test("legacy signature is base64 HMAC-SHA256 of the body alone", async () =
   assertEquals(sig, "GsxVAFudmWhlofhTnYyGTIeruipUaD1R600M2gADwZw=");
 });
 
-Deno.test("only known events are accepted", () => {
-  assertEquals(isAllowedEvent("object.created"), true);
-  assertEquals(isAllowedEvent("anything.else"), false);
-});
-
-Deno.test("only 2xx responses count as delivered", () => {
-  const results: PromiseSettledResult<Response | undefined>[] = [
-    { status: "fulfilled", value: new Response(null, { status: 204 }) },
-    { status: "fulfilled", value: new Response(null, { status: 500 }) },
-    { status: "fulfilled", value: undefined },
-    { status: "rejected", reason: new Error("x") },
-  ];
-  assertEquals(countDelivered(results), 1);
-});
-
 Deno.test("SSRF guard still blocks private targets", () => {
   assertEquals(isWebhookUrlAllowed("http://example.com").allowed, false);
   assertEquals(isWebhookUrlAllowed("https://127.0.0.1/x").allowed, false);
   assertEquals(isWebhookUrlAllowed("https://[::ffff:10.0.0.1]/x").allowed, false);
   assertEquals(isWebhookUrlAllowed("https://hooks.example.com/x").allowed, true);
-});
-
-Deno.test("payload cap is 16 KB", () => {
-  assertEquals(MAX_PAYLOAD_BYTES, 16 * 1024);
 });
 
 Deno.test("dedupeByUrl keeps one entry per normalized URL", () => {
@@ -58,4 +38,19 @@ Deno.test("normalizeWebhookUrl treats query param order as equivalent", () => {
     normalizeWebhookUrl("https://hooks.example.com/x?b=2&a=1"),
     normalizeWebhookUrl("https://hooks.example.com/x?a=1&b=2"),
   );
+});
+
+Deno.test("normalizeWebhookUrl key table (mirrors SQL pks_webhook_url_key)", () => {
+  const table: [string, string][] = [
+    ["https://Hooks.Example.com/x/", "https://hooks.example.com/x"],
+    ["https://hooks.example.com/x?b=2&a=1", "https://hooks.example.com/x?a=1&b=2"],
+    ["https://hooks.example.com/x?b=1&a=2&b=0", "https://hooks.example.com/x?a=2&b=1&b=0"],
+    ["https://hooks.example.com/x#frag", "https://hooks.example.com/x"],
+    ["https://hooks.example.com", "https://hooks.example.com/"],
+    ["https://hooks.example.com:443/x", "https://hooks.example.com/x"],
+    ["https://hooks.example.com:8443/x", "https://hooks.example.com:8443/x"],
+    ["https://hooks.example.com/x?B=1&a=2", "https://hooks.example.com/x?B=1&a=2"],
+    ["not a url", "not a url"],
+  ];
+  for (const [input, expected] of table) assertEquals(normalizeWebhookUrl(input), expected, input);
 });

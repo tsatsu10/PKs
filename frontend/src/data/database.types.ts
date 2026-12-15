@@ -1076,6 +1076,62 @@ export type Database = {
         }
         Relationships: []
       }
+      webhook_deliveries: {
+        Row: {
+          attempts: number
+          claimed_at: string | null
+          created_at: string
+          delivered_at: string | null
+          event: string
+          id: string
+          integration_id: string
+          last_error: string | null
+          last_status: number | null
+          next_attempt_at: string
+          payload: Json
+          status: string
+          user_id: string
+        }
+        Insert: {
+          attempts?: number
+          claimed_at?: string | null
+          created_at?: string
+          delivered_at?: string | null
+          event: string
+          id?: string
+          integration_id: string
+          last_error?: string | null
+          last_status?: number | null
+          next_attempt_at?: string
+          payload?: Json
+          status?: string
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          claimed_at?: string | null
+          created_at?: string
+          delivered_at?: string | null
+          event?: string
+          id?: string
+          integration_id?: string
+          last_error?: string | null
+          last_status?: number | null
+          next_attempt_at?: string
+          payload?: Json
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "webhook_deliveries_integration_id_fkey"
+            columns: ["integration_id"]
+            isOneToOne: false
+            referencedRelation: "integrations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -1235,6 +1291,10 @@ export type Database = {
           type_filter?: string
         }
         Returns: Json[]
+      }
+      send_test_webhook: {
+        Args: { p_integration_id: string }
+        Returns: string
       }
       share_object_by_email: {
         Args: {

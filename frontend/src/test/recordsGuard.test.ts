@@ -24,6 +24,11 @@ const BAD: Array<{ name: string; re: RegExp; sample: string }> = [
     re: /\.from\(\s*['"]audit_logs['"]\s*\)[^;]*\.(insert|update|upsert|delete)\(/,
     sample: "await supabase.from('audit_logs').upsert(row)",
   },
+  {
+    name: 'webhook-deliver call',
+    re: /functions\s*\.invoke\(\s*['"]webhook-deliver['"]/,
+    sample: "await supabase.functions\n    .invoke('webhook-deliver', { body })",
+  },
 ]
 
 describe('records are written by the database', () => {
@@ -41,5 +46,6 @@ describe('records are written by the database', () => {
   it('the client write helpers are gone', () => {
     expect(fs.existsSync(path.join(src, 'lib/audit.js'))).toBe(false)
     expect(fs.existsSync(path.join(src, 'lib/notifications.js'))).toBe(false)
+    expect(fs.existsSync(path.join(src, 'lib/webhooks.js'))).toBe(false)
   })
 })

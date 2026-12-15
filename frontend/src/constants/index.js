@@ -1,6 +1,6 @@
 /**
  * Shared constants for PKS frontend.
- * Keeps types and event names in sync with backend (Supabase enums / webhook-deliver).
+ * Keeps types and event names in sync with backend (Supabase enums / the server's enqueue_webhook_event).
  */
 
 /** Knowledge object types (must match DB enum knowledge_object_type) */
@@ -40,7 +40,7 @@ export function formatObjectTypeLabel(type) {
 /** Integration types (stored in integrations.type) */
 export const INTEGRATION_TYPES = ['webhook'];
 
-/** Webhook event ids and labels (used by webhook-deliver Edge Function) */
+/** Webhook event ids and labels (sent by the server's enqueue_webhook_event) */
 export const WEBHOOK_EVENTS = [
   { id: 'object.created', label: 'Object created' },
   { id: 'prompt_run.completed', label: 'Prompt run completed' },

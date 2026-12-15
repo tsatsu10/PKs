@@ -128,14 +128,6 @@ export async function assertResolvesToPublicIp(hostname: string): Promise<void> 
   }
 }
 
-/** Event names clients may send. Keep in sync with WEBHOOK_EVENTS in frontend/src/constants/index.js. */
-export const WEBHOOK_EVENTS = ["object.created", "prompt_run.completed", "export.completed"] as const;
-export const MAX_PAYLOAD_BYTES = 16 * 1024;
-
-export function isAllowedEvent(event: unknown): event is typeof WEBHOOK_EVENTS[number] {
-  return typeof event === "string" && (WEBHOOK_EVENTS as readonly string[]).includes(event);
-}
-
 async function hmac(secret: string, message: string): Promise<Uint8Array> {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -153,15 +145,12 @@ export async function legacySignature(secret: string, body: string): Promise<str
   return btoa(String.fromCharCode(...await hmac(secret, body)));
 }
 
-export function countDelivered(results: PromiseSettledResult<Response | undefined>[]): number {
-  return results.filter((r) => r.status === "fulfilled" && r.value?.ok === true).length;
-}
-
 /**
  * Dedupe items by normalized URL (protocol + host + pathname + sorted query; no fragment, no
  * trailing slash), keeping the first item seen for each URL. Ten webhooks pointing at the same
- * URL should trigger one POST, not ten. Items whose URL is missing/invalid sort into their own
- * "undefined" bucket and are kept as-is (the caller's per-item URL validation still runs on them).
+ * URL should trigger one POST, not ten. The SQL twin is pks_webhook_url_key, used when events are
+ * queued. Items whose URL is missing/invalid sort into their own
+ * "undefined" bucket and are kept as-is (per-item URL validation, e.g. isWebhookUrlAllowed, still runs on them).
  */
 export function normalizeWebhookUrl(urlString: unknown): string {
   if (typeof urlString !== "string") return "";

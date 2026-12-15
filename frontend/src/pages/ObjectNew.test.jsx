@@ -20,8 +20,6 @@ vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'owner'
 vi.mock('../components/BlockNoteEditor', () => ({
   default: ({ value, onChange }) => <textarea aria-label="Body" value={value} onChange={(e) => onChange(e.target.value)} />,
 }));
-const side = vi.hoisted(() => ({ deliverWebhookEvent: vi.fn() }));
-vi.mock('../lib/webhooks', () => ({ deliverWebhookEvent: side.deliverWebhookEvent }));
 const navigate = vi.hoisted(() => vi.fn());
 vi.mock('react-router-dom', async (orig) => ({ ...(await orig()), useNavigate: () => navigate }));
 
@@ -63,7 +61,6 @@ beforeEach(() => {
   sb.current.calls.length = 0;
   sb.current.respond = () => OK;
   navigate.mockReset();
-  Object.values(side).forEach((f) => f.mockReset());
 });
 
 describe('ObjectNew', () => {
@@ -99,7 +96,6 @@ describe('ObjectNew', () => {
     expect(sent).toMatchObject({ id, user_id: 'owner', title: 'Fresh idea', type: 'note' });
     expect(sent.slug).toBeUndefined();
     await act(async () => { insert.resolve(OK); await Promise.resolve(); });
-    await waitFor(() => expect(side.deliverWebhookEvent).toHaveBeenCalledWith('object.created', expect.objectContaining({ objectId: id })));
   });
 
   it('keeps the form draft until the insert lands, and keeps it if the insert fails', async () => {
@@ -123,7 +119,7 @@ describe('ObjectNew', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Done' } });
     await waitFor(() => expect(getDraft(DRAFT_KEYS.new)?.form?.title).toBe('Done'));
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
-    await waitFor(() => expect(side.deliverWebhookEvent).toHaveBeenCalled());
+    await waitFor(() => expect(getDraft(DRAFT_KEYS.new)).toBeFalsy());
     expect(getDraft(DRAFT_KEYS.new)).toBeFalsy();
   });
 });

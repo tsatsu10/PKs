@@ -2,7 +2,6 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getErrorMessage } from '../lib/errors';
-import { deliverWebhookEvent } from '../lib/webhooks';
 import { getDraft, setDraft, clearDraft, DRAFT_KEYS } from '../lib/draftStorage';
 import { useToast } from '../components/ui/Toaster';
 import { OBJECT_TYPES, OBJECT_STATUSES, formatObjectTypeLabel } from '../constants';
@@ -175,10 +174,9 @@ export default function ObjectNew() {
         tagIds: form.tagIds,
         domains: domains.filter((d) => form.domainIds.includes(d.id)).map(({ id, name }) => ({ id, name })),
         tags: tags.filter((t) => form.tagIds.includes(t.id)).map(({ id, name }) => ({ id, name })),
-        onCreated: (createdId) => {
+        onCreated: () => {
           // The draft goes only once the row exists: a failed create must not lose what was typed.
           clearDraft(DRAFT_KEYS.new);
-          deliverWebhookEvent('object.created', { objectId: createdId, title: finalTitle, type: form.type });
         },
       }, queryClient);
       addToast('success', 'Object created');

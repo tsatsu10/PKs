@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../../lib/supabase';
 import { isTypingTarget } from '../../../lib/keyboard';
-import { deliverWebhookEvent } from '../../../lib/webhooks';
 import { getDeepSeekErrorMessage } from '../../../lib/deepseekKey';
 import { resolveRunSelection, modelForProvider, isServerSelection } from '../../../lib/aiProviders';
 import { getErrorMessage } from '../../../lib/errors';
@@ -241,7 +240,6 @@ export function useRunPrompt({ object, userId, promptTemplates, setPromptRuns, s
       setLastRun(null);
       setRunPromptText('');
       setRunTemplateId('');
-      deliverWebhookEvent('prompt_run.completed', { objectId: object.id, objectTitle: object.title, promptTemplateId: runTemplateId || null });
     } catch (e) {
       setError(notifyError(e, 'Failed to save run'));
     } finally {
@@ -267,7 +265,6 @@ export function useRunPrompt({ object, userId, promptTemplates, setPromptRuns, s
       setLastRun(null);
       setRunTemplateId('');
       setRunPromptText('');
-      deliverWebhookEvent('prompt_run.completed', { objectId: object.id, createdObjectId: newId, promptTemplateId: runTemplateId || null });
       await invalidateObjectLists();
       navigate(`/objects/${newId}`);
     } catch (e) {

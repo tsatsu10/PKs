@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { AlarmClock, Bell, Download, FilePlus, Sparkles, type LucideIcon } from 'lucide-react';
+import { AlarmClock, Bell, Download, FilePlus, Sparkles, TriangleAlert, type LucideIcon } from 'lucide-react';
 import type { NotificationRow as Notification } from '../../data/notifications';
 import { formatRelativeTime } from '../../lib/relativeTime';
 import './NotificationCenter.css';
@@ -9,6 +9,7 @@ const ICONS: Record<string, LucideIcon> = {
   export_completed: Download,
   prompt_saved: Sparkles,
   reminder_due: AlarmClock,
+  webhook_failing: TriangleAlert,
   // Rows written before the server took over notifications.
   object_created: FilePlus,
   prompt_completed: Sparkles,
@@ -40,7 +41,10 @@ export default function NotificationRow({ notification: n, linkToObject = false,
       </span>
     </>
   );
-  const href = linkToObject && n.related_type === 'knowledge_object' && n.related_id ? `/objects/${n.related_id}` : null;
+  const href = !linkToObject ? null
+    : n.related_type === 'knowledge_object' && n.related_id ? `/objects/${n.related_id}`
+    : n.related_type === 'integration' ? '/settings/integrations'
+    : null;
   return (
     <li className={`notification-row${unread ? ' notification-row--unread' : ''}`}>
       {href ? (
